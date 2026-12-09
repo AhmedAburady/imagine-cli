@@ -100,8 +100,8 @@ export const EDIT = {
 };
 
 /**
- * The batch file as it ran, and the pictures it made. The full prompts are
- * in site/design/landing; the page shows the gist of each.
+ * The batch file as it ran, and the pictures it made. The page shows the
+ * gist of each prompt.
  */
 export const BATCH = {
   file: "shots.yaml",
