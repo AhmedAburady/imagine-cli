@@ -1,6 +1,7 @@
 {
   "title": "Guides",
   "pages": [
+    "providers",
     "generate",
     "edit",
     "composable-prompts",
@@ -9,5 +10,6 @@
     "describe",
     "metadata",
     "scripting"
-  ]
+  ],
+  "defaultOpen": true
 }
