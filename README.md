@@ -1,90 +1,116 @@
-<div align="center">
+<img src=".assets/cover.jpg" alt="imagine: Prompt. Iterate. Automate." width="100%" />
 
-<img src=".assets/imagine.png" alt="imagine" width="180" />
+<h1 align="center">Imagine-cli</h1>
 
-# Imagine-cli
+<p align="center">
+  <a href="https://imagine-cli.com"><img src="https://img.shields.io/badge/website-imagine--cli.com-DFFF2E?style=flat&labelColor=1E1E1E" alt="Website" /></a>
+  <a href="https://imagine-cli.com/docs"><img src="https://img.shields.io/badge/docs-read-DFFF2E?style=flat&labelColor=1E1E1E" alt="Docs" /></a>
+  <a href="https://github.com/AhmedAburady/imagine-cli/releases"><img src="https://img.shields.io/github/v/release/AhmedAburady/imagine-cli?style=flat&label=release&color=DFFF2E&labelColor=1E1E1E" alt="Release" /></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.27-DFFF2E?style=flat&logo=go&logoColor=white&labelColor=1E1E1E" alt="Go" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-DFFF2E?style=flat&labelColor=1E1E1E" alt="License" /></a>
+</p>
 
-[![Go Version](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat&logo=go)](https://go.dev/)
-[![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/AhmedAburady/imagine-cli?include_prereleases)](https://github.com/AhmedAburady/imagine-cli/releases)
-
-</div>
-
----
-
-imagine puts the best image models in your terminal. Type a prompt, get an image file. Add a photo and the same command edits it. It works with Google's Nano Banana models (via Gemini or Vertex AI) and OpenAI's GPT-Image models.
-
-Full documentation: **[imagine-cli.com](https://imagine-cli.com)**.
+imagine makes and edits images from your terminal. Write a prompt and you get an image file. Add a photo with `-i` and the same command edits it instead. It works with Google's Nano Banana models, through Gemini or Vertex AI, and with OpenAI's GPT Image models, using an API key or your ChatGPT plan.
 
 ## Install
 
+On macOS, or Linux with Homebrew:
+
 ```bash
-# macOS (and Linux with Homebrew)
 brew install AhmedAburady/tap/imagine
+```
 
-# Linux and macOS (install script with SHA-256 verification)
+On Linux or macOS without Homebrew. The script checks the download against its SHA-256 checksum before installing:
+
+```bash
 curl -fsSL https://imagine-cli.com/install.sh | sh
+```
 
-# Go 1.27.5+
+With Go 1.27.5 or later, on any platform:
+
+```bash
 go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
 ```
 
-Windows downloads, checksums, and building from source: **[Installation docs](https://imagine-cli.com/docs/installation)**.
+For Windows downloads, checksums and building from source, see [Installation](https://imagine-cli.com/docs/installation).
 
 ## Quick start
 
+Add a provider. This uses a Gemini key from [Google AI Studio](https://aistudio.google.com/app/apikey):
+
 ```bash
-# 1. Add a provider (or `openai login` to use your ChatGPT plan)
 imagine providers add gemini --api-key AIza-your-key
-
-# 2. Generate an image
-imagine -p "a cyberpunk city at night with neon lights" -f city.png
-
-# 3. Edit with a reference photo
-imagine -p "make it winter with heavy snow" -i city.png -f city_winter.png
-
-# 4. Upscale to 4K (Gemini / Vertex)
-imagine upscale -i city_winter.png -s 4K
-
-# 5. Run many jobs in parallel from a YAML or JSON batch file
-imagine -p scenes.yaml -o ./out
 ```
 
-## What it does
+To use your ChatGPT plan instead, sign in with OpenAI:
 
-- **Generate and edit in one command.** `-p` generates; adding `-i` edits with single images, multiple references, or folders.
-- **Make many at once.** `-n 10` creates ten variations concurrently. Write a [batch file](https://imagine-cli.com/docs/guides/batch-files) to run dozens of different jobs across providers in parallel.
-- **Compose prompts from files.** Repeat `-p` to mix reusable style snippets with one-off text (`-p style.md -p "at night"`).
-- **Paint targeted masks.** Open a local browser editor with `--mask` on Nano Banana 3, or pass `--mask-file` in scripts.
-- **Upscale, describe, and inspect metadata.** `imagine upscale` enlarges images up to 8K. `imagine describe` turns an image into a reusable style prompt. `imagine metadata` reads the prompt stored in a PNG.
-- **Flexible auth and secrets.** Use API keys, your ChatGPT plan (`imagine providers add openai login`), Vertex ADC, or `${VAR}` and 1Password (`op://`) references.
+```bash
+imagine providers add openai login
+```
 
-## Docs
+Make an image:
 
-- [Quick start](https://imagine-cli.com/docs/quick-start)
-- [Configuration and credentials](https://imagine-cli.com/docs/configuration)
-- [Guides (generate, edit, batch files, upscale, describe, scripting)](https://imagine-cli.com/docs/guides/generate)
-- [Batch files](https://imagine-cli.com/docs/guides/batch-files)
-- [Providers (Gemini, Vertex AI, OpenAI)](https://imagine-cli.com/docs/providers)
-- [Command reference](https://imagine-cli.com/docs/commands/imagine)
-- [Troubleshooting](https://imagine-cli.com/docs/troubleshooting)
+```bash
+imagine -p "a cyberpunk city at night with neon lights" -f city.png
+```
 
-## AI agent skill
+Edit it by passing it back in:
 
-Install the bundled skill for Claude Code, Cursor, Codex, Gemini CLI, Copilot, and other coding agents:
+```bash
+imagine -p "make it winter with heavy snow" -i city.png -f city_winter.png
+```
+
+Upscale the result to 4K (Gemini and Vertex AI):
+
+```bash
+imagine upscale -i city_winter.png -s 4K
+```
+
+## What you can do
+
+- **Make many at once.** `-n 10` makes ten variations in parallel. A [batch file](https://imagine-cli.com/docs/guides/batch-files) runs dozens of different jobs, across providers, in one command.
+- **Build prompts from files.** Repeat `-p` to combine a saved style with a one-off line, as in `-p style.md -p "at night"`.
+- **Edit only part of a picture.** With Nano Banana 3, `--mask` opens a small editor in your browser where you paint the area to change. Scripts can pass a mask image with `--mask-file`.
+- **Upscale, describe and read back prompts.** `imagine upscale` enlarges up to 8K, `imagine describe` turns a picture into a prompt you can reuse, and `imagine metadata` shows the prompt saved in a PNG.
+- **Keep keys out of your config.** Credentials can be API keys, environment variables (`${VAR}`), 1Password references (`op://`), Vertex AI default credentials or your ChatGPT sign-in.
+
+`imagine docs` opens the documentation in your browser.
+
+## Use it from an AI agent
+
+The repo ships a skill that teaches coding agents such as Claude Code, Cursor, Codex and Gemini CLI how to run imagine. Install it with:
 
 ```bash
 npx skills add AhmedAburady/imagine-cli
-# or: bunx skills add AhmedAburady/imagine-cli
-# or: pnpm dlx skills add AhmedAburady/imagine-cli
 ```
 
-Details and machine-readable docs (`/llms.txt` and `.md` URLs): **[AI agent skill](https://imagine-cli.com/docs/agent-skill)**.
+With Bun:
+
+```bash
+bunx skills add AhmedAburady/imagine-cli
+```
+
+With pnpm:
+
+```bash
+pnpm dlx skills add AhmedAburady/imagine-cli
+```
+
+The installer asks which agents you use. Agents that read docs over HTTP can also fetch [llms.txt](https://imagine-cli.com/llms.txt), or any docs page with `.md` added to its URL. More in [AI agent skill](https://imagine-cli.com/docs/agent-skill).
+
+## Documentation
+
+- [Quick start](https://imagine-cli.com/docs/quick-start)
+- [Configuration and credentials](https://imagine-cli.com/docs/configuration)
+- [Guides](https://imagine-cli.com/docs/guides/generate): generating, editing, batch files, upscaling, describing and scripting
+- [Providers](https://imagine-cli.com/docs/providers): Gemini, Vertex AI and OpenAI
+- [Commands](https://imagine-cli.com/docs/commands/imagine)
+- [Troubleshooting](https://imagine-cli.com/docs/troubleshooting)
 
 ## Contributing
 
-Build, test, and web UI instructions live in **[Contributing](https://imagine-cli.com/docs/contributing)**. Adding a new provider is one package under `providers/` plus one import in `providers/all/all.go`; see **[Docs/adding-a-provider.md](Docs/adding-a-provider.md)**.
+[Contributing](https://imagine-cli.com/docs/contributing) covers building, testing and the web UI. A new provider is one package under `providers/` and one import in `providers/all/all.go`; [Docs/adding-a-provider.md](Docs/adding-a-provider.md) walks through it.
 
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE).
+[AGPL-3.0](LICENSE)
