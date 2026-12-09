@@ -48,7 +48,7 @@ func TestUpscaleRequest_OnTheWire(t *testing.T) {
 	body, err := json.Marshal(buildUpscaleRequest(providers.UpscaleRequest{
 		Images:     []images.Reference{{MimeType: "image/png", Data: []byte("a")}, {MimeType: "image/jpeg", Data: []byte("b")}},
 		Size:       "4K",
-		OutputMIME: MIMEJPEG,
+		OutputMIME: images.MIMEJPEG,
 	}, nil))
 	if err != nil {
 		t.Fatal(err)

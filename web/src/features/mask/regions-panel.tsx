@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
+import { ActionError, RegionSwatch } from "./panel-parts";
 import type { Base, Phase, Region } from "./types";
 
 interface RegionsPanelProps {
@@ -42,6 +43,7 @@ interface RegionsPanelProps {
   regions: Region[];
   activeId: number;
   painted: Record<number, boolean>;
+  missing?: Region; // the first region still to paint or describe
   maxRegions: number;
   phase: Phase;
   busy: boolean;
@@ -60,7 +62,7 @@ interface RegionsPanelProps {
 // what to paint there, notes on how the edit runs, then the actions.
 export function RegionsPanel(p: RegionsPanelProps) {
   const editing = p.phase.kind === "editing";
-  const missing = p.regions.find((r) => !p.painted[r.id] || !r.prompt.trim());
+  const { missing } = p;
   const missingAt = missing ? p.regions.indexOf(missing) + 1 : 0;
   return (
     <>
@@ -113,8 +115,8 @@ export function RegionsPanel(p: RegionsPanelProps) {
               {p.base.scaled && (
                 <Note>
                   The edit runs at {p.base.width} × {p.base.height}, the largest
-                  a mask edit takes, not the image's {p.base.original.width} ×{" "}
-                  {p.base.original.height}. Upscale the result with{" "}
+                  a mask edit takes, not the image's {p.base.unscaled.width} ×{" "}
+                  {p.base.unscaled.height}. Upscale the result with{" "}
                   <code className="font-mono text-foreground">
                     imagine upscale
                   </code>
@@ -209,23 +211,6 @@ export function RegionsPanel(p: RegionsPanelProps) {
   );
 }
 
-export function ActionError({ message }: { message: string }) {
-  return (
-    <Item
-      variant="outline"
-      size="xs"
-      className="rounded-lg border-destructive/40"
-    >
-      <ItemMedia variant="icon" className="text-destructive">
-        <CircleAlert />
-      </ItemMedia>
-      <ItemContent>
-        <ItemDescription className="line-clamp-3">{message}</ItemDescription>
-      </ItemContent>
-    </Item>
-  );
-}
-
 function Note({ children }: { children: React.ReactNode }) {
   return (
     <Item variant="muted" size="xs" className="rounded-lg items-start">
@@ -284,10 +269,7 @@ function RegionCard({
           disabled={disabled}
           onClick={onSelect}
         >
-          <span
-            aria-hidden
-            className="size-3 shrink-0 rounded-sm bg-(--region)"
-          />
+          <RegionSwatch color={region.color} />
           <span className="font-heading text-sm font-bold">
             Region {index + 1}
           </span>

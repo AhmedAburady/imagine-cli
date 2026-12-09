@@ -1,7 +1,9 @@
 import { cn } from "@/lib/utils";
 
 // ToolPill is the brand's floating toolbar: a raised pill that sits over the
-// stage, holding tool toggles, actions and the brush size.
+// stage, holding tool toggles, actions and the brush size. data-brand lets
+// brand.css style the vendored parts inside it (the Slider) that take no
+// className.
 export function ToolPill({
   className,
   children,
@@ -9,8 +11,9 @@ export function ToolPill({
 }: React.ComponentProps<"div">) {
   return (
     <div
+      data-brand="tool-pill"
       className={cn(
-        "bg-raised text-raised-foreground ring-raised-line flex w-max items-center gap-1 rounded-xl p-1 ring-1",
+        "bg-raised text-raised-foreground flex w-max items-center gap-1 rounded-xl p-1",
         className,
       )}
       {...props}
@@ -26,8 +29,6 @@ export function ToolDivider() {
   );
 }
 
-// ToolClasses style a plain button or toggle as a pill item; pass them to
-// the vendored Toggle, ToggleGroupItem or TabsTrigger through className.
 // Pass toolItem (and toolItemActive) to the vendored Toggle,
 // ToggleGroupItem or TabsTrigger through className. The dark: variants
 // matter: the vendored parts carry their own dark: styles, which outrank

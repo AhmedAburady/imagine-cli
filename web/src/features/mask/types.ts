@@ -7,14 +7,15 @@ export interface Region {
   layer: RegionLayer;
 }
 
-// Base is the image the edit runs on, drawn upright at the edit's size.
+// Base is the image a round edits, drawn upright at the size the edit runs
+// at. In round 1 it is the -i image; later it is a result or that image.
 export interface Base {
   canvas: HTMLCanvasElement;
-  src: string; // the canvas as an image, for the before/after view
+  src: string; // the canvas as an image: "before" in the result view
   width: number;
   height: number;
-  original: { width: number; height: number };
-  scaled: boolean;
+  unscaled: { width: number; height: number }; // the file's own size
+  scaled: boolean; // whether width x height is smaller than unscaled
 }
 
 export interface SavedFile {
@@ -33,7 +34,7 @@ export interface RunResult {
 export type Phase =
   | { kind: "editing" }
   | { kind: "running" }
-  | ({ kind: "done" } & RunResult)
+  | ({ kind: "ready" } & RunResult)
   | { kind: "failed"; error: string }
   | { kind: "cancelled" };
 

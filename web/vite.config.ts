@@ -81,7 +81,8 @@ const config = defineConfig({
     ignorePatterns,
     sortImports: true,
     sortTailwindcss: {
-      stylesheet: "./src/styles.css",
+      // app.css compiles the preset and the brand, so brand classes sort too.
+      stylesheet: "./src/app.css",
       functions: ["cn", "cva"],
     },
   },

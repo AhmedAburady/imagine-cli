@@ -2,7 +2,6 @@ package gemini
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 
 	"github.com/AhmedAburady/imagine-cli/internal/transport"
@@ -76,10 +75,7 @@ func (p *Provider) Upscale(ctx context.Context, req providers.UpscaleRequest) (*
 func buildUpscaleRequest(req providers.UpscaleRequest, store *bool) geminiRequest {
 	parts := make([]part, 0, len(req.Images))
 	for _, ref := range req.Images {
-		parts = append(parts, part{InlineData: &inlineData{
-			MimeType: ref.MimeType,
-			Data:     base64.StdEncoding.EncodeToString(ref.Data),
-		}})
+		parts = append(parts, part{InlineData: inline(ref)})
 	}
 	return geminiRequest{
 		Contents: []content{{Parts: parts}},

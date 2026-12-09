@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { fitToLimits, tiles } from "./geometry";
 
-const limits = { minTiles: 256, maxTiles: 4096, maxRatio: 8 };
+const limits = { tileSize: 32, minTiles: 256, maxTiles: 4096, maxRatio: 8 };
 
 // The same bounds providers.MaskSpec enforces, probed live on 2026-12-09.
 describe("fitToLimits", () => {
@@ -21,8 +21,8 @@ describe("fitToLimits", () => {
     const fit = fitToLimits(4032, 3024, limits);
     if (!fit.ok) throw new Error(fit.reason);
     expect(fit.scaled).toBe(true);
-    expect(tiles(fit.width, fit.height)).toBeLessThanOrEqual(4096);
-    expect(tiles(fit.width, fit.height)).toBeGreaterThan(3800);
+    expect(tiles(fit.width, fit.height, 32)).toBeLessThanOrEqual(4096);
+    expect(tiles(fit.width, fit.height, 32)).toBeGreaterThan(3800);
     expect(fit.width / fit.height).toBeCloseTo(4032 / 3024, 2);
   });
 
@@ -33,7 +33,7 @@ describe("fitToLimits", () => {
     expect(Math.max(fit.width, fit.height)).toBeLessThanOrEqual(
       Math.min(fit.width, fit.height) * limits.maxRatio,
     );
-    expect(tiles(fit.width, fit.height)).toBeLessThanOrEqual(4096);
+    expect(tiles(fit.width, fit.height, 32)).toBeLessThanOrEqual(4096);
   });
 
   it("refuses what no scaling fixes", () => {

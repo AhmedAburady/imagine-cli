@@ -54,12 +54,7 @@ func (p *Provider) ConfigSchema() []providers.ConfigField {
 			Description: "Vertex AI region (default: global)",
 			Default:     "global",
 		},
-		{
-			Key:         "vision_model",
-			Title:       "Vision Model",
-			Description: "Model for `imagine describe` (a multimodal Gemini model; default gemini-4-neon)",
-			Default:     DefaultVisionModel,
-		},
+		gemini.VisionModelField(),
 	}
 }
 
@@ -71,15 +66,7 @@ func (p *Provider) Info() providers.Info {
 		Summary:      "Gemini models via Google Vertex AI (GCP project + ADC auth)",
 		DefaultModel: gemini.ModelNB3,
 		Models:       gemini.Models(true),
-		Capabilities: providers.Capabilities{
-			Edit:         true,
-			Grounding:    true,
-			Thinking:     true,
-			ImageSearch:  true,
-			MaxBatchN:    1,
-			Sizes:        gemini.Sizes(),
-			AspectRatios: gemini.AspectRatios(),
-		},
+		Capabilities: gemini.Capabilities(),
 	}
 }
 

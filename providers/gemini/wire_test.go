@@ -18,10 +18,10 @@ func TestOutputFormat_OnTheWire(t *testing.T) {
 		model, mime, want string
 		has               bool
 	}{
-		{ModelNB3, MIMEPNG, `"responseFormat":{"image":{"mimeType":"IMAGE_PNG"}}`, true},
-		{ModelNB3, MIMEJPEG, `"responseFormat":{"image":{"mimeType":"IMAGE_JPEG"}}`, true},
-		{ModelFlash, MIMEPNG, `"responseFormat"`, false},
-		{ModelPro, MIMEJPEG, `"responseFormat"`, false},
+		{ModelNB3, images.MIMEPNG, `"responseFormat":{"image":{"mimeType":"IMAGE_PNG"}}`, true},
+		{ModelNB3, images.MIMEJPEG, `"responseFormat":{"image":{"mimeType":"IMAGE_JPEG"}}`, true},
+		{ModelFlash, images.MIMEPNG, `"responseFormat"`, false},
+		{ModelPro, images.MIMEJPEG, `"responseFormat"`, false},
 	}
 	for _, c := range cases {
 		body, err := json.Marshal(buildRequest("p", nil, &Options{Model: c.model, Size: "1K", OutputMIME: c.mime}, nil))
@@ -106,7 +106,7 @@ func TestMaskedRequest_OnTheWire(t *testing.T) {
 	mask := images.Reference{MimeType: "image/png", Data: []byte("mask")}
 	ref := images.Reference{MimeType: "image/jpeg", Data: []byte("ref")}
 	req := buildMaskedRequest(base, providers.MaskRegion{Mask: mask, Prompt: "make it blue"}, []images.Reference{ref},
-		&Options{Model: ModelNB3, Size: "2K", AspectRatio: "16:9", OutputMIME: MIMEPNG}, nil)
+		&Options{Model: ModelNB3, Size: "2K", AspectRatio: "16:9", OutputMIME: images.MIMEPNG}, nil)
 	parts := req.Contents[0].Parts
 	if len(parts) != 4 {
 		t.Fatalf("got %d parts, want base, mask, reference, prompt", len(parts))

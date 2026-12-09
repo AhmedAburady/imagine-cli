@@ -51,11 +51,17 @@ type MaskSpec struct {
 	MinTiles, MaxTiles, MaxRatio int
 }
 
-// Tiles counts the 32x32-px tiles of a w x h image, partial tiles included.
-func Tiles(w, h int) int { return ((w + 31) / 32) * ((h + 31) / 32) }
+// TileSize is the side, in pixels, of the tiles the image limits count.
+const TileSize = 32
+
+// Tiles counts the TileSize x TileSize tiles of a w x h image, partial tiles
+// included.
+func Tiles(w, h int) int {
+	return ((w + TileSize - 1) / TileSize) * ((h + TileSize - 1) / TileSize)
+}
 
 // squareSide is the side of a square image of about this many tiles.
-func squareSide(tiles int) int { return int(math.Sqrt(float64(tiles))) * 32 }
+func squareSide(tiles int) int { return int(math.Sqrt(float64(tiles))) * TileSize }
 
 // CheckBase rejects a base image the API refuses: outside the size window,
 // too wide, or with transparent pixels. The size is read from the header
@@ -68,15 +74,17 @@ func (s *MaskSpec) CheckBase(base images.Reference) error {
 	if err != nil {
 		return err
 	}
+	// The same order as the editor's fitToLimits, so both name the same
+	// problem first.
 	switch tiles := Tiles(w, h); {
+	case max(w, h) > min(w, h)*s.MaxRatio:
+		return fmt.Errorf("%dx%d is wider than the 1:%d to %d:1 a mask edit accepts", w, h, s.MaxRatio, s.MaxRatio)
 	case tiles < s.MinTiles:
 		side := squareSide(s.MinTiles)
 		return fmt.Errorf("%dx%d is too small for a mask edit (at least about %dx%d)", w, h, side, side)
 	case tiles > s.MaxTiles:
 		side := squareSide(s.MaxTiles)
-		return fmt.Errorf("%dx%d is too large for a mask edit (at most about %dx%d, %.1f MP): scale it down, then upscale the result with imagine upscale", w, h, side, side, float64(s.MaxTiles)*1024/1e6)
-	case max(w, h) > min(w, h)*s.MaxRatio:
-		return fmt.Errorf("%dx%d is wider than the 1:%d to %d:1 a mask edit accepts", w, h, s.MaxRatio, s.MaxRatio)
+		return fmt.Errorf("%dx%d is too large for a mask edit (at most about %dx%d, %.1f MP): scale it down, then upscale the result with imagine upscale", w, h, side, side, float64(s.MaxTiles*TileSize*TileSize)/1e6)
 	}
 	img, _, err := image.Decode(bytes.NewReader(base.Data))
 	if err != nil {
@@ -131,17 +139,27 @@ func opaque(img image.Image) bool {
 	return true
 }
 
-// FileEdit builds a one-region mask edit from a mask file. baseInput is the
-// first -i path, which must name the image file to edit; refs are the loaded
-// -i images (refs[0] is that base), and the rest stay references.
-func (s *MaskSpec) FileEdit(baseInput string, refs []images.Reference, maskPath, prompt string) (*MaskedEdit, []images.Reference, error) {
-	if baseInput == "" || len(refs) == 0 {
-		return nil, nil, errors.New("--mask-file needs the image to edit as the first -i")
+// SplitMaskBase picks the image a mask edit works on: the first -i, which
+// must name one file, not a folder. inputs are the -i paths and refs the
+// images loaded from them; the rest stay references. flag names the option
+// asking, for its errors.
+func SplitMaskBase(flag string, inputs []string, refs []images.Reference) (images.Reference, []images.Reference, error) {
+	if len(inputs) == 0 || len(refs) == 0 {
+		return images.Reference{}, nil, fmt.Errorf("%s needs the image to edit as the first -i", flag)
 	}
-	if info, err := os.Stat(baseInput); err != nil || info.IsDir() {
-		return nil, nil, fmt.Errorf("--mask-file edits one image: the first -i must be a file, not %s", baseInput)
+	if info, err := os.Stat(inputs[0]); err != nil || info.IsDir() {
+		return images.Reference{}, nil, fmt.Errorf("%s edits one image: the first -i must be a file, not %s", flag, inputs[0])
 	}
-	base := refs[0]
+	return refs[0], refs[1:], nil
+}
+
+// FileEdit builds a one-region mask edit from a mask file. inputs are the -i
+// paths and refs the images loaded from them; see SplitMaskBase.
+func (s *MaskSpec) FileEdit(inputs []string, refs []images.Reference, maskPath, prompt string) (*MaskedEdit, []images.Reference, error) {
+	base, rest, err := SplitMaskBase("--mask-file", inputs, refs)
+	if err != nil {
+		return nil, nil, err
+	}
 	if err := s.CheckBase(base); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", base.Path, err)
 	}
@@ -157,7 +175,7 @@ func (s *MaskSpec) FileEdit(baseInput string, refs []images.Reference, maskPath,
 		return nil, nil, fmt.Errorf("%s: %w", maskPath, err)
 	}
 	edit := &MaskedEdit{Base: base, Regions: []MaskRegion{{Mask: loaded[0], Prompt: prompt}}}
-	return edit, refs[1:], nil
+	return edit, rest, nil
 }
 
 // ApplyMaskFile turns a --mask-file in the provider options into
@@ -175,11 +193,7 @@ func ApplyMaskFile(req *Request, b Bundle, inputs []string) error {
 	if b.Mask == nil {
 		return fmt.Errorf("provider %q cannot edit with a mask", b.Info.Name)
 	}
-	first := ""
-	if len(inputs) > 0 {
-		first = inputs[0]
-	}
-	edit, refs, err := b.Mask.FileEdit(first, req.References, file, req.Prompt)
+	edit, refs, err := b.Mask.FileEdit(inputs, req.References, file, req.Prompt)
 	if err != nil {
 		return err
 	}

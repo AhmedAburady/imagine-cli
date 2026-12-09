@@ -97,6 +97,21 @@ func HasJPEGExt(filename string) bool {
 	return ext == ".jpg" || ext == ".jpeg"
 }
 
+// Output MIME types: PNG unless the filename asks for JPEG.
+const (
+	MIMEPNG  = "image/png"
+	MIMEJPEG = "image/jpeg"
+)
+
+// OutputMIME is the image type a filename asks for: JPEG for .jpg or
+// .jpeg, PNG otherwise.
+func OutputMIME(filename string) string {
+	if HasJPEGExt(filename) {
+		return MIMEJPEG
+	}
+	return MIMEPNG
+}
+
 // MIMESVG is the type Nano Banana 3 returns for a layered SVG.
 const MIMESVG = "image/svg+xml"
 

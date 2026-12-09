@@ -131,7 +131,7 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 			return GenerationOutput{
 				Results: []GenerationResult{{
 					Index: 0,
-					Error: fmt.Errorf("failed to create output folder: %v", err),
+					Error: fmt.Errorf("failed to create output folder: %w", err),
 				}},
 				OutputFolder: params.OutputFolder,
 				Elapsed:      time.Since(startTime),
@@ -171,12 +171,11 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 		startIndex := globalIndex
 		globalIndex += size
 
-		batchReq := request
-		batchReq.N = size
+		req := request
+		req.N = size
+		batchSize := size
 
-		wg.Add(1)
-		go func(startIndex, batchSize int, req providers.Request) {
-			defer wg.Done()
+		wg.Go(func() {
 			release, err := acquire(ctx, sem)
 			if err != nil {
 				for i := range batchSize {
@@ -215,7 +214,7 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 					Duration: dur,
 				}
 			}
-		}(startIndex, size, batchReq)
+		})
 	}
 
 	go func() {
@@ -280,7 +279,6 @@ func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params)
 // format differs (poster.svg, poster.png) and get _part<k> otherwise
 // (poster_part2.png). Mutates res on success or sets res.Error on failure.
 func saveFiles(res *GenerationResult, img providers.GeneratedImage, want string, to sink) {
-
 	files := append([]providers.File{img.File}, img.Extra...)
 	names := make([]string, 0, len(files))
 	embedded := true
@@ -306,7 +304,7 @@ func saveFiles(res *GenerationResult, img providers.GeneratedImage, want string,
 			return
 		}
 		if err := os.WriteFile(path, data, 0644); err != nil {
-			res.Error = fmt.Errorf("failed to save: %v", err)
+			res.Error = fmt.Errorf("failed to save: %w", err)
 			return
 		}
 		names = append(names, filename)
@@ -331,13 +329,13 @@ func encode(want string, f providers.File) (string, []byte, error) {
 	case ".jpg", ".jpeg":
 		converted, err := images.ConvertToJPEG(data)
 		if err != nil {
-			return "", nil, fmt.Errorf("failed to convert to JPEG: %v", err)
+			return "", nil, fmt.Errorf("failed to convert to JPEG: %w", err)
 		}
 		data = converted
 	case ".png", ".webp":
 		converted, err := images.ConvertToPNG(data)
 		if err != nil {
-			return "", nil, fmt.Errorf("failed to convert to PNG: %v", err)
+			return "", nil, fmt.Errorf("failed to convert to PNG: %w", err)
 		}
 		data = converted
 	}

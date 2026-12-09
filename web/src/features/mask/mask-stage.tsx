@@ -1,6 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { cn } from "@/lib/utils";
 
 import { drawTinted, type RegionLayer, type Tool } from "./painter";
+import { stageFrame, useFit } from "./use-fit";
 
 export interface StageRegion {
   id: number;
@@ -35,7 +38,7 @@ export function MaskStage({
   onStrokeEnd,
 }: MaskStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const scratch = useRef<HTMLCanvasElement | null>(null);
+  const [scratch] = useState(() => document.createElement("canvas"));
   const drawing = useRef(false);
   const frame = useRef(0);
   const [cursor, setCursor] = useState<{
@@ -46,34 +49,30 @@ export function MaskStage({
 
   const active = regions.find((r) => r.id === activeId);
 
-  const [boxRef, fit] = useFit(base.width, base.height);
+  const { boxRef, style: fitStyle } = useFit(base.width, base.height);
 
+  // paint draws the stage on the next frame, at most once a frame: during
+  // a stroke, from the pointer handlers.
   const paint = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d");
-      if (!canvas || !ctx) return;
-      scratch.current ??= document.createElement("canvas");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(base, 0, 0);
-      if (!showMasks) return;
-      for (const r of regions) {
-        drawTinted(
-          ctx,
-          r.layer,
-          r.color,
-          r.id === activeId ? 0.55 : 0.35,
-          scratch.current,
-        );
-      }
-    });
+    frame.current = requestAnimationFrame(() =>
+      drawStage(canvas, base, regions, activeId, showMasks, scratch),
+    );
   };
 
-  // Repaint when what is drawn changes, not on every render: the brush
-  // cursor re-renders on each pointer move.
-  const repaint = useEffectEvent(paint);
-  useEffect(() => repaint(), [base, regions, activeId, showMasks, revision]);
+  // Otherwise the canvas follows what it shows. Layers change in place, so
+  // revision stands in for them; the brush cursor's re-renders on every
+  // pointer move don't repaint.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const id = requestAnimationFrame(() =>
+      drawStage(canvas, base, regions, activeId, showMasks, scratch),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [base, regions, activeId, showMasks, scratch, revision]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   // A stroke ends on pointer up, and also when the browser takes the
@@ -116,14 +115,8 @@ export function MaskStage({
           width={base.width}
           height={base.height}
           aria-label="Image with the painted mask regions"
-          data-revision={revision}
-          className="block touch-none rounded-2xl select-none"
-          style={{
-            cursor: disabled ? "default" : "none",
-            width: fit?.width,
-            height: fit?.height,
-            visibility: fit ? "visible" : "hidden",
-          }}
+          className={cn("block touch-none select-none", stageFrame)}
+          style={{ ...fitStyle, cursor: disabled ? "default" : "none" }}
           onPointerDown={(e) => {
             if (disabled || !active || e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -164,27 +157,22 @@ export function MaskStage({
   );
 }
 
-// useFit sizes a width x height picture to fill the box it is given,
-// enlarging as well as shrinking, so the editor and the result it turns into
-// show at the same size.
-export function useFit(width: number, height: number) {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ width: number; height: number } | null>(
-    null,
-  );
-  useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width: w, height: h } = entry.contentRect;
-      const scale = Math.min(w / width, h / height);
-      setFit({
-        width: Math.floor(width * scale),
-        height: Math.floor(height * scale),
-      });
-    });
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [width, height]);
-  return [boxRef, fit] as const;
+// drawStage draws the base and, unless hidden, every region's strokes
+// tinted in its colour, the active one stronger.
+function drawStage(
+  canvas: HTMLCanvasElement,
+  base: HTMLCanvasElement,
+  regions: StageRegion[],
+  activeId: number,
+  showMasks: boolean,
+  scratch: HTMLCanvasElement,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(base, 0, 0);
+  if (!showMasks) return;
+  for (const r of regions) {
+    drawTinted(ctx, r.layer, r.color, r.id === activeId ? 0.55 : 0.35, scratch);
+  }
 }

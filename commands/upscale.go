@@ -99,12 +99,9 @@ is one input. A folder upscales every image in it. 8K needs at least a 2K input.
 				OutputFolder: output,
 				Filenames:    names,
 				Size:         size,
-				OutputMIME:   "image/png",
+				OutputMIME:   images.OutputMIME(filename),
 				MaxInputs:    spec.MaxInputs,
 				MaxParallel:  maxParallel,
-			}
-			if images.HasJPEGExt(filename) {
-				params.OutputMIME = "image/jpeg"
 			}
 			if embedMetadata {
 				params.Metadata = images.MetadataTags("upscale to "+size, spec.Model, active, nil)

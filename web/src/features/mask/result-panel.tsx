@@ -1,7 +1,7 @@
-import { Check, CircleCheck, Copy, Pencil, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { CircleCheck, Pencil, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/brand/button";
+import { CopyButton } from "@/components/brand/copy-button";
 import {
   Item,
   ItemContent,
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-import { ActionError } from "./regions-panel";
+import { ActionError, RegionSwatch } from "./panel-parts";
 import type { Region, SavedFile } from "./types";
 
 interface ResultPanelProps {
@@ -30,12 +30,12 @@ interface ResultPanelProps {
   history: SavedFile[];
   shown: number;
   onShow: (i: number) => void;
-  finished: boolean;
+  closed: boolean; // Done was pressed: the session is over
   busy: boolean;
   error?: string; // an Edit or Done that failed
   onEdit: (i: number) => void;
   onEditOriginal: () => void;
-  onDone: () => void;
+  onClose: () => void;
 }
 
 // ResultPanel is the sidebar once an edit is saved: the outcome, each saved
@@ -78,7 +78,7 @@ export function ResultPanel(p: ResultPanelProps) {
                 file={f}
                 selected={many && i === p.shown}
                 onSelect={many ? () => p.onShow(i) : undefined}
-                busy={p.busy || p.finished}
+                busy={p.busy || p.closed}
                 onEdit={() => p.onEdit(i)}
               />
             ))}
@@ -93,11 +93,7 @@ export function ResultPanel(p: ResultPanelProps) {
             {p.regions.map((r) => (
               <Item key={r.id} size="xs" className="rounded-lg items-start">
                 <ItemMedia>
-                  <span
-                    aria-hidden
-                    className="size-3 rounded-sm"
-                    style={{ background: r.color }}
-                  />
+                  <RegionSwatch color={r.color} />
                 </ItemMedia>
                 <ItemContent>
                   <ItemDescription className="line-clamp-none text-foreground">
@@ -123,7 +119,12 @@ export function ResultPanel(p: ResultPanelProps) {
                       {f.name}
                     </ItemTitle>
                   </ItemContent>
-                  <CopyPath path={f.path} size="xs" variant="ghost" />
+                  <CopyButton
+                    text={f.path}
+                    label="Copy path"
+                    size="xs"
+                    variant="ghost"
+                  />
                 </Item>
               ))}
             </SidebarGroupContent>
@@ -133,7 +134,7 @@ export function ResultPanel(p: ResultPanelProps) {
 
       <SidebarFooter className="gap-2 p-4">
         {p.error && <ActionError message={p.error} />}
-        {p.finished ? (
+        {p.closed ? (
           <Item className="rounded-lg" variant="muted" size="sm">
             <ItemMedia variant="icon" className="text-signal">
               <CircleCheck />
@@ -159,7 +160,7 @@ export function ResultPanel(p: ResultPanelProps) {
               size="lg"
               className="flex-1"
               disabled={p.busy}
-              onClick={p.onDone}
+              onClick={p.onClose}
             >
               Done
             </Button>
@@ -218,41 +219,17 @@ function FileCard({
         </ItemContent>
       </button>
       <ItemFooter className="gap-2">
-        <CopyPath path={file.path} className="flex-1" />
+        <CopyButton
+          text={file.path}
+          label="Copy path"
+          size="sm"
+          variant="subtle"
+          className="flex-1"
+        />
         <Button size="sm" className="flex-1" disabled={busy} onClick={onEdit}>
           <Pencil /> Edit
         </Button>
       </ItemFooter>
     </Item>
-  );
-}
-
-function CopyPath({
-  path,
-  size = "sm",
-  variant = "subtle",
-  className,
-}: {
-  path: string;
-  size?: "sm" | "xs";
-  variant?: "subtle" | "ghost";
-  className?: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant={variant}
-      size={size}
-      className={className}
-      onClick={() =>
-        void navigator.clipboard.writeText(path).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        })
-      }
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? "Copied" : "Copy path"}
-    </Button>
   );
 }

@@ -13,33 +13,28 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-import { useFit } from "./mask-stage";
 import type { ResultView, SavedFile } from "./types";
+import { stageFrame, useFit } from "./use-fit";
 
 // ResultStage puts the edited image where the editing happened, at the same
-// size: split under a before/after slider, or either image whole.
+// size: split under a before/after slider, or either image whole. before is
+// the image the round edited.
 export function ResultStage({
   view,
   focus,
   result,
-  original,
+  before,
   width,
   height,
 }: {
   view: ResultView;
   focus: number;
   result?: SavedFile;
-  original: string;
+  before: string;
   width: number;
   height: number;
 }) {
-  const [boxRef, fit] = useFit(width, height);
-  const size = {
-    width: fit?.width,
-    height: fit?.height,
-    visibility: fit ? ("visible" as const) : ("hidden" as const),
-  };
-  const frame = "rounded-2xl";
+  const { boxRef, style } = useFit(width, height);
   return (
     <div
       ref={boxRef}
@@ -47,14 +42,14 @@ export function ResultStage({
     >
       {view === "compare" ? (
         <Comparison
-          className={cn("aspect-auto", frame)}
-          style={size}
+          className={cn("aspect-auto", stageFrame)}
+          style={style}
           defaultValue={focus}
         >
           <ComparisonItem position="start">
             <img
-              src={original}
-              alt="Original"
+              src={before}
+              alt="Before the edit"
               className="size-full object-cover"
             />
             <Label className="bg-ink left-4 text-white">Before</Label>
@@ -68,7 +63,7 @@ export function ResultStage({
             <Label className="bg-lime text-ink right-4">After</Label>
           </ComparisonItem>
           {/* White in both themes: the divider sits on a photo, not on the page. */}
-          <ComparisonHandle aria-label="Compare the original and the edit">
+          <ComparisonHandle aria-label="Compare before and after the edit">
             <span
               aria-hidden
               className="absolute inset-y-0 left-1/2 w-2 -translate-x-1/2 bg-white"
@@ -83,10 +78,12 @@ export function ResultStage({
         </Comparison>
       ) : (
         <img
-          src={view === "before" ? original : result?.src}
-          alt={view === "before" ? "Original" : `Edited: ${result?.name}`}
-          className={cn("object-cover", frame)}
-          style={size}
+          src={view === "before" ? before : result?.src}
+          alt={
+            view === "before" ? "Before the edit" : `Edited: ${result?.name}`
+          }
+          className={cn("object-cover", stageFrame)}
+          style={style}
         />
       )}
     </div>

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -21,19 +20,17 @@ import (
 // runMaskEditor is `imagine -i image.png --mask`: it opens the browser
 // editor on the first -i image, waits for the painted regions and their
 // prompts, runs the edit, and shows the results in the page as well as in
-// the terminal. The page can then edit a result again; each round saves its
-// own files, until the page is done or closed.
+// the terminal. The page can then start another round, on a result or on
+// the original; each round saves its own files, until the page closes the
+// session or goes away.
 func runMaskEditor(ctx context.Context, provider providers.Provider, bundle providers.Bundle, req providers.Request, params api.Params, opts *cli.Options, providerOpts any) error {
 	if bundle.Mask == nil {
 		return fmt.Errorf("provider %q cannot edit with a mask", bundle.Info.Name)
 	}
-	if len(opts.RefInputs) == 0 || len(req.References) == 0 {
-		return errors.New("--mask needs the image to edit as -i")
+	base, refs, err := providers.SplitMaskBase("--mask", opts.RefInputs, req.References)
+	if err != nil {
+		return err
 	}
-	if info, err := os.Stat(opts.RefInputs[0]); err != nil || info.IsDir() {
-		return fmt.Errorf("--mask edits one image: the first -i must be a file, not %s", opts.RefInputs[0])
-	}
-	base := req.References[0]
 
 	sess, err := maskeditor.Start(maskeditor.Config{
 		Image:    base,
@@ -57,7 +54,6 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 
 	// One registry for every round, so a round can never write over another.
 	params.Written = api.NewWritten()
-	refs := req.References[1:]
 	var last error
 	for {
 		edit, err := sess.Wait(ctx)
@@ -65,7 +61,7 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 		case errors.Is(err, maskeditor.ErrCancelled) && sess.Round() == 1:
 			fmt.Println(" " + paint(uiPale, "Cancelled in the browser; nothing was sent."))
 			return nil
-		case errors.Is(err, maskeditor.ErrCancelled), errors.Is(err, maskeditor.ErrDone), errors.Is(err, maskeditor.ErrGone):
+		case errors.Is(err, maskeditor.ErrCancelled), errors.Is(err, maskeditor.ErrClosed), errors.Is(err, maskeditor.ErrGone):
 			return last
 		case err != nil:
 			return err
@@ -80,7 +76,7 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 		last = runGenerationThen(ctx, provider, req, round, opts, providerOpts, func(out api.GenerationOutput) {
 			sess.Finish(savedPaths(out), runError(out))
 		})
-		fmt.Println("  " + paint(uiPale, "Edit a result or the original again in the browser, or press Done there to finish."))
+		fmt.Println("  " + paint(uiPale, "Start another round in the browser, on a result or the original, or press Done there to finish."))
 	}
 }
 

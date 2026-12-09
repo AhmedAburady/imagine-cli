@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-import type { Tool } from "./painter";
+import { MIN_BRUSH, type Tool } from "./painter";
 
 interface EditToolsProps {
   tool: Tool;
@@ -39,7 +39,7 @@ export function EditTools(p: EditToolsProps) {
   const key =
     "h-5 min-w-5 rounded-sm bg-raised-key px-1 font-mono text-xs text-current max-sm:hidden group-aria-pressed:bg-white/20";
   return (
-    <ToolPill data-brand="tool-pill">
+    <ToolPill>
       <ToggleGroup
         value={[p.tool]}
         onValueChange={(v) => v[0] && p.onTool(v[0] as Tool)}
@@ -86,7 +86,7 @@ export function EditTools(p: EditToolsProps) {
         <div className="w-28">
           <Slider
             aria-labelledby="brush-size"
-            min={2}
+            min={MIN_BRUSH}
             max={p.maxSize}
             value={[p.size]}
             disabled={p.disabled}

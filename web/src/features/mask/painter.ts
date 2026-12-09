@@ -7,6 +7,9 @@ export type Tool = "brush" | "eraser";
 
 const HISTORY_LIMIT = 40;
 
+// The smallest brush, in image pixels.
+export const MIN_BRUSH = 2;
+
 // Region tints, in the order regions are added: the brand palette.
 export const REGION_TONES = [
   "#ff7ad9", // pink

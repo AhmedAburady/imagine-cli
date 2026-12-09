@@ -72,12 +72,7 @@ func (p *Provider) ConfigSchema() []providers.ConfigField {
 			Secret:      true,
 			Required:    true,
 		},
-		{
-			Key:         "vision_model",
-			Title:       "Vision Model",
-			Description: "Model for `imagine describe` (a multimodal Gemini model; default gemini-4-neon)",
-			Default:     DefaultVisionModel,
-		},
+		VisionModelField(),
 		{
 			Key:         "store",
 			Title:       "Store Requests",
@@ -94,15 +89,7 @@ func (p *Provider) Info() providers.Info {
 		Summary:      "Google Gemini image models via generativelanguage.googleapis.com",
 		DefaultModel: ModelNB3,
 		Models:       Models(false),
-		Capabilities: providers.Capabilities{
-			Edit:         true,
-			Grounding:    true,
-			Thinking:     true,
-			ImageSearch:  true,
-			MaxBatchN:    1,
-			Sizes:        Sizes(),
-			AspectRatios: AspectRatios(),
-		},
+		Capabilities: Capabilities(),
 	}
 }
 
@@ -141,7 +128,8 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 // size is left unsent: the output keeps the base image's size, and 4K or 8K
 // returns a 400.
 func buildMaskedRequest(base images.Reference, region providers.MaskRegion, refs []images.Reference, opts *Options, store *bool) geminiRequest {
-	body := buildRequest(region.Prompt, refs, opts, store)
+	// The generation config of a plain request; the parts are rebuilt.
+	body := buildRequest(region.Prompt, nil, opts, store)
 	parts := []part{
 		{InlineData: inline(base), ImageMetadata: &imageMetadata{ReferenceType: "BASE_IMAGE"}},
 		{InlineData: inline(region.Mask), ImageMetadata: &imageMetadata{ReferenceType: "MASK"}},
@@ -202,12 +190,7 @@ func filesFrom(parsed *geminiResponse) ([]providers.File, error) {
 func buildRequest(prompt string, refs []images.Reference, opts *Options, store *bool) geminiRequest {
 	parts := []part{{Text: prompt}}
 	for _, ref := range refs {
-		parts = append(parts, part{
-			InlineData: &inlineData{
-				MimeType: ref.MimeType,
-				Data:     base64.StdEncoding.EncodeToString(ref.Data),
-			},
-		})
+		parts = append(parts, part{InlineData: inline(ref)})
 	}
 
 	body := geminiRequest{
@@ -300,7 +283,7 @@ type imageFormat struct {
 
 // wireMIME maps a MIME type to the Gemini API's ImageResponseFormat enum.
 func wireMIME(mime string) string {
-	if mime == MIMEJPEG {
+	if mime == images.MIMEJPEG {
 		return "IMAGE_JPEG"
 	}
 	return "IMAGE_PNG"

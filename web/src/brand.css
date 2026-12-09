@@ -32,11 +32,9 @@
   --color-stage: var(--stage); /* the wall an image hangs on */
   --color-raised: var(--raised); /* floating tool pills, file rows */
   --color-raised-foreground: var(--raised-foreground);
-  --color-raised-line: var(--raised-line);
   --color-raised-hover: var(--raised-hover);
   --color-raised-divider: var(--raised-divider);
   --color-raised-key: var(--raised-key);
-  --color-raised-track: var(--raised-track);
   --color-contrast: var(--contrast); /* the neutral button */
   --color-contrast-foreground: var(--contrast-foreground);
   --color-signal: var(
@@ -80,7 +78,6 @@
      in dark. The brand draws no shadows, so the fill alone has to lift them. */
   --raised: #0a0a0a;
   --raised-foreground: #ffffff;
-  --raised-line: transparent;
   --raised-hover: #262626;
   --raised-divider: #333333;
   --raised-key: rgb(255 255 255 / 0.14);
@@ -123,7 +120,6 @@
   --stage: #111111;
   --raised: #ffffff;
   --raised-foreground: #0a0a0a;
-  --raised-line: transparent;
   --raised-hover: #f0f0f0;
   --raised-divider: #dddddd;
   --raised-key: rgb(0 0 0 / 0.08);

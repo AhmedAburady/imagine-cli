@@ -49,22 +49,29 @@ export function Mark({ className, large, spinning }: MarkProps) {
   );
 }
 
-// Wordmark is the mark with "imagine" set beside it.
+const wordmarkSizes = {
+  md: { mark: "size-6", text: "text-xl tracking-tight" },
+  lg: { mark: "size-8", text: "text-2xl tracking-tighter" },
+} as const;
+
+// Wordmark is the mark with "imagine" set beside it, in the foreground with
+// a lime mark on dark; pass className and markClassName to recolour it.
 export function Wordmark({
+  size = "md",
   className,
   markClassName,
 }: {
+  size?: keyof typeof wordmarkSizes;
   className?: string;
   markClassName?: string;
 }) {
+  const s = wordmarkSizes[size];
   return (
     <span className={cn("flex items-center gap-3", className)}>
       <Mark
-        className={cn("dark:text-lime size-6 text-foreground", markClassName)}
+        className={cn("dark:text-lime text-foreground", s.mark, markClassName)}
       />
-      <span className="font-heading text-xl font-extrabold tracking-tight">
-        imagine
-      </span>
+      <span className={cn("font-heading font-extrabold", s.text)}>imagine</span>
     </span>
   );
 }

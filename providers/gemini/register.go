@@ -1,9 +1,6 @@
 package gemini
 
 import (
-	"github.com/spf13/cobra"
-
-	"github.com/AhmedAburady/imagine-cli/internal/gvision"
 	"github.com/AhmedAburady/imagine-cli/providers"
 	"github.com/AhmedAburady/imagine-cli/providers/flagspec"
 )
@@ -17,12 +14,8 @@ import (
 func init() {
 	info := (&Provider{}).Info()
 	providers.Register("gemini", providers.Bundle{
-		Factory: New,
-		BindFlags: func(cmd *cobra.Command) {
-			// flagspec.Bind is idempotent by flag name: safe alongside the other
-			// providers. Panics on malformed tags (programmer error at init time).
-			flagspec.Bind(cmd, Options{})
-		},
+		Factory:        New,
+		BindFlags:      BindFlags,
 		ReadFlags:      ReadFlags(info),
 		ParseOptions:   ParseOptions(info),
 		SupportedFlags: flagspec.FieldNames(Options{}),
@@ -31,10 +24,6 @@ func init() {
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
 		Upscale:        UpscaleSpec(),
 		Mask:           MaskSpec(),
-		Vision: &providers.Vision{
-			DefaultModel:  DefaultVisionModel,
-			Efforts:       VisionEfforts(),
-			DefaultEffort: gvision.DefaultEffort,
-		},
+		Vision:         VisionSpec(),
 	})
 }

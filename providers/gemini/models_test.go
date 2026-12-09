@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/AhmedAburady/imagine-cli/internal/images"
 	"github.com/AhmedAburady/imagine-cli/providers"
 	"github.com/AhmedAburady/imagine-cli/providers/gemini"
 	_ "github.com/AhmedAburady/imagine-cli/providers/vertex" // registers "vertex"
@@ -149,7 +150,7 @@ func TestThinking_PerModel(t *testing.T) {
 // Model-gated flags are checked in providers.CheckModel, not the flag layer.
 func TestModelGatedFlags(t *testing.T) {
 	supported := map[string][]string{
-		gemini.ModelNB3:       {"grounding", "thinking", "image-search", "background", "svg"},
+		gemini.ModelNB3:       {"grounding", "thinking", "image-search", "background", "svg", "mask", "mask-file"},
 		gemini.ModelFlash:     {"grounding", "thinking", "image-search"},
 		gemini.ModelPro:       {"grounding"},
 		gemini.ModelFlashLite: {"thinking"},
@@ -157,7 +158,7 @@ func TestModelGatedFlags(t *testing.T) {
 	forEachBundle(t, func(t *testing.T, name string) {
 		b := bundle(t, name)
 		for model, flags := range supported {
-			for _, flag := range []string{"grounding", "thinking", "image-search", "background", "svg"} {
+			for _, flag := range []string{"grounding", "thinking", "image-search", "background", "svg", "mask", "mask-file"} {
 				errs := providers.CheckModel([]string{flag}, b, &gemini.Options{Model: model})
 				if want := slices.Contains(flags, flag); want != (len(errs) == 0) {
 					t.Errorf("--%s on %s: accepted=%v, want %v (%v)", flag, model, len(errs) == 0, want, errs)
@@ -169,12 +170,12 @@ func TestModelGatedFlags(t *testing.T) {
 
 func TestOutputMIME_FollowsFilename(t *testing.T) {
 	cases := map[string]string{
-		"":          gemini.MIMEPNG,
-		"out.png":   gemini.MIMEPNG,
-		"out.jpg":   gemini.MIMEJPEG,
-		"out.JPEG":  gemini.MIMEJPEG,
-		"noext":     gemini.MIMEPNG,
-		"dir/a.png": gemini.MIMEPNG,
+		"":          images.MIMEPNG,
+		"out.png":   images.MIMEPNG,
+		"out.jpg":   images.MIMEJPEG,
+		"out.JPEG":  images.MIMEJPEG,
+		"noext":     images.MIMEPNG,
+		"dir/a.png": images.MIMEPNG,
 	}
 	forEachBundle(t, func(t *testing.T, name string) {
 		for filename, want := range cases {
@@ -194,8 +195,8 @@ func TestOutputMIME_FollowsFilename(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ParseOptions: %v", err)
 		}
-		if got := raw.(*gemini.Options).OutputMIME; got != gemini.MIMEJPEG {
-			t.Errorf("batch filename batch.jpg: OutputMIME %q, want %q", got, gemini.MIMEJPEG)
+		if got := raw.(*gemini.Options).OutputMIME; got != images.MIMEJPEG {
+			t.Errorf("batch filename batch.jpg: OutputMIME %q, want %q", got, images.MIMEJPEG)
 		}
 	})
 }

@@ -3,8 +3,6 @@ package gemini_test
 import (
 	"testing"
 
-	"github.com/spf13/cobra"
-
 	"github.com/AhmedAburady/imagine-cli/providers"
 	"github.com/AhmedAburady/imagine-cli/providers/gemini"
 )
@@ -13,34 +11,16 @@ import (
 // pipeline end-to-end. This is the wiring that the runtime CLI hits; if it
 // breaks, every Gemini invocation is broken.
 func TestBundle_ParsesAndResolvesAllFlags(t *testing.T) {
-	b, ok := providers.Get("gemini")
-	if !ok {
-		t.Fatal("gemini Bundle not registered")
-	}
-
-	cmd := &cobra.Command{Use: "test", Run: func(*cobra.Command, []string) {}}
-	b.BindFlags(cmd)
-
-	args := []string{
+	opts, err := readFlags(t, "gemini",
 		"--model", "flash",
 		"--size", "2K",
 		"--aspect-ratio", "16:9",
 		"--grounding",
 		"--thinking", "high",
 		"--image-search",
-	}
-	cmd.SetArgs(args)
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-
-	raw, err := b.ReadFlags(cmd)
+	)
 	if err != nil {
 		t.Fatalf("ReadFlags: %v", err)
-	}
-	opts, ok := raw.(*gemini.Options)
-	if !ok {
-		t.Fatalf("ReadFlags returned %T, want *gemini.Options", raw)
 	}
 
 	if opts.Model != gemini.ModelFlash {

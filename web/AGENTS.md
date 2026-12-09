@@ -9,9 +9,9 @@ Same stack as create-at3ch-app: Bun, Vite+ (`vp`), TypeScript 7, Tailwind v4, sh
 | Path | What |
 |---|---|
 | `src/routes/` | File-based routes. `/mask` is the `--mask` editor; `/` explains that pages open from the CLI. `src/routeTree.gen.ts` is generated: never edit it. |
-| `src/features/<name>/` | One folder per page's feature: its API calls, logic and components. |
+| `src/features/<name>/` | One folder per page's feature: its API calls, hooks for its logic (`use-*.ts`), and components. Parts two of its components share go in their own file, not in one of the two. |
 | `src/components/ui/` | shadcn components (preset `b1VlIugq`, base-luma). Add with `bunx --bun shadcn@latest add <name>`; never hand-edit, so `add --overwrite` and `shadcn apply` stay safe. |
-| `src/components/brand/` | The brand over them: `Button` (primary, secondary, neutral, subtle, danger, ghost: colour and type only, the preset's shape and sizes), `Chip`, `StatusPill`, `ToolPill`, `Mark`/`Wordmark`. Use these in pages, not the ui ones directly, where a brand version exists. |
+| `src/components/brand/` | The brand over them: `Button` (primary, secondary, neutral, subtle, danger, ghost: colour and type only, the preset's shape and sizes), `CopyButton`, `Chip`, `StatusPill`, `ToolPill`, `Mark`/`Wordmark` (md, lg). Use these in pages, not the ui ones directly, where a brand version exists. |
 | `src/app.css` | The stylesheet entry: imports the preset's `styles.css`, then `brand.css`, so Tailwind compiles both as one. |
 | `src/styles.css` | The preset's tokens. Owned by `shadcn apply`; don't edit. |
 | `src/brand.css` | The brand: fonts, palette (`violet`, `lime`, `pink`, `green`, `ink`), theme roles (`stage`, `raised`, `contrast`, `signal`, `soft`) for light and dark, and the few `data-slot` part styles no className reaches. |

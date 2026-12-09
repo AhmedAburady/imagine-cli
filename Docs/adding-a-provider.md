@@ -757,6 +757,20 @@ Enables the **model-level flag-support gate** in [the validation gate](#validati
 
 Strongly recommended if your provider has multiple models with different capability profiles.
 
+### `providers.Upscaler` and `Bundle.Upscale`
+
+```go
+type Upscaler interface {
+    Upscale(ctx context.Context, req UpscaleRequest) (*Response, error)
+}
+```
+
+Enables `imagine upscale`. Implement it on `*Provider` and set `Bundle.Upscale` to an `*providers.Upscale`: the model, the accepted `-s` sizes (first is the default), `MaxInputs` per call (more inputs are split across calls) and an optional `Check(width, height, size)` that rejects an input before any call. Return one image per input, in input order; `api.RunUpscale` refuses a response with a different count. `imagine providers` shows an `upscale` badge. Gemini's `providers/gemini/upscale.go` is the reference.
+
+### Mask edits: `Bundle.Mask`, `MaskSource`, `Request.Masked`
+
+Set `Bundle.Mask` to a `*providers.MaskSpec` (the model, its display name, and the base-image window in `TileSize` tiles: `MinTiles`, `MaxTiles`, `MaxRatio`) when the provider edits inside a binary mask. Its Options implement `providers.MaskSource`, reporting whether the user asked for the browser editor (`--mask`) or named a mask file (`--mask-file`). The CLI then fills `Request.Masked` (a base image and one or more regions, each a mask and its prompt) before `Generate`: the file through `providers.ApplyMaskFile`, the editor through `internal/maskeditor`. `Generate` runs the regions in order, each on the last result. `imagine providers` shows a `mask` badge. See `providers/gemini/mask.go`.
+
 ### Future interfaces
 
 The framework pattern is extensible: new capabilities are added as optional interfaces. Implementers opt in; non-implementers degrade gracefully. Check `providers/provider.go` for the current list.

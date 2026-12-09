@@ -12,12 +12,6 @@ import (
 	"github.com/AhmedAburady/imagine-cli/providers/flagspec"
 )
 
-// Output MIME types the image models can be asked for.
-const (
-	MIMEPNG  = "image/png"
-	MIMEJPEG = "image/jpeg"
-)
-
 // Options is the parameter struct of both Google providers: Vertex serves
 // the same models under another transport, so it binds and parses this same
 // struct. flagspec reflects the tags at registration to bind Cobra flags, and
@@ -123,11 +117,8 @@ func (o *Options) ImageTask() string {
 // Validate hook: a transparent background needs an alpha channel, and JPEG
 // has none (the API returns a 400 for the pair).
 func (o *Options) finish(filename string) (*Options, error) {
-	o.OutputMIME = MIMEPNG
-	if images.HasJPEGExt(filename) {
-		o.OutputMIME = MIMEJPEG
-	}
-	if o.Background == "transparent" && o.OutputMIME == MIMEJPEG {
+	o.OutputMIME = images.OutputMIME(filename)
+	if o.Background == "transparent" && o.OutputMIME == images.MIMEJPEG {
 		return nil, errors.New("--background transparent needs a png output (-f ends in .jpg/.jpeg)")
 	}
 	return o, nil
