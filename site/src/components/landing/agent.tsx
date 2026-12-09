@@ -28,8 +28,8 @@ export function Agent() {
       const clock = section?.querySelector("[data-clock]");
       if (!section || !app || !draft || !clock) return;
 
+      rise(section);
       const tl = gsap.timeline({ paused: true });
-      rise(tl, section);
 
       // The ask, typed into the box, then sent.
       const typed = { chars: 0 };
@@ -113,7 +113,7 @@ export function Agent() {
           { u_reveal: 0 },
           { u_reveal: 1, duration: 1.6, ease: "power1.inOut" },
           "<",
-        );
+        ).set("[data-image] [data-developed]", { autoAlpha: 1 });
 
       // The reply, word by word.
       tl.set("[data-reply]", { autoAlpha: 1, y: 0 }, "+=0.1").from(
@@ -154,11 +154,8 @@ export function Agent() {
               {AGENT.session}
             </div>
 
-            <div
-              data-thread
-              className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-[18px] px-4 pt-5 pb-8 sm:px-0"
-            >
-              <div data-ask className="flex justify-end">
+            <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-[18px] px-4 pt-5 pb-8 sm:px-0">
+              <div data-ask data-enter className="flex justify-end">
                 <p className="rounded-2xl bg-[#1e1e1e] px-[18px] py-3 text-[15px] leading-[22px] sm:text-[16px]">
                   {AGENT.ask}
                 </p>
@@ -170,22 +167,26 @@ export function Agent() {
                 name="bash"
                 tool="Bash"
                 after={
-                  <span data-clock className="text-[#7a7a7a]">
+                  <span data-clock className="text-[#8a8a8a]">
                     {AGENT.seconds}s
                   </span>
                 }
               >
                 {AGENT.command}
               </Step>
-              <div data-image>
+              <div data-image data-enter>
                 <Reveal
                   src={AGENT.image.src}
                   alt={AGENT.image.alt}
-                  handle={picture}
+                  ref={picture}
                   className="aspect-video w-full rounded-[14px]"
                 />
               </div>
-              <p data-reply className="text-[15px] leading-6 sm:text-[16px]">
+              <p
+                data-reply
+                data-enter
+                className="text-[15px] leading-6 sm:text-[16px]"
+              >
                 {AGENT.reply.split(" ").map((word, index) => (
                   <span key={index}>
                     {index > 0 && " "}
@@ -200,7 +201,7 @@ export function Agent() {
                 <Plus aria-hidden className="size-4 shrink-0 text-[#bdbdbd]" />
                 <span className="grid min-w-0 flex-1 [&>*]:[grid-area:1/1]">
                   <span data-draft className="truncate text-white" />
-                  <span data-placeholder className="text-[#7a7a7a]">
+                  <span data-placeholder className="text-[#8a8a8a]">
                     Reply
                   </span>
                 </span>
@@ -258,6 +259,7 @@ function Step({
   return (
     <div
       data-step={name}
+      data-enter
       className="flex min-w-0 items-center gap-2.5 text-[14px] leading-5 sm:text-[15px]"
     >
       <span data-dot className="size-[7px] shrink-0 rounded-full bg-green" />

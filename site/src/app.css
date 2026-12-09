@@ -25,3 +25,14 @@ html {
     }
   }
 }
+
+/*
+ * The landing page's scenes play once their section is on screen. Until
+ * then, what they animate in stays hidden (each scene shows it as it
+ * plays); the class comes from a script in <head>, so the server's markup,
+ * the finished state, is what shows without JavaScript or with reduced
+ * motion.
+ */
+.motion [data-enter] {
+  visibility: hidden;
+}

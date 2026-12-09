@@ -46,7 +46,7 @@ export interface LocaleProviderProps {
 
 export function LocaleProvider({ locale, messages = NO_MESSAGES, children }: LocaleProviderProps) {
   const value = useMemo(() => ({ locale, messages }), [locale, messages]);
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  return <LocaleContext value={value}>{children}</LocaleContext>;
 }
 
 export function useLocale(): { locale?: string } {

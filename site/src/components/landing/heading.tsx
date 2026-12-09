@@ -1,6 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 
+import { gsap } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
+
+import { playOnEnter } from "./scene";
 
 /**
  * A section's heading, set large. Each word sits in its own mask, so a
@@ -26,7 +29,7 @@ export function Heading({
           {index > 0 && " "}
           {/* The mask reaches below the baseline, so descenders show. */}
           <span className="-mb-[0.12em] inline-block overflow-hidden pb-[0.12em] align-top">
-            <span data-rise className="inline-block">
+            <span data-rise data-enter className="inline-block">
               {word}
             </span>
           </span>
@@ -47,6 +50,7 @@ export function Lede({
   return (
     <p
       data-lede
+      data-enter
       className={cn(
         "flex flex-wrap items-center gap-x-3.5 gap-y-2 font-heading text-[clamp(1.25rem,2.1vw,1.875rem)] leading-[1.2] font-bold tracking-[-0.02em]",
         className,
@@ -60,27 +64,28 @@ export function Lede({
 /** A command set inside a lede, on an ink pill. */
 export function Pill({ children }: { children: ReactNode }) {
   return (
-    <code className="rounded-xl bg-ink px-3.5 py-1 font-mono text-[0.75em] leading-[1.6] font-bold tracking-normal whitespace-nowrap text-white">
+    // On a phone a long command wraps between its words, never inside one.
+    <code className="max-w-full rounded-xl bg-ink px-3.5 py-1 font-mono text-[0.75em] leading-[1.6] font-bold tracking-normal text-white sm:whitespace-nowrap [&_span]:whitespace-nowrap">
       {children}
     </code>
   );
 }
 
 /**
- * Raises a heading's words into place and brings its lede up after them,
- * from `at` in `tl`.
+ * Raises a section's heading words into place, then brings its lede up,
+ * when the heading comes into view. Call it inside the section's useGSAP.
  */
-export function rise(
-  tl: gsap.core.Timeline,
-  root: Element,
-  at: gsap.Position = 0,
-) {
-  const words = root.querySelectorAll("[data-rise]");
-  tl.from(
-    words,
-    { yPercent: 110, duration: 0.8, ease: "power4.out", stagger: 0.06 },
-    at,
-  );
+export function rise(root: Element) {
+  const heading = root.querySelector("h2");
+  if (!heading) return;
+  const tl = gsap.timeline({ paused: true });
+  tl.from(heading.querySelectorAll("[data-rise]"), {
+    yPercent: 110,
+    autoAlpha: 0,
+    duration: 0.8,
+    ease: "power4.out",
+    stagger: 0.06,
+  });
   const lede = root.querySelector("[data-lede]");
   if (lede)
     tl.from(
@@ -88,4 +93,5 @@ export function rise(
       { autoAlpha: 0, y: 16, duration: 0.6, ease: "power3.out" },
       "<0.25",
     );
+  playOnEnter(heading, tl, "top 85%");
 }

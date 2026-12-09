@@ -2,6 +2,7 @@ import { type ReactNode, useRef } from "react";
 
 import { Mark } from "@/components/brand/mark";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { cn } from "@/lib/utils";
 
 import { HERO, INSTALL } from "./content";
 import { CopyCommand } from "./copy-command";
@@ -23,6 +24,8 @@ import { CommandLine, ProgressLine, RunResult, Window } from "./terminal";
 
 const FIRST = HERO.first.command;
 const MORE = FIRST + HERO.more.addition;
+const FINAL_ONLY =
+  "[data-final]{visibility:visible!important}[data-stage]{display:none!important}";
 
 /**
  * The page opens on the mark. It spins up and opens into a terminal, where
@@ -34,11 +37,8 @@ const MORE = FIRST + HERO.more.addition;
 export function Hero() {
   const root = useRef<HTMLElement>(null);
   const first = useRef<ShaderHandle>(null);
-  const more = [
-    useRef<ShaderHandle>(null),
-    useRef<ShaderHandle>(null),
-    useRef<ShaderHandle>(null),
-  ];
+  // One handle per picture of the second run, set by each one's ref.
+  const more = useRef<(ShaderHandle | null)[]>([]);
   const intro = useRef<gsap.core.Timeline>(null);
 
   useGSAP(
@@ -117,7 +117,9 @@ export function Hero() {
           first.current.uniforms,
           { u_reveal: 1, duration: 1.3, ease: "power1.inOut" },
           "<0.1",
-        );
+        ).set(firstShots.querySelectorAll("[data-developed]"), {
+          autoAlpha: 1,
+        });
       }
 
       // The same command back from history, with -n 3 on the end.
@@ -147,15 +149,16 @@ export function Hero() {
         },
         "<",
       );
-      more.forEach((handle, index) => {
-        if (handle.current) {
+      more.current.forEach((handle, index) => {
+        if (handle) {
           tl.to(
-            handle.current.uniforms,
+            handle.uniforms,
             { u_reveal: 1, duration: 1.1, ease: "power1.inOut" },
             index === 0 ? "<0.1" : "<0.15",
           );
         }
       });
+      tl.set(moreShots.querySelectorAll("[data-developed]"), { autoAlpha: 1 });
 
       // The page itself.
       tl.to(
@@ -163,7 +166,9 @@ export function Hero() {
         { autoAlpha: 0, duration: 0.5, ease: "power2.inOut" },
         ">0.9",
       )
-        .set(final, { visibility: "visible" }, "<0.25")
+        // Gone from layout, so the intro's shaders stop drawing.
+        .set(stage, { display: "none" })
+        .set(final, { visibility: "visible" }, "<-0.25")
         .from(
           rise,
           {
@@ -204,13 +209,12 @@ export function Hero() {
     >
       <Shader fragment={DOT_FIELD} className="absolute inset-0 -z-10" />
       <Nav />
+      {/* No intro without JavaScript or with reduced motion: the page
+          itself shows from the first paint. */}
       <noscript>
-        <style>
-          {
-            "[data-final]{visibility:visible!important}[data-stage]{display:none!important}"
-          }
-        </style>
+        <style>{FINAL_ONLY}</style>
       </noscript>
+      <style>{`@media (prefers-reduced-motion: reduce){${FINAL_ONLY}}`}</style>
 
       <div
         data-final
@@ -247,11 +251,10 @@ export function Hero() {
               data-rise
               src={image.src}
               alt={image.alt}
-              className={
-                index === 0
-                  ? "aspect-[4/5] size-full rounded-2xl object-cover lg:row-span-2 lg:aspect-auto"
-                  : "aspect-[4/5] size-full rounded-2xl object-cover lg:aspect-auto"
-              }
+              className={cn(
+                "aspect-[4/5] size-full rounded-2xl object-cover lg:aspect-auto",
+                index === 0 && "lg:row-span-2",
+              )}
             />
           ))}
         </div>
@@ -271,11 +274,12 @@ export function Hero() {
 
         <div
           data-terminal
+          data-enter
           aria-hidden
           className="h-full max-h-[880px] w-full max-w-[1320px]"
         >
           <Window
-            title="~/shots"
+            title={HERO.first.run.folder}
             className="size-full ring-1 ring-white/15"
             bodyClassName="relative"
           >
@@ -298,7 +302,7 @@ export function Hero() {
                     <Reveal
                       src={HERO.first.image.src}
                       alt=""
-                      handle={first}
+                      ref={first}
                       className="aspect-[4/5]"
                     />
                   </Shot>
@@ -316,7 +320,9 @@ export function Hero() {
                       <Reveal
                         src={image.src}
                         alt=""
-                        handle={more[index]}
+                        ref={(handle) => {
+                          more.current[index] = handle;
+                        }}
                         className="aspect-[4/5]"
                       />
                     </Shot>

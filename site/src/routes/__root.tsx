@@ -21,6 +21,16 @@ export const Route = createRootRoute({
       { name: "description", content: site.description },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
+    scripts: [
+      {
+        // Runs before the first paint: the landing page's scenes hide what
+        // they will animate in (see [data-enter] in app.css), so the page
+        // never shows its finished state and then snaps back. Without
+        // JavaScript, or with reduced motion, nothing is hidden.
+        children:
+          'if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("motion")',
+      },
+    ],
   }),
   shellComponent: RootDocument,
   notFoundComponent: NotFound,

@@ -38,7 +38,7 @@ function slip(key: string, chance: () => number) {
 }
 
 /** What the line shows after each key, and when (in seconds). */
-export type Keystrokes = { frames: string[]; times: number[] };
+type Keystrokes = { frames: string[]; times: number[] };
 
 /**
  * How a person types `text` after `from`: uneven gaps, a beat between
@@ -179,7 +179,7 @@ export function caret(
  * turns in steps like a spinner. Once the bar is full the line clears, as
  * imagine clears it. Returns how long the line is on screen.
  */
-export function progress(
+function progress(
   tl: Timeline,
   root: Element,
   name: string,

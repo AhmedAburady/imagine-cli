@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,16 +19,22 @@ export function CopyCommand({
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(null);
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1600);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  // A pending reset goes with the component.
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
+  // Each copy shows "Copied" for the full 1.6s, a second one included.
   const copy = async () => {
     await navigator.clipboard.writeText(command);
     setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 1600);
   };
 
   return (
@@ -38,14 +44,16 @@ export function CopyCommand({
         className,
       )}
     >
-      <code className="px-3 pt-2 font-mono text-[15px] leading-relaxed font-medium text-white sm:p-0 sm:whitespace-nowrap">
+      {/* On a phone the command wraps between its words, never inside
+          one (not at the hyphen in the domain). */}
+      <code className="px-3 pt-2 font-mono text-[15px] leading-relaxed font-medium text-white sm:p-0 sm:whitespace-nowrap [&_span]:whitespace-nowrap">
         <Highlighted text={command} />
       </code>
       <Button
         size="lg"
         onClick={copy}
         // One width for "Copy" and "Copied", so the swap moves nothing.
-        className="font-heading font-bold sm:ml-auto sm:w-28"
+        className="font-heading font-bold max-sm:h-11 sm:ml-auto sm:w-28"
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         {copied ? "Copied" : "Copy"}

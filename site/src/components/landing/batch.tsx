@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
@@ -6,117 +6,118 @@ import { cn } from "@/lib/utils";
 import { BATCH } from "./content";
 import { Heading, Lede, Pill, rise } from "./heading";
 import { playOnEnter, reducedMotion } from "./scene";
+import { Shader, type ShaderHandle } from "./shader";
+import { FIRE_DITHER } from "./shaders";
 import { Highlighted } from "./terminal";
 
 const ENTRIES = BATCH.entries;
+const SOURCES = ENTRIES.map((entry) => entry.src);
 const LAST = Math.max(...ENTRIES.map((entry) => entry.seconds));
-// How long the run takes between one picture landing and the next.
-const STEP = 0.9;
-// How long each picture stays up once the run is over.
-const DWELL = 2.6;
-// The picture shown before anything plays.
+// The picture showing before anything plays, and without JavaScript.
 const FIRST = 2;
+// How long the run takes between one picture landing and the next.
+const STEP = 1.4;
+// How long one picture takes to burn into the next.
+const BURN = 1.3;
+// How long each picture stays up once the run is over.
+const DWELL = 3.4;
 
 /**
  * Batch: an editor with the batch file on the left and the pictures on the
- * right. Arriving at it, the file's lines come in, the command is run in
- * the status bar, and each picture slides in over the last as its entry
- * comes back, fastest first, with the clock and the count ticking. Then
- * the pictures take turns, in the file's order; picking an entry, or one
- * of the marks under the picture, shows its picture.
+ * right. Arriving at it, the file's lines come in, the command runs in the
+ * status bar, and each picture burns in over the last as its entry comes
+ * back, fastest first, the clock and the count ticking. Then the pictures
+ * take turns, in the file's order; picking an entry, or one of the marks
+ * under the picture, shows its picture.
  */
 export function Batch() {
   const root = useRef<HTMLElement>(null);
-
-  // Puts entry `index` up: its picture slides in over the one showing, and
-  // its lines, its name and its mark light up.
-  const show = useRef<(index: number, instant?: boolean) => void>(null);
+  const fire = useRef<ShaderHandle>(null);
+  // Puts entry `index` up; set up by the scene.
+  const show = useRef<(index: number) => void>(null);
+  const run = useRef<gsap.core.Timeline>(null);
   const cycle = useRef<gsap.core.Tween>(null);
 
-  const { contextSafe } = useGSAP(
-    () => {
+  useGSAP(
+    (_context, contextSafe) => {
       const section = root.current;
-      if (!section) return;
+      const count = section?.querySelector("[data-count]");
+      const clock = section?.querySelector("[data-clock]");
+      const name = section?.querySelector("[data-name]");
+      if (!section || !count || !clock || !name || !contextSafe) return;
       const pictures = [
         ...section.querySelectorAll<HTMLElement>("[data-picture]"),
       ];
       const entries = [...section.querySelectorAll("[data-entry]")];
       const marks = [...section.querySelectorAll("[data-mark]")];
-      const names = section.querySelectorAll("[data-name]");
-      const count = section.querySelector("[data-count]");
-      const clock = section.querySelector("[data-clock]");
-      if (!count || !clock) return;
+      const motion = !reducedMotion();
 
-      let showing = FIRST;
-      let layer = 1;
-      show.current = (index, instant = false) => {
-        if (index === showing && !instant) return;
-        const previous = pictures[showing];
-        showing = index;
-        layer += 1;
-        const picture = pictures[index];
-        gsap.set(picture, { zIndex: layer, autoAlpha: 1, scale: 1 });
-        if (instant) {
-          gsap.set(picture, { xPercent: 0 });
-        } else {
-          gsap.fromTo(
-            picture,
-            { xPercent: 100 },
-            { xPercent: 0, duration: 0.8, ease: "power3.inOut" },
-          );
-          // The one underneath sinks back, like a card under a new one.
-          if (previous && previous !== picture)
-            gsap.fromTo(
-              previous,
-              { scale: 1 },
-              { scale: 0.92, duration: 0.8, ease: "power3.inOut" },
+      let showing = -1;
+      let burning: gsap.core.Tween | null = null;
+      show.current = contextSafe((index: number) => {
+        if (index === showing) return;
+        // The picture itself, under the fire: what shows without WebGL.
+        pictures.forEach((picture, at) =>
+          gsap.set(picture, { autoAlpha: at === index ? 1 : 0 }),
+        );
+        for (const [at, entry] of entries.entries())
+          entry.toggleAttribute("data-active", at === index);
+        for (const [at, mark] of marks.entries())
+          mark.toggleAttribute("data-active", at === index);
+        name.textContent = `${ENTRIES[index].name}.png`;
+
+        const uniforms = fire.current?.uniforms;
+        if (uniforms) {
+          burning?.kill();
+          uniforms.u_blank = showing < 0 ? 1 : 0;
+          uniforms.u_from = Math.max(showing, 0);
+          uniforms.u_to = index;
+          if (motion)
+            burning = gsap.fromTo(
+              uniforms,
+              { u_progress: 0 },
+              { u_progress: 1, duration: BURN, ease: "power1.out" },
             );
+          else uniforms.u_progress = 1;
         }
-        entries.forEach((entry, at) =>
-          entry.toggleAttribute("data-active", at === index),
-        );
-        marks.forEach((mark, at) =>
-          mark.toggleAttribute("data-active", at === index),
-        );
-        for (const name of names)
-          name.textContent = `${ENTRIES[index].name}.png`;
-      };
+        showing = index;
+      });
 
-      // Takes turns through the pictures, in the file's order, while the
-      // editor is on screen.
-      const turn = () => {
+      // The pictures take turns once the run is over, while the editor is
+      // on screen.
+      let over = !motion;
+      const turn = contextSafe(() => {
         cycle.current = gsap.delayedCall(DWELL, () => {
           show.current?.((showing + 1) % ENTRIES.length);
           turn();
         });
-      };
-
-      // The turns run once the run is over, and only while the editor is
-      // on screen.
-      let over = false;
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top bottom",
-        end: "bottom top",
-        onToggle: ({ isActive }) => {
-          if (!over) return;
-          cycle.current?.kill();
-          if (isActive) turn();
-        },
       });
+      if (motion)
+        ScrollTrigger.create({
+          trigger: section,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: ({ isActive }) => {
+            cycle.current?.kill();
+            if (over && isActive) turn();
+          },
+        });
 
-      if (reducedMotion()) return () => cycle.current?.kill();
+      if (!motion) {
+        show.current(FIRST);
+        return;
+      }
 
-      // Nothing has run yet: no pictures, an empty count, a blank clock.
-      gsap.set(pictures, { autoAlpha: 0 });
-      gsap.set("[data-preview]", { autoAlpha: 0 });
-      entries.forEach((entry) => entry.removeAttribute("data-active"));
-      marks.forEach((mark) => mark.removeAttribute("data-active"));
+      // Nothing has run yet: the lines, the pictures, the count and the
+      // clock are hidden until the scene brings them in (data-enter).
       count.textContent = "";
       clock.textContent = "";
+      if (fire.current)
+        Object.assign(fire.current.uniforms, { u_blank: 1, u_progress: 0 });
 
+      rise(section);
       const tl = gsap.timeline({ paused: true });
-      rise(tl, section);
+      run.current = tl;
       tl.from(
         "[data-line]",
         {
@@ -132,18 +133,10 @@ export function Batch() {
       // The run: the pictures land one after another, fastest first, and
       // between landings the clock runs on to the second the next entry
       // really came back.
-      const start = tl.duration() + 0.2;
       const timer = { seconds: 0 };
-      const tick = () => {
-        clock.textContent = `${timer.seconds.toFixed(1)}s`;
-      };
-      tl.call(
-        () => {
-          count.textContent = `0/${ENTRIES.length}`;
-        },
-        [],
-        start,
-      );
+      tl.call(() => {
+        count.textContent = `0/${ENTRIES.length}`;
+      }, []);
       ENTRIES.map((entry, index) => ({ index, seconds: entry.seconds }))
         .sort((a, b) => a.seconds - b.seconds)
         .forEach(({ index, seconds }, done) => {
@@ -151,9 +144,14 @@ export function Batch() {
             seconds,
             duration: STEP,
             ease: "none",
-            onUpdate: tick,
+            onUpdate: () => {
+              clock.textContent = `${timer.seconds.toFixed(1)}s`;
+            },
           }).call(() => {
-            gsap.set("[data-preview]", { autoAlpha: 1 });
+            if (done === 0)
+              gsap.set(section.querySelectorAll("[data-overlay]"), {
+                autoAlpha: 1,
+              });
             show.current?.(index);
             count.textContent = `${done + 1}/${ENTRIES.length}`;
           });
@@ -177,20 +175,20 @@ export function Batch() {
     { scope: root },
   );
 
-  // The visitor picks: that picture comes up, and the turns wait a full
-  // dwell before going on from it.
+  // The visitor picks: a run still playing finishes at once, that picture
+  // comes up, and the turns wait a full dwell before going on from it.
   const pick = (index: number) => {
-    contextSafe(() => {
-      show.current?.(index);
-      cycle.current?.restart(true);
-    })();
+    const tl = run.current;
+    if (tl && tl.progress() < 1) tl.progress(1, false);
+    show.current?.(index);
+    cycle.current?.restart(true);
   };
 
   return (
     <section ref={root} className="bg-pink py-24 text-ink sm:py-32">
       <div className="mx-auto flex max-w-[1360px] flex-col gap-12 px-5 sm:gap-16 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-7">
-          <Heading text="Run a batch" />
+          <Heading text="Fire a batch" />
           <Lede>
             Write every picture into one file and run
             <Pill>
@@ -201,21 +199,20 @@ export function Batch() {
 
         <div
           data-editor
-          className="flex flex-col overflow-hidden rounded-[18px] bg-ink text-white sm:rounded-[26px] lg:h-[680px]"
+          className="flex flex-col overflow-hidden rounded-[18px] bg-ink text-white sm:rounded-[26px] lg:h-[760px]"
         >
-          <Tabs />
+          <Tab />
 
           <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
-            <div className="flex min-w-0 flex-col justify-center py-4 lg:flex-1 lg:border-r lg:border-white/10 lg:py-0">
+            <div className="flex flex-col justify-center py-4 lg:shrink-0 lg:border-r lg:border-white/10 lg:py-0 lg:pr-8">
               {ENTRIES.map((entry, index) => (
                 <button
                   key={entry.name}
                   type="button"
                   data-entry
-                  data-active={index === FIRST || undefined}
                   onClick={() => pick(index)}
                   aria-label={`Show ${entry.name}.png`}
-                  className="group block w-full cursor-pointer text-left font-mono text-[13px] leading-[30px] outline-none focus-visible:bg-white/10 sm:text-[17px] sm:leading-[36px] xl:text-[20px] xl:leading-[42px] data-active:bg-[#232323]"
+                  className="group block w-full cursor-pointer text-left font-mono text-[13px] leading-[30px] outline-none focus-visible:bg-white/10 sm:text-[16px] sm:leading-[36px] xl:text-[18px] xl:leading-[40px] data-active:bg-[#232323]"
                 >
                   <Line number={index * 2 + 1}>
                     <span className="font-bold text-lime">{entry.name}:</span>
@@ -229,58 +226,63 @@ export function Batch() {
               ))}
             </div>
 
-            {/* The pictures are 3:4, and the pane is too, so each shows whole. */}
-            <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-ink max-lg:mx-auto max-lg:max-w-md lg:h-[568px] lg:w-[426px]">
-              {/* The pictures stack in their own layer, under the marks. */}
-              <div className="absolute inset-0 isolate">
+            <div className="relative aspect-[3/4] w-full overflow-hidden bg-ink max-lg:mx-auto max-lg:max-w-md lg:aspect-auto lg:min-w-0 lg:flex-1">
+              {ENTRIES.map((entry, index) => (
+                <img
+                  key={entry.name}
+                  data-picture
+                  data-enter
+                  src={entry.src}
+                  alt={entry.alt}
+                  draggable={false}
+                  loading="lazy"
+                  className={cn(
+                    "absolute inset-0 size-full object-cover",
+                    index !== FIRST && "invisible",
+                  )}
+                />
+              ))}
+              <Shader
+                ref={fire}
+                fragment={FIRE_DITHER}
+                images={SOURCES}
+                initial={{ u_from: FIRST, u_to: FIRST, u_progress: 1 }}
+                className="absolute inset-0"
+              />
+              <span
+                data-name
+                data-overlay
+                data-enter
+                className="absolute top-4 right-4 rounded-full bg-lime px-3 py-1.5 font-mono text-[12px] leading-[18px] font-bold text-ink sm:top-5 sm:right-6 sm:text-[14px]"
+              >
+                {ENTRIES[FIRST].name}.png
+              </span>
+              <span
+                data-overlay
+                data-enter
+                className="absolute inset-x-3 bottom-1 flex sm:inset-x-5 sm:bottom-2"
+              >
                 {ENTRIES.map((entry, index) => (
-                  <img
+                  <button
                     key={entry.name}
-                    data-picture
-                    src={entry.src}
-                    alt={entry.alt}
-                    loading="lazy"
-                    draggable={false}
-                    className={cn(
-                      "absolute inset-0 size-full object-cover",
-                      index === FIRST ? "z-1" : "invisible",
-                    )}
+                    type="button"
+                    data-mark
+                    data-active={index === FIRST || undefined}
+                    onClick={() => pick(index)}
+                    aria-label={`Show ${entry.name}.png`}
+                    className="flex h-11 flex-1 cursor-pointer items-center px-[3px] outline-none after:h-1 after:flex-1 after:rounded-full after:bg-white/45 focus-visible:after:bg-white data-active:after:bg-lime"
                   />
                 ))}
-              </div>
-              <div
-                data-preview
-                className="absolute inset-x-4 bottom-4 flex items-center gap-4 sm:inset-x-6 sm:bottom-[22px]"
-              >
-                <span
-                  data-name
-                  className="shrink-0 rounded-full bg-lime px-3 py-1.5 font-mono text-[12px] leading-[18px] font-bold text-ink sm:text-[14px]"
-                >
-                  {ENTRIES[FIRST].name}.png
-                </span>
-                <span className="flex flex-1 gap-1.5">
-                  {ENTRIES.map((entry, index) => (
-                    <button
-                      key={entry.name}
-                      type="button"
-                      data-mark
-                      data-active={index === FIRST || undefined}
-                      onClick={() => pick(index)}
-                      aria-label={`Show ${entry.name}.png`}
-                      className="h-5 flex-1 cursor-pointer outline-none after:block after:h-1 after:rounded-full after:bg-white/45 after:transition-colors focus-visible:after:bg-white data-active:after:bg-lime"
-                    />
-                  ))}
-                </span>
-              </div>
+              </span>
             </div>
           </div>
 
           <div className="flex h-[52px] shrink-0 items-center justify-between gap-4 border-t border-white/10 px-5 font-mono text-[12px] leading-[18px] font-semibold sm:px-7 sm:text-[15px]">
             <span className="overflow-hidden text-ellipsis whitespace-pre">
-              <span className="text-violet">$ </span>
+              <span className="text-[#a35cff]">$ </span>
               <Highlighted text={BATCH.command} />
             </span>
-            <span data-run className="shrink-0 whitespace-pre">
+            <span data-run data-enter className="shrink-0 whitespace-pre">
               <span data-count className="text-green">
                 {ENTRIES.length}/{ENTRIES.length} done
               </span>
@@ -295,16 +297,10 @@ export function Batch() {
 }
 
 /** One line of the file: its number, then its text. */
-function Line({
-  number,
-  children,
-}: {
-  number: number;
-  children: React.ReactNode;
-}) {
+function Line({ number, children }: { number: number; children: ReactNode }) {
   return (
-    <span data-line className="flex px-5 whitespace-pre sm:px-7">
-      <span className="w-8 shrink-0 text-violet group-data-active:text-lime sm:w-11">
+    <span data-line data-enter className="flex px-5 whitespace-pre sm:px-7">
+      <span className="w-8 shrink-0 text-[#a35cff] group-data-active:text-lime sm:w-11">
         {number}
       </span>
       <span className="min-w-0 overflow-hidden text-ellipsis">{children}</span>
@@ -312,11 +308,8 @@ function Line({
   );
 }
 
-/**
- * The editor's tabs: the file, raised into the editor with curved feet,
- * and the picture showing beside it.
- */
-function Tabs() {
+/** The editor's one tab, the file, raised into the editor on curved feet. */
+function Tab() {
   return (
     <div className="flex h-[52px] shrink-0 items-end bg-[#232323] px-4 font-mono text-[13px] leading-[18px] sm:h-[60px] sm:px-5 sm:text-[15px]">
       <span className="relative flex h-[40px] items-center gap-8 rounded-t-2xl bg-ink px-5 font-semibold sm:h-[46px] sm:gap-12 sm:px-[22px]">
@@ -326,12 +319,6 @@ function Tabs() {
         </span>
         <Foot className="-left-4" d="M16 0 L16 16 L0 16 A16 16 0 0 0 16 0 Z" />
         <Foot className="-right-4" d="M0 0 L0 16 L16 16 A16 16 0 0 1 0 0 Z" />
-      </span>
-      <span className="flex h-[40px] items-center gap-8 pr-[22px] pl-[38px] font-medium sm:h-[46px] sm:gap-12">
-        <span data-name>{ENTRIES[FIRST].name}.png</span>
-        <span aria-hidden className="font-sans text-[16px]">
-          ×
-        </span>
       </span>
     </div>
   );

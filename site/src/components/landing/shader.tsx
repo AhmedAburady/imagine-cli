@@ -9,15 +9,16 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * A WebGL canvas that fills its box and runs one fragment shader, over an
- * image or on its own. The canvas exists only while its box is near the
+ * A WebGL canvas that fills its box and runs one fragment shader, over
+ * images or on its own. With several images, the uniforms u_from and u_to
+ * pick which two the shader sees, as u_image and u_next. The canvas exists only while its box is near the
  * screen, so the page never holds more GL contexts than it shows. Uniforms
  * live in a plain object the owner animates with GSAP; each frame uploads
  * them. With an image, nothing is drawn until it has loaded, so what is
  * underneath shows until then.
  */
 
-export type Uniforms = Record<string, number | number[]>;
+type Uniforms = Record<string, number | number[]>;
 export type ShaderHandle = { uniforms: Uniforms };
 
 /** Declarations and helpers every fragment here starts with. */
@@ -27,6 +28,7 @@ uniform vec2 u_res;
 uniform float u_time;
 uniform float u_dpr;
 uniform sampler2D u_image;
+uniform sampler2D u_next;
 uniform vec2 u_image_res;
 
 float hash(vec2 p) {
@@ -46,11 +48,19 @@ float noise(vec2 p) {
 
 // The image as object-fit: cover would place it, at a point of the canvas
 // (0 to 1).
-vec3 picture(vec2 uv) {
+vec3 cover(sampler2D image, vec2 uv) {
   float box = u_res.x / u_res.y;
-  float image = u_image_res.x / u_image_res.y;
-  vec2 scale = box > image ? vec2(1.0, image / box) : vec2(box / image, 1.0);
-  return texture2D(u_image, (uv - 0.5) * scale + 0.5).rgb;
+  float shape = u_image_res.x / u_image_res.y;
+  vec2 scale = box > shape ? vec2(1.0, shape / box) : vec2(box / shape, 1.0);
+  return texture2D(image, (uv - 0.5) * scale + 0.5).rgb;
+}
+
+vec3 picture(vec2 uv) {
+  return cover(u_image, uv);
+}
+
+vec3 nextPicture(vec2 uv) {
+  return cover(u_next, uv);
 }
 `;
 
@@ -102,7 +112,7 @@ function upload(
 function start(
   canvas: HTMLCanvasElement,
   fragment: string,
-  image: string | undefined,
+  images: string[],
   uniforms: Uniforms,
 ) {
   const gl = canvas.getContext("webgl", { antialias: false });
@@ -128,11 +138,12 @@ function start(
     return locations.get(name) ?? null;
   };
 
+  // Every image becomes a texture; nothing is drawn until all have loaded.
   let imageSize = [1, 1];
-  let ready = image === undefined;
-  const picture = new Image();
-  if (image !== undefined) {
+  let loading = images.length;
+  const pictures = images.map((source) => {
     const texture = gl.createTexture();
+    const picture = new Image();
     picture.decoding = "async";
     picture.onload = () => {
       gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -150,16 +161,27 @@ function start(
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       imageSize = [picture.naturalWidth, picture.naturalHeight];
-      ready = true;
+      loading -= 1;
     };
-    picture.src = image;
-  }
+    picture.src = source;
+    return { texture, picture };
+  });
+  gl.uniform1i(locate("u_image"), 0);
+  gl.uniform1i(locate("u_next"), 1);
+  const bind = (unit: number, index: unknown) => {
+    const texture = pictures[typeof index === "number" ? index : 0]?.texture;
+    gl.activeTexture(unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture ?? null);
+  };
 
+  // With reduced motion the time stands still: what moves is only what a
+  // scene animates through the uniforms.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const began = performance.now();
   let frame = 0;
   const render = () => {
     frame = requestAnimationFrame(render);
-    if (!ready) return;
+    if (loading > 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * dpr);
     const height = Math.round(canvas.clientHeight * dpr);
@@ -168,10 +190,14 @@ function start(
       canvas.height = height;
     }
     gl.viewport(0, 0, width, height);
+    if (pictures.length > 0) {
+      bind(gl.TEXTURE0, uniforms.u_from);
+      bind(gl.TEXTURE1, uniforms.u_to ?? uniforms.u_from);
+    }
     const values: Uniforms = {
       ...uniforms,
       u_res: [width, height],
-      u_time: (performance.now() - began) / 1000,
+      u_time: still ? 0 : (performance.now() - began) / 1000,
       u_dpr: dpr,
       u_image_res: imageSize,
     };
@@ -187,7 +213,7 @@ function start(
 
   return () => {
     cancelAnimationFrame(frame);
-    picture.onload = null;
+    for (const { picture } of pictures) picture.onload = null;
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   };
 }
@@ -195,13 +221,13 @@ function start(
 export function Shader({
   ref,
   fragment,
-  image,
+  images = [],
   initial = {},
   className,
 }: {
   ref?: Ref<ShaderHandle>;
   fragment: string;
-  image?: string;
+  images?: string[];
   initial?: Uniforms;
   className?: string;
 }) {
@@ -212,6 +238,8 @@ export function Shader({
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(false);
+  // The effect restarts on a new list, not on a new array of the same.
+  const sources = images.join("\n");
 
   useEffect(() => {
     const element = box.current;
@@ -231,11 +259,16 @@ export function Shader({
     // Without WebGL, or if the GPU refuses the shader, whatever the owner
     // renders underneath stays in view.
     try {
-      return start(canvas.current, fragment, image, uniforms.current);
+      return start(
+        canvas.current,
+        fragment,
+        sources ? sources.split("\n") : [],
+        uniforms.current,
+      );
     } catch (error) {
       console.error(error);
     }
-  }, [near, fragment, image]);
+  }, [near, fragment, sources]);
 
   return (
     <div ref={box} aria-hidden className={cn("pointer-events-none", className)}>

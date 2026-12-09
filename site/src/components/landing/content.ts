@@ -24,6 +24,12 @@ export type Run = Progress & {
 
 export type Picture = { src: string; alt: string };
 
+/** The koi: one of the hero's pictures, and the close's. */
+export const KOI: Picture = {
+  src: "/landing/koi.webp",
+  alt: "A koi fish swimming through neon rain above a night street in Tokyo",
+};
+
 export const HERO = {
   first: {
     command:
@@ -71,10 +77,7 @@ export const HERO = {
       src: "/landing/bubble.webp",
       alt: "An astronaut floating in a soap bubble over a grassy cliff at golden hour",
     },
-    {
-      src: "/landing/koi.webp",
-      alt: "A koi fish swimming through neon rain above a night street in Tokyo",
-    },
+    KOI,
     {
       src: "/landing/fisherman.webp",
       alt: "An old fisherman in a yellow raincoat against a violet backdrop",
@@ -84,12 +87,8 @@ export const HERO = {
 
 export const SKILL_INSTALL = "bunx skills add AhmedAburady/imagine-cli";
 
-/** The edit, as it ran: one photo and one sentence. */
+/** The edit: the photo, and the same photo after one sentence. */
 export const EDIT = {
-  change:
-    "Same alley, same framing, but at night in heavy rain: glowing violet and acid-lime neon signs with no readable words, wet reflective ground, the vending machines lit up",
-  // The run, with the prompt above taken out: -p "<change>" goes first.
-  flags: "-i alley2.png -s 2K -f alley2_night.png",
   before: {
     src: "/landing/alley2.webp",
     alt: "A narrow Tokyo alley at noon with white vending machines, potted plants and bicycles",
@@ -100,19 +99,18 @@ export const EDIT = {
   },
 };
 
-/** The batch file as it ran, and the pictures it made. */
+/**
+ * The batch file as it ran, and the pictures it made. The full prompts are
+ * in site/design/landing; the page shows the gist of each.
+ */
 export const BATCH = {
   file: "shots.yaml",
   command: "imagine -p shots.yaml -s 2K",
-  // Every entry in the file sets this.
-  aspect: "3:4",
   entries: [
     {
       name: "astronaut",
       // How the page shows the entry: the gist of its prompt.
       example: "an astronaut in a soap bubble",
-      prompt:
-        "An astronaut floating inside a giant translucent soap bubble above a violet ocean at golden hour, cinematic wide photograph, vivid colour",
       seconds: 21.2,
       src: "/landing/batch-astronaut.webp",
       alt: "An astronaut in a soap bubble above a violet ocean",
@@ -120,8 +118,6 @@ export const BATCH = {
     {
       name: "whale",
       example: "a whale over the city at dawn",
-      prompt:
-        "A blue whale swimming through clouds above a quiet city at dawn, surreal matte painting, soft pink and violet sky",
       seconds: 17.3,
       src: "/landing/batch-whale.webp",
       alt: "A blue whale swimming through clouds above a city at dawn",
@@ -129,8 +125,6 @@ export const BATCH = {
     {
       name: "dancer",
       example: "a dancer in lime fabric",
-      prompt:
-        "A dancer mid-leap wrapped in flowing acid-lime fabric against a deep violet studio backdrop, high-speed flash photography",
       seconds: 14.8,
       src: "/landing/batch-dancer.webp",
       alt: "A dancer mid-leap in flowing acid-lime fabric",
@@ -138,8 +132,6 @@ export const BATCH = {
     {
       name: "tiger",
       example: "an origami tiger at a night market",
-      prompt:
-        "A white tiger made of folded paper origami walking through a neon-lit night market, macro photograph, shallow depth of field",
       seconds: 59.1,
       src: "/landing/batch-tiger.webp",
       alt: "A white origami tiger in a neon night market",
@@ -147,8 +139,6 @@ export const BATCH = {
     {
       name: "greenhouse_city",
       example: "a rooftop greenhouse in the rain",
-      prompt:
-        "A tiny glass greenhouse on a rooftop in Tokyo at night, full of glowing plants, rain, cinematic photograph",
       seconds: 19.8,
       src: "/landing/batch-greenhouse_city.webp",
       alt: "A glowing glass greenhouse on a Tokyo rooftop in the rain",
@@ -161,8 +151,6 @@ export const BATCH = {
  * the page shows a square crop of it, like the other two.
  */
 export const PROVIDERS = {
-  prompt:
-    "a paper boat sailing on a rain puddle in a neon-lit city street at night, cinematic photograph",
   models: [
     {
       provider: "Gemini",

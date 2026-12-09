@@ -18,6 +18,11 @@ import type { Progress, Run } from "./content";
  */
 
 export const BAR_CELLS = 28;
+// Columns of the progress line: the spinner with its space, the gap
+// between its parts, and the clock ("12s").
+const SPINNER = 2;
+const GAP = 2;
+const CLOCK = 4;
 
 /** A window: three dots, a title, then the content. */
 export function Window({
@@ -64,7 +69,7 @@ export function Highlighted({ text }: { text: string }) {
  * Text a scene types. React renders the finished text; while the scene
  * types, that is hidden and the keystrokes land in its empty twin.
  */
-export function Typed({ text, name }: { text: string; name: string }) {
+function Typed({ text, name }: { text: string; name: string }) {
   return (
     <>
       <span data-typing={name} aria-hidden className="hidden" />
@@ -76,7 +81,7 @@ export function Typed({ text, name }: { text: string; name: string }) {
 }
 
 /** The caret, shown while a line is being typed. */
-export function Caret({ name }: { name: string }) {
+function Caret({ name }: { name: string }) {
   return (
     <span
       data-caret={name}
@@ -116,7 +121,7 @@ export function CommandLine({
  * the width of the nearest @container (a JetBrains Mono character is 0.6em
  * wide), and never grows past the terminal's own size.
  */
-export function Fitted({
+function Fitted({
   columns,
   children,
   className,
@@ -148,15 +153,17 @@ export function Fitted({
  */
 export function ProgressLine({ run, name }: { run: Progress; name: string }) {
   const total = run.done.length;
+  // The spinner and its space, the header, the count pill, the bar and
+  // the clock, two spaces apart.
   const columns =
-    2 +
+    SPINNER +
     run.header.length +
-    2 +
+    GAP +
     ` ${total}/${total} `.length +
-    2 +
+    GAP +
     BAR_CELLS +
-    2 +
-    4;
+    GAP +
+    CLOCK;
   return (
     <Fitted columns={columns} className="hidden" data-progress={name}>
       <span className="inline-flex w-[2ch] align-[-0.12em]">
@@ -214,12 +221,12 @@ export function RunResult({ run, name }: { run: Run; name: string }) {
 const BOX = /[╭╮╰╯├┤┬┴┼─│]+/g;
 
 /** A box-drawing table: borders in violet, the header row in bold lime. */
-export function Table({ lines }: { lines: string[] }) {
+function Table({ lines }: { lines: string[] }) {
   return (
     <Fitted columns={lines[0].length}>
       {lines.map((line, row) => (
         <span
-          key={line}
+          key={row}
           className={cn("block", row === 1 && "font-bold text-lime")}
         >
           {split(line).map((part, index) => (

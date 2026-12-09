@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const ghost = cn(
   buttonVariants({ variant: "ghost", size: "lg" }),
-  "font-heading font-semibold text-white",
+  "font-heading font-semibold text-white max-sm:h-11",
 );
 
 /** The top of the page: the wordmark, the docs, the repo and the installer. */
@@ -26,7 +26,9 @@ export function Nav() {
           <Link to="/docs/$" params={{ _splat: "" }} className={ghost}>
             Docs
           </Link>
-          <a href={githubUrl} className={ghost}>
+          {/* On a phone the row has room for two; GitHub is also in the
+              close and the footer. */}
+          <a href={githubUrl} className={cn(ghost, "max-sm:hidden")}>
             GitHub
           </a>
           <Link
@@ -34,7 +36,7 @@ export function Nav() {
             params={{ _splat: "installation" }}
             className={cn(
               buttonVariants({ size: "lg" }),
-              "ml-1 font-heading font-bold",
+              "ml-1 font-heading font-bold max-sm:h-11",
             )}
           >
             Install

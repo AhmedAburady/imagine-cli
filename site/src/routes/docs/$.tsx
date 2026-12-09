@@ -33,7 +33,14 @@ export const Route = createFileRoute("/docs/$")({
 });
 
 const serverLoader = createServerFn({ method: "GET" })
-  .validator((slugs: string[]) => slugs)
+  .validator((slugs: unknown) => {
+    if (
+      !Array.isArray(slugs) ||
+      !slugs.every((slug) => typeof slug === "string")
+    )
+      throw new TypeError("slugs must be an array of strings");
+    return slugs as string[];
+  })
   .handler(async ({ data: slugs }) => {
     const page = source.getPage(slugs);
     if (!page) throw notFound();

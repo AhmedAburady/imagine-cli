@@ -13,26 +13,32 @@ import { DOT_REVEAL } from "./shaders";
 export function Reveal({
   src,
   alt,
-  handle,
+  ref,
   className,
 }: {
   src: string;
   alt: string;
-  handle: Ref<ShaderHandle>;
+  ref: Ref<ShaderHandle>;
   className?: string;
 }) {
   return (
     <div className={cn("relative overflow-hidden bg-ink", className)}>
+      {/* Hidden while the scene will develop it (see app.css); the scene
+          shows it once the dots have turned into it, in case WebGL is
+          missing. */}
       <img
+        data-developed
+        data-enter
         src={src}
         alt={alt}
         draggable={false}
+        loading="lazy"
         className="absolute inset-0 size-full object-cover"
       />
       <Shader
-        ref={handle}
+        ref={ref}
         fragment={DOT_REVEAL}
-        image={src}
+        images={[src]}
         initial={{ u_reveal: 0 }}
         className="absolute inset-0"
       />

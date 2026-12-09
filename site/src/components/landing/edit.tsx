@@ -1,46 +1,42 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import { BeforeAfterSlider } from "@/components/motion/before-after-slider";
 import { gsap, useGSAP } from "@/lib/gsap";
 
 import { EDIT } from "./content";
 import { Heading, Lede, Pill, rise } from "./heading";
-import { playOnEnter, reducedMotion } from "./scene";
+import { playOnEnter } from "./scene";
+
+const label =
+  "pointer-events-none absolute bottom-4 rounded-full px-4 py-1.5 font-heading text-lg font-extrabold tracking-[-0.02em] sm:bottom-6 sm:px-5 sm:py-2 sm:text-[28px] sm:leading-[34px]";
 
 /**
  * Edit: the alley at noon and the same alley at night, one photo split
- * down the middle by beUI's before-after slider. Arriving at it, the
- * heading rises, then night wipes in from the right and stops halfway;
- * the divider is then the visitor's to drag, or to move with the keys.
+ * down the middle by beUI's before-after slider, which rests at half. On
+ * arrival the noon photo lies over it whole, then night wipes in from the
+ * right up to the divider and the slider is the visitor's to drag.
  */
 export function Edit() {
   const root = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  // Where the divider stands, in percent from the left: noon is left of it.
-  const [split, setSplit] = useState(50);
-  const wipe = useRef({ at: 50 });
 
   useGSAP(
     () => {
       const section = root.current;
-      if (!section || !stage.current) return;
-      // All noon until the scene plays (it shows its end at once when the
-      // visitor asks for less motion).
-      if (!reducedMotion()) setSplit(100);
+      const stage = section?.querySelector("[data-stage]");
+      if (!section || !stage) return;
+      rise(section);
       const tl = gsap.timeline({ paused: true });
-      rise(tl, section);
       tl.fromTo(
-        wipe.current,
-        { at: 100 },
+        "[data-noon]",
+        { clipPath: "inset(0% 0% 0% 0%)" },
         {
-          at: 50,
+          clipPath: "inset(0% 50% 0% 0%)",
           duration: 1.6,
           ease: "power3.inOut",
-          onUpdate: () => setSplit(wipe.current.at),
         },
-        0.5,
-      );
-      playOnEnter(stage.current, tl, "top 75%");
+        0.2,
+      ).set("[data-noon]", { display: "none" });
+      playOnEnter(stage, tl, "top 75%");
     },
     { scope: root },
   );
@@ -62,16 +58,11 @@ export function Edit() {
           </Lede>
         </div>
 
-        <div ref={stage} className="relative">
+        <div data-stage className="relative">
           <BeforeAfterSlider
-            value={split}
-            onValueChange={(value) => {
-              // The visitor takes over: a wipe still running stops here.
-              gsap.killTweensOf(wipe.current);
-              setSplit(value);
-            }}
             hint={false}
-            labels={{ before: "Noon", after: "Night" }}
+            showLabels={false}
+            labels={{ label: "Noon and night: drag to compare" }}
             className="aspect-[3/2] rounded-[18px] bg-ink sm:aspect-[1360/760] sm:rounded-[26px]"
             before={
               <img
@@ -92,12 +83,19 @@ export function Edit() {
               />
             }
           />
-          <span className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white px-4 py-1.5 font-heading text-lg font-extrabold tracking-[-0.02em] sm:bottom-6 sm:left-6 sm:px-5 sm:py-2 sm:text-[28px] sm:leading-[34px]">
-            Noon
-          </span>
-          <span className="pointer-events-none absolute right-4 bottom-4 rounded-full bg-lime px-4 py-1.5 font-heading text-lg font-extrabold tracking-[-0.02em] sm:right-6 sm:bottom-6 sm:px-5 sm:py-2 sm:text-[28px] sm:leading-[34px]">
-            Night
-          </span>
+          {/* Noon over the whole slider until night has wiped in; it is
+              there only when the scene will play (see app.css). */}
+          <img
+            data-noon
+            src={EDIT.before.src}
+            alt=""
+            aria-hidden
+            draggable={false}
+            loading="lazy"
+            className="pointer-events-none absolute inset-0 hidden size-full rounded-[18px] object-cover sm:rounded-[26px] [.motion_&]:block"
+          />
+          <span className={`${label} left-4 bg-white sm:left-6`}>Noon</span>
+          <span className={`${label} right-4 bg-lime sm:right-6`}>Night</span>
         </div>
       </div>
     </section>

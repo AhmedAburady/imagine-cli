@@ -7,7 +7,9 @@ export function reducedMotion() {
 
 /**
  * Plays a timeline once, when `trigger` comes into view (by default when
- * its top passes 70% of the screen). Scrolling starts it and never scrubs
+ * its top passes 70% of the screen), and once the pictures inside it have
+ * loaded, so no scene plays over an empty frame; a picture slower than
+ * 1.5s does not hold it up longer. Scrolling starts it and never scrubs
  * it. With reduced motion it shows its end at once.
  */
 export function playOnEnter(
@@ -23,6 +25,14 @@ export function playOnEnter(
     trigger,
     start,
     once: true,
-    onEnter: () => tl.play(),
+    onEnter: () => {
+      const pictures = [...trigger.querySelectorAll("img")].map((image) =>
+        image.decode().catch(() => undefined),
+      );
+      const patience = new Promise((done) => setTimeout(done, 1500));
+      void Promise.race([Promise.all(pictures), patience]).then(() =>
+        tl.play(),
+      );
+    },
   });
 }

@@ -4,7 +4,7 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 
 import { PROVIDERS } from "./content";
-import { rise } from "./heading";
+import { Heading, rise } from "./heading";
 import { playOnEnter, reducedMotion } from "./scene";
 
 const MODELS = PROVIDERS.models;
@@ -23,8 +23,8 @@ export function Providers() {
     () => {
       const section = root.current;
       if (!section || reducedMotion()) return;
+      rise(section);
       const tl = gsap.timeline({ paused: true });
-      rise(tl, section);
       tl.from(
         "[data-command]",
         { autoAlpha: 0, y: 24, duration: 0.7, ease: "power3.out" },
@@ -41,6 +41,7 @@ export function Providers() {
           },
           0.5,
         )
+        .set("[data-picture]", { autoAlpha: 1 }, 0.2)
         .from(
           "[data-picture]",
           {
@@ -60,21 +61,14 @@ export function Providers() {
       <div className="mx-auto flex max-w-[1360px] flex-col gap-10 px-5 sm:px-8 lg:flex-row lg:items-stretch lg:gap-20 lg:px-10">
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-10">
           <div className="@container flex flex-col gap-8">
-            <h2 className="font-heading text-[clamp(2.5rem,4.4vw,4rem)] leading-[1] font-extrabold tracking-[-0.045em]">
-              {["Providers", "are", "just", "flags"].map((word, index) => (
-                <span key={word}>
-                  {index > 0 && " "}
-                  <span className="-mb-[0.12em] inline-block overflow-hidden pb-[0.12em] align-top">
-                    <span data-rise className="inline-block">
-                      {word}
-                    </span>
-                  </span>
-                </span>
-              ))}
-            </h2>
+            <Heading
+              text="Providers are just flags"
+              className="text-[clamp(2.5rem,4.4vw,4rem)] leading-[1] tracking-[-0.045em]"
+            />
             {/* Two lines, sized so the longest flag fits the column. */}
             <p
               data-command
+              data-enter
               aria-live="polite"
               className="flex flex-col font-mono text-[min(76px,calc(100cqi/10.2))] leading-[1.1] font-extrabold tracking-[-0.04em] whitespace-pre"
             >
@@ -85,7 +79,7 @@ export function Providers() {
 
           <ul className="flex flex-col border-t border-white/15">
             {MODELS.map((model, index) => (
-              <li key={model.flag} data-model>
+              <li key={model.flag} data-model data-enter>
                 <button
                   type="button"
                   aria-pressed={index === active}
@@ -119,6 +113,7 @@ export function Providers() {
         {/* All three load up front, so a pick shows at once. */}
         <div
           data-picture
+          data-enter
           className="relative aspect-square w-full shrink-0 overflow-hidden rounded-[18px] bg-[#161616] sm:rounded-[26px] lg:w-[min(52%,640px)]"
         >
           {MODELS.map((model, index) => (
@@ -130,6 +125,7 @@ export function Providers() {
               }
               aria-hidden={index !== active || undefined}
               draggable={false}
+              loading="lazy"
               className={cn(
                 "absolute inset-0 size-full object-cover",
                 index !== active && "invisible",

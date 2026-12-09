@@ -22,7 +22,12 @@ describe("pages", () => {
     const response = await get(server.url, "/");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
-    expect(await response.text()).toContain("<title>imagine");
+    const page = await response.text();
+    expect(page).toContain("<title>imagine");
+    // The install command, as text once its highlighting is taken off.
+    expect(textOf(page)).toContain(
+      "curl -fsSL https://imagine-cli.com/install.sh | sh",
+    );
   });
 
   it("renders the docs on the server", async () => {
@@ -30,6 +35,18 @@ describe("pages", () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toMatch(/<title>[^<]+ · imagine<\/title>/);
+  });
+
+  it("renders nested docs pages on the server", async () => {
+    for (const [path, title] of [
+      ["/docs/quick-start", "Quick start"],
+      ["/docs/commands/describe", "imagine describe"],
+    ]) {
+      const response = await get(server.url, path);
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("content-type")).toContain("text/html");
+      expect(await response.text()).toContain(`<title>${title} · imagine`);
+    }
   });
 
   it("answers an unknown path with the 404 page", async () => {
@@ -64,23 +81,67 @@ describe("for AI agents", () => {
     expect(await response.text()).toMatch(/^# /);
   });
 
+  it("serves a nested page's Markdown at its URL plus .md", async () => {
+    const response = await get(server.url, "/docs/quick-start.md");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/markdown");
+    expect(await response.text()).toMatch(/^# /);
+  });
+
+  it("answers Markdown for an unknown page with 404", async () => {
+    for (const path of ["/docs/no-such-page.md", "/no-such-page.md"]) {
+      const response = await get(server.url, path);
+      expect(response.status, path).toBe(404);
+    }
+  });
+
   it("redirects Accept: text/markdown to the Markdown", async () => {
-    const response = await fetch(`${server.url}/docs`, {
-      redirect: "manual",
-      headers: { accept: "text/markdown" },
-    });
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toMatch(/\/docs\.md$/);
+    for (const [path, markdown] of [
+      ["/docs", "/docs.md"],
+      ["/docs/", "/docs.md"],
+      ["/docs/quick-start", "/docs/quick-start.md"],
+      ["/docs/commands/describe/", "/docs/commands/describe.md"],
+    ]) {
+      const response = await askForMarkdown(path);
+      expect(response.status, path).toBe(307);
+      expect(
+        new URL(response.headers.get("location") ?? "", server.url).pathname,
+      ).toBe(markdown);
+      expect(response.headers.get("vary")).toContain("Accept");
+    }
+  });
+
+  it("says the docs HTML varies by Accept", async () => {
+    const response = await get(server.url, "/docs/quick-start");
+    expect(response.status).toBe(200);
     expect(response.headers.get("vary")).toContain("Accept");
+  });
+
+  it("does not redirect Accept: text/markdown outside the docs", async () => {
+    // The landing page has no Markdown: Start answers 406, not a redirect.
+    const response = await askForMarkdown("/");
+    expect(response.status).not.toBe(307);
+    expect(response.headers.get("location")).toBeNull();
   });
 });
 
 describe("search", () => {
-  it("answers a query from the docs index", async () => {
-    const response = await get(server.url, "/api/search?query=imagine");
+  it("answers a query with docs pages", async () => {
+    const response = await get(server.url, "/api/search?query=batch");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
-    expect(Array.isArray(await response.json())).toBe(true);
+    const results = (await response.json()) as { url: string }[];
+    expect(results.length).toBeGreaterThan(0);
+    for (const result of results) expect(result.url).toMatch(/^\/docs(\/|#|$)/);
+    expect(results.map((result) => result.url)).toContain(
+      "/docs/guides/batch-files",
+    );
+  });
+
+  it("answers a query nothing matches with no results", async () => {
+    const response = await get(server.url, "/api/search?query=zzqxvjw");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
   });
 });
 
@@ -88,7 +149,10 @@ describe("install.sh", () => {
   it("serves the installer as short-lived plain text", async () => {
     const response = await get(server.url, "/install.sh");
     expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(response.headers.get("content-type")).toBe(
+      "text/plain; charset=utf-8",
+    );
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
     const script = await response.text();
     expect(script.startsWith("#!/bin/sh\n")).toBe(true);
@@ -107,4 +171,70 @@ describe("assets", () => {
       "public, max-age=31536000, immutable",
     );
   });
+
+  it("serves the landing images without keeping them forever", async () => {
+    const page = await (await get(server.url, "/")).text();
+    const image = /\/landing\/[\w.-]+\.webp/.exec(page)?.[0];
+    if (!image) throw new Error("the landing page shows no /landing/ image");
+    const response = await get(server.url, image);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/webp");
+    expect(response.headers.get("cache-control") ?? "").not.toContain(
+      "immutable",
+    );
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
 });
+
+describe("security headers", () => {
+  const WORKER = {
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "content-security-policy":
+      "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  };
+
+  it("sets them on everything the Worker answers", async () => {
+    for (const path of [
+      "/",
+      "/docs",
+      "/docs/quick-start",
+      "/docs.md",
+      "/llms.txt",
+      "/api/search?query=batch",
+      "/no-such-page",
+    ]) {
+      const response = await get(server.url, path);
+      for (const [name, value] of Object.entries(WORKER))
+        expect(response.headers.get(name), `${name} on ${path}`).toBe(value);
+    }
+    const redirect = await askForMarkdown("/docs");
+    expect(redirect.status).toBe(307);
+    for (const [name, value] of Object.entries(WORKER))
+      expect(redirect.headers.get(name), `${name} on a redirect`).toBe(value);
+  });
+
+  it("sets the basic three on static files", async () => {
+    const response = await get(server.url, "/install.sh");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
+  });
+});
+
+/** Fetches a page the way an agent that prefers Markdown does. */
+function askForMarkdown(path: string) {
+  return fetch(`${server.url}${path}`, {
+    redirect: "manual",
+    headers: { accept: "text/markdown" },
+  });
+}
+
+/** A page's text, with its tags taken out. */
+function textOf(html: string) {
+  return html.replace(/<[^>]*>/g, "").replaceAll("&amp;", "&");
+}

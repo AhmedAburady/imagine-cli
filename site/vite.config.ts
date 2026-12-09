@@ -20,7 +20,7 @@ const ignorePatterns = [
   // `shadcn add @beui/before-after-slider` and kept as the registry ships them.
   "src/components/motion/**",
   "src/lib/ease.ts",
-  "src/lib/hooks/**",
+  "src/lib/hooks/use-hover-capable.ts",
   "src/lib/i18n.tsx",
   "src/lib/touch.ts",
   "**/*.md",

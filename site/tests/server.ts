@@ -63,7 +63,22 @@ export type Server = {
 
 /** Starts the built Worker in workerd and waits until it answers. */
 export async function startServer(): Promise<Server> {
-  const port = await freePort();
+  // Another process can take the free port before preview binds it; then
+  // preview exits saying so, and a new port is tried.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startOnce(await freePort());
+    } catch (error) {
+      if (!(error instanceof PortTakenError) || attempt >= 5) throw error;
+    }
+  }
+}
+
+class PortTakenError extends Error {}
+
+const PORT_TAKEN = /EADDRINUSE|already in use/i;
+
+async function startOnce(port: number): Promise<Server> {
   const child = spawn(
     VP,
     ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
@@ -74,19 +89,33 @@ export async function startServer(): Promise<Server> {
     },
   );
   const log = collect(child);
+  let spawnError: Error | undefined;
+  child.on("error", (error) => (spawnError = error));
+
+  const running = () => child.exitCode === null && child.signalCode === null;
   const stop = async () => {
-    if (child.exitCode === null) {
-      child.kill();
-      await once(child, "exit");
+    if (!running()) return;
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
+    try {
+      await exited;
+    } finally {
+      clearTimeout(timer);
     }
   };
 
   const url = `http://127.0.0.1:${port}`;
   for (let tries = 0; ; tries++) {
-    if (child.exitCode !== null)
-      throw new Error(`preview exited early:\n${log()}`);
+    if (spawnError) throw new Error(`preview did not spawn: ${spawnError}`);
+    if (!running()) {
+      const output = log();
+      if (PORT_TAKEN.test(output)) throw new PortTakenError(output);
+      throw new Error(`preview exited early:\n${output}`);
+    }
     try {
-      await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+      await response.body?.cancel();
       return { url, log, stop };
     } catch {
       if (tries > 300) {

@@ -17,7 +17,6 @@ import { Route as Char123Char125DotmdRouteImport } from './routes/{$}[.]md'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
 import { Route as DocsChar123Char125DotmdRouteImport } from './routes/docs/{$}[.]md'
-import { Route as DocsChar123Char125DottxtRouteImport } from './routes/docs/{$}[.]txt'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,12 +58,6 @@ const DocsChar123Char125DotmdRoute = DocsChar123Char125DotmdRouteImport.update({
   path: '/{$}.md',
   getParentRoute: () => DocsRouteRoute,
 } as any)
-const DocsChar123Char125DottxtRoute =
-  DocsChar123Char125DottxtRouteImport.update({
-    id: '/{$}.txt',
-    path: '/{$}.txt',
-    getParentRoute: () => DocsRouteRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,7 +68,6 @@ export interface FileRoutesByFullPath {
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
-  '/docs/{$}.txt': typeof DocsChar123Char125DottxtRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,7 +78,6 @@ export interface FileRoutesByTo {
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
-  '/docs/{$}.txt': typeof DocsChar123Char125DottxtRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,7 +89,6 @@ export interface FileRoutesById {
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
-  '/docs/{$}.txt': typeof DocsChar123Char125DottxtRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,7 +101,6 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/docs/$'
     | '/docs/{$}.md'
-    | '/docs/{$}.txt'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,7 +111,6 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/docs/$'
     | '/docs/{$}.md'
-    | '/docs/{$}.txt'
   id:
     | '__root__'
     | '/'
@@ -133,7 +121,6 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/docs/$'
     | '/docs/{$}.md'
-    | '/docs/{$}.txt'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -203,26 +190,17 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsChar123Char125DotmdRouteImport
       parentRoute: typeof DocsRouteRoute
     }
-    '/docs/{$}.txt': {
-      id: '/docs/{$}.txt'
-      path: '/{$}.txt'
-      fullPath: '/docs/{$}.txt'
-      preLoaderRoute: typeof DocsChar123Char125DottxtRouteImport
-      parentRoute: typeof DocsRouteRoute
-    }
   }
 }
 
 interface DocsRouteRouteChildren {
   DocsSplatRoute: typeof DocsSplatRoute
   DocsChar123Char125DotmdRoute: typeof DocsChar123Char125DotmdRoute
-  DocsChar123Char125DottxtRoute: typeof DocsChar123Char125DottxtRoute
 }
 
 const DocsRouteRouteChildren: DocsRouteRouteChildren = {
   DocsSplatRoute: DocsSplatRoute,
   DocsChar123Char125DotmdRoute: DocsChar123Char125DotmdRoute,
-  DocsChar123Char125DottxtRoute: DocsChar123Char125DottxtRoute,
 }
 
 const DocsRouteRouteWithChildren = DocsRouteRoute._addFileChildren(
