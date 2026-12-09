@@ -6,6 +6,10 @@
       "name": "imagine",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
+        "@fontsource-variable/figtree": "^5.3.1",
+        "@fontsource-variable/instrument-sans": "^5.3.1",
+        "@fontsource-variable/jetbrains-mono": "^5.3.1",
+        "@fontsource-variable/schibsted-grotesk": "^5.3.1",
         "@tanstack/react-query": "5.108.7",
         "@tanstack/react-router": "1.171.0",
         "@tanstack/react-router-ssr-query": "1.167.3",
@@ -17,7 +21,6 @@
         "react-dom": "^19.3.1",
       },
       "devDependencies": {
-        "@fontsource-variable/oxanium": "^5.3.1",
         "@tailwindcss/vite": "^4.3.5",
         "@tanstack/devtools-vite": "0.8.7",
         "@tanstack/react-devtools": "0.10.15",
@@ -131,7 +134,13 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
-    "@fontsource-variable/oxanium": ["@fontsource-variable/oxanium@5.3.1", "", {}, "sha512-SyJ4EXDtrR7OMATBOm+mge+P7LfMsm5+99b7kL3KITOmtBtUUJ9x3ResUoDnpdHcvjSdsTPvIYRPzTuF5zMKsQ=="],
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@5.3.1", "", {}, "sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw=="],
+
+    "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@5.3.1", "", {}, "sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A=="],
+
+    "@fontsource-variable/jetbrains-mono": ["@fontsource-variable/jetbrains-mono@5.3.1", "", {}, "sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg=="],
+
+    "@fontsource-variable/schibsted-grotesk": ["@fontsource-variable/schibsted-grotesk@5.3.1", "", {}, "sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ=="],
 
     "@internationalized/number": ["@internationalized/number@3.6.10", "", { "dependencies": { "@swc/helpers": "^0.5.0" } }, "sha512-3O/Lxb+GVotSWoHnDdAAMk1EZGvONa7hAKr+YCCMsSjpfbCg0Z7Yx1QrQueTCfJR+unaIBQ+yJqrN53WNPwyfA=="],
 

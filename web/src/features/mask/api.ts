@@ -5,6 +5,8 @@ export interface MaskSession {
   name: string;
   prompt: string;
   model: string;
+  modelName: string; // "Nano Banana 3"
+  provider: string; // gemini or vertex
   outputs: number;
   minTiles: number;
   maxTiles: number;

@@ -43,10 +43,11 @@ const (
 
 // Config describes one editing session.
 type Config struct {
-	Image   images.Reference // the -i image, as given
-	Prompt  string           // -p, prefilled into the first region
-	Spec    *providers.MaskSpec
-	Outputs int // -n
+	Image    images.Reference // the -i image, as given
+	Prompt   string           // -p, prefilled into the first region
+	Spec     *providers.MaskSpec
+	Provider string // gemini or vertex
+	Outputs  int    // -n
 }
 
 // Session is one open editor page.
@@ -163,6 +164,8 @@ type sessionInfo struct {
 	Name       string `json:"name"`
 	Prompt     string `json:"prompt"`
 	Model      string `json:"model"`
+	ModelName  string `json:"modelName"`
+	Provider   string `json:"provider"`
 	Outputs    int    `json:"outputs"`
 	MinTiles   int    `json:"minTiles"`
 	MaxTiles   int    `json:"maxTiles"`
@@ -183,6 +186,8 @@ func (s *Session) handleSession(w http.ResponseWriter, _ *http.Request) {
 		Name:       filepath.Base(image.Path),
 		Prompt:     prompt,
 		Model:      s.cfg.Spec.Model,
+		ModelName:  s.cfg.Spec.ModelName,
+		Provider:   s.cfg.Provider,
 		Outputs:    max(s.cfg.Outputs, 1),
 		MinTiles:   s.cfg.Spec.MinTiles,
 		MaxTiles:   s.cfg.Spec.MaxTiles,

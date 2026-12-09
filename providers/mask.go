@@ -41,7 +41,8 @@ type MaskSource interface {
 // MaskSpec declares binary-mask editing on the Bundle: the base-image size
 // window, so the CLI can check a mask file and the editor can fit an image.
 type MaskSpec struct {
-	Model string
+	Model     string
+	ModelName string // for display: "Nano Banana 3"
 
 	// Base images must hold MinTiles to MaxTiles 32x32-px tiles (partial
 	// tiles count), at a ratio of at most MaxRatio:1.

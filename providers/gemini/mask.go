@@ -13,7 +13,7 @@ import (
 // 512x512 to 2048x2048; probed live 2026-12-09: 1024x256 and 2048x2048
 // pass, 500x400 and 2100x2100 are refused) at up to 8:1.
 func MaskSpec() *providers.MaskSpec {
-	return &providers.MaskSpec{Model: ModelNB3, MinTiles: 256, MaxTiles: 4096, MaxRatio: 8}
+	return &providers.MaskSpec{Model: ModelNB3, ModelName: "Nano Banana 3", MinTiles: 256, MaxTiles: 4096, MaxRatio: 8}
 }
 
 // EditFunc runs one region of a mask edit on base and returns the result.

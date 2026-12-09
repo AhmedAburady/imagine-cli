@@ -13,7 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import TanStackQueryDevtools from "@/integrations/tanstack-query/devtools";
 import { appName } from "@/lib/app";
 
-import appCss from "@/styles.css?url";
+import appCss from "@/app.css?url";
 
 interface MyRouterContext {
   queryClient: QueryClient;
@@ -27,7 +27,11 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       { title: appName },
       { name: "referrer", content: "no-referrer" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    // app.css compiles the preset's styles.css and the brand together.
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+    ],
   }),
   shellComponent: RootDocument,
   notFoundComponent: NotFound,

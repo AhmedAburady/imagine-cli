@@ -1,0 +1,136 @@
+/*
+ * imagine brand. The dark theme is the Paper file "imagine-cli" (Brand
+ * page); the light theme is derived from it.
+ *
+ * styles.css belongs to the shadcn preset (b1VlIugq, base-luma): `shadcn
+ * apply` and `shadcn add --overwrite` may rewrite it and src/components/ui.
+ * The brand lives here instead; app.css imports it after styles.css, so
+ * Tailwind compiles both as one: tokens every component reads, and the few
+ * part styles no className can reach. Brand variants of
+ * components are wrappers in src/components/brand.
+ */
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme inline {
+  /* Schibsted Grotesk for display and every label; Instrument Sans for
+     running text; JetBrains Mono for commands and sizes. */
+  --font-heading: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* The palette by name: fills for chips, regions and status, the same in
+     both themes, always with ink (or white on violet) on top. */
+  --color-violet: #8b2cff;
+  --color-lime: #dfff2e;
+  --color-pink: #ff7ad9;
+  --color-green: #3ee86b;
+  --color-ink: #0a0a0a;
+
+  /* Roles that change with the theme. */
+  --color-stage: var(--stage); /* the wall an image hangs on */
+  --color-raised: var(--raised); /* floating tool pills, file rows */
+  --color-raised-foreground: var(--raised-foreground);
+  --color-raised-line: var(--raised-line);
+  --color-contrast: var(--contrast); /* the neutral button */
+  --color-contrast-foreground: var(--contrast-foreground);
+  --color-signal: var(
+    --signal
+  ); /* accent text: lime on dark, violet on light */
+  --color-soft: var(--soft); /* body copy, one step below foreground */
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+}
+
+:root {
+  --radius: 14px;
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #dfff2e;
+  --primary-foreground: #0a0a0a;
+  --secondary: #8b2cff;
+  --secondary-foreground: #ffffff;
+  --muted: #f2f2f2;
+  --muted-foreground: #555555;
+  --accent: #f2f2f2;
+  --accent-foreground: #0a0a0a;
+  /* Brand pink is a fill; as text on white it needs more depth. */
+  --destructive: #d6006f;
+  --border: #e6e6e6;
+  --input: #dddddd;
+  --ring: #8b2cff;
+
+  --stage: #f2f2f2;
+  --raised: #ffffff;
+  --raised-foreground: #0a0a0a;
+  --raised-line: #e2e2e2;
+  --contrast: #0a0a0a;
+  --contrast-foreground: #ffffff;
+  --signal: #8b2cff;
+  --soft: #333333;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ffffff;
+  --card: #161616;
+  --card-foreground: #ffffff;
+  --popover: #161616;
+  --popover-foreground: #ffffff;
+  --primary: #dfff2e;
+  --primary-foreground: #0a0a0a;
+  --secondary: #8b2cff;
+  --secondary-foreground: #ffffff;
+  --muted: #1e1e1e;
+  --muted-foreground: #bdbdbd;
+  --accent: #1e1e1e;
+  --accent-foreground: #ffffff;
+  --destructive: #ff7ad9;
+  --border: #1e1e1e;
+  --input: #2a2a2a;
+  --ring: #dfff2e;
+
+  --stage: #111111;
+  --raised: #ffffff;
+  --raised-foreground: #0a0a0a;
+  --raised-line: transparent;
+  --contrast: #ffffff;
+  --contrast-foreground: #0a0a0a;
+  --signal: #dfff2e;
+  --soft: #e6e6e6;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Parts no wrapper can reach: popovers render in a portal. The preset draws
+   them foreground on background already. */
+[data-slot="tooltip-content"] {
+  font-family: var(--font-heading);
+  font-weight: 700;
+}
+
+/* The brush-size slider inside a tool pill: the brand's violet range and
+   black thumb, which the Slider's parts take no className for. */
+[data-brand="tool-pill"] [data-slot="slider-track"] {
+  height: 4px;
+  background: #333333;
+}
+[data-brand="tool-pill"] [data-slot="slider-range"] {
+  background: var(--color-violet);
+}
+[data-brand="tool-pill"] [data-slot="slider-thumb"] {
+  width: 14px;
+  height: 14px;
+  background: var(--color-ink);
+  box-shadow: none;
+}

@@ -34,10 +34,11 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 	base := req.References[0]
 
 	sess, err := maskeditor.Start(maskeditor.Config{
-		Image:   base,
-		Prompt:  req.Prompt,
-		Spec:    bundle.Mask,
-		Outputs: params.NumImages,
+		Image:    base,
+		Prompt:   req.Prompt,
+		Spec:     bundle.Mask,
+		Provider: bundle.Info.Name,
+		Outputs:  params.NumImages,
 	})
 	if err != nil {
 		return err
