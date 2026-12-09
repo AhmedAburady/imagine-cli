@@ -149,7 +149,7 @@ func TestThinking_PerModel(t *testing.T) {
 // Model-gated flags are checked in providers.CheckModel, not the flag layer.
 func TestModelGatedFlags(t *testing.T) {
 	supported := map[string][]string{
-		gemini.ModelNB3:       {"grounding", "thinking", "image-search", "background"},
+		gemini.ModelNB3:       {"grounding", "thinking", "image-search", "background", "svg"},
 		gemini.ModelFlash:     {"grounding", "thinking", "image-search"},
 		gemini.ModelPro:       {"grounding"},
 		gemini.ModelFlashLite: {"thinking"},
@@ -157,7 +157,7 @@ func TestModelGatedFlags(t *testing.T) {
 	forEachBundle(t, func(t *testing.T, name string) {
 		b := bundle(t, name)
 		for model, flags := range supported {
-			for _, flag := range []string{"grounding", "thinking", "image-search", "background"} {
+			for _, flag := range []string{"grounding", "thinking", "image-search", "background", "svg"} {
 				errs := providers.CheckModel([]string{flag}, b, &gemini.Options{Model: model})
 				if want := slices.Contains(flags, flag); want != (len(errs) == 0) {
 					t.Errorf("--%s on %s: accepted=%v, want %v (%v)", flag, model, len(errs) == 0, want, errs)
@@ -270,6 +270,27 @@ func TestBackground(t *testing.T) {
 		}
 		if _, err := bundle(t, name).ParseOptions(map[string]any{"background": "transparent"}, providers.Common{Filename: "batch.jpg"}); err == nil {
 			t.Error("batch entry background: transparent with a .jpg filename should be rejected")
+		}
+	})
+}
+
+func TestSVG(t *testing.T) {
+	forEachBundle(t, func(t *testing.T, name string) {
+		opts, err := readFlags(t, name, "--svg")
+		if err != nil {
+			t.Fatalf("--svg: %v", err)
+		}
+		if got := opts.ImageTask(); got != "SVG_LAYERING" {
+			t.Errorf("--svg task: got %q, want SVG_LAYERING", got)
+		}
+		if plain, _ := readFlags(t, name); plain.ImageTask() != "" {
+			t.Errorf("no --svg: task %q, want empty", plain.ImageTask())
+		}
+		// The API runs no tools during SVG layering.
+		for _, tool := range []string{"--grounding", "--image-search"} {
+			if _, err := readFlags(t, name, "--svg", tool); err == nil {
+				t.Errorf("--svg %s should be rejected", tool)
+			}
 		}
 	})
 }

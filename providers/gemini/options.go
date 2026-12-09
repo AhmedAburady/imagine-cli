@@ -34,6 +34,7 @@ type Options struct {
 	Thinking    string `flag:"thinking,t"     desc:"Thinking level: minimal, medium, high (medium: nb3 and flash; not on pro)" enum:"MINIMAL,MEDIUM,HIGH"`
 	ImageSearch bool   `flag:"image-search,I" desc:"Enable Image Search grounding (nb3 and flash)"`
 	Background  string `flag:"background"     desc:"Background: auto, opaque, transparent (nb3 only; transparent needs png output; default: auto)" enum:"auto,opaque,transparent"`
+	SVG         bool   `flag:"svg"            desc:"Also return an editable layered SVG of the image (nb3 only; no grounding)"`
 
 	// OutputMIME is derived from the -f filename's extension by the bundle
 	// hooks before Generate. Not a CLI flag.
@@ -68,7 +69,18 @@ func (o *Options) Validate(info providers.Info) error {
 	if err := CheckThinking(o.Model, o.Thinking); err != nil {
 		return err
 	}
+	if o.SVG && (o.Grounding || o.ImageSearch) {
+		return errors.New("--svg cannot be combined with --grounding or --image-search (the API runs no tools for layered SVG)")
+	}
 	return info.CheckAspectRatio(o.AspectRatio)
+}
+
+// ImageTask is the imageConfig.task to send; empty lets the model decide.
+func (o *Options) ImageTask() string {
+	if o.SVG {
+		return "SVG_LAYERING"
+	}
+	return ""
 }
 
 // finish runs once the -f filename is known, which is after flagspec's

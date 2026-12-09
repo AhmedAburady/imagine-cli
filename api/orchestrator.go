@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,12 +49,13 @@ type Params struct {
 // GenerationResult is the outcome of a single image request/save.
 type GenerationResult struct {
 	Index     int
-	ImageData []byte
+	ImageData []byte // the first file's bytes
 	Filename  string
+	Extra     []string // further files the same output saved, in response order
 	Error     error
 	Duration  time.Duration // wall time of the provider call that produced this image
 
-	metadataEmbedded bool // whether saveOne actually embedded requested metadata
+	metadataEmbedded bool // whether saveOne embedded requested metadata in every file
 }
 
 // GenerationOutput wraps the full run.
@@ -163,8 +165,8 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 					// Provider returned more images than requested; ignore extras.
 					break
 				}
-				res := GenerationResult{Index: startIndex + i, ImageData: img.Data, Duration: dur}
-				saveOne(&res, img.Data, params)
+				res := GenerationResult{Index: startIndex + i, Duration: dur}
+				saveOne(&res, img, params)
 				resultsChan <- res
 			}
 
@@ -206,10 +208,12 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 }
 
 // saveOne resolves the output filename (honouring -f, -r, and default rules),
-// converts the bytes to the format the extension asks for, and writes the file.
-// Mutates res.Filename on success or res.Error on failure.
-func saveOne(res *GenerationResult, data []byte, params Params) {
-	filename := images.ResolveFilename(images.FilenameParams{
+// converts each file to the format its name asks for, and writes them all.
+// Files after the first keep the plain name when their format differs
+// (poster.svg, poster.png) and get _part<k> otherwise (poster_part2.png).
+// Mutates res on success or sets res.Error on failure.
+func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params) {
+	want := images.ResolveFilename(images.FilenameParams{
 		Custom:       params.OutputFilename,
 		Preserve:     params.PreserveFilename,
 		RefInputPath: params.RefInputPath,
@@ -217,38 +221,60 @@ func saveOne(res *GenerationResult, data []byte, params Params) {
 		Total:        params.NumImages,
 	})
 
-	// Make the bytes match the requested extension where the standard
-	// library can; MatchExt then fixes the name for anything left (there is
-	// no WebP encoder; CheckOutputFormat already rejects .webp where needed).
-	switch strings.ToLower(filepath.Ext(filename)) {
+	files := append([]providers.File{img.File}, img.Extra...)
+	names := make([]string, 0, len(files))
+	embedded := true
+	for i, f := range files {
+		filename, data, err := encode(want, f)
+		if err != nil {
+			res.Error = err
+			return
+		}
+		if slices.Contains(names, filename) {
+			filename = images.PartName(filename, i+1)
+		}
+
+		ok := false
+		if len(params.Metadata) > 0 {
+			data, ok = images.EmbedPNGText(data, params.Metadata) // no-op for non-PNG
+		}
+		embedded = embedded && ok
+
+		if err := os.WriteFile(images.OutputPath(params.OutputFolder, filename), data, 0644); err != nil {
+			res.Error = fmt.Errorf("failed to save: %v", err)
+			return
+		}
+		names = append(names, filename)
+		if i == 0 {
+			res.ImageData = data
+		}
+	}
+	res.Filename, res.Extra = names[0], names[1:]
+	res.metadataEmbedded = embedded
+}
+
+// encode makes a file's bytes match the extension want asks for where the
+// standard library can; MatchExt then fixes the name for anything left
+// (there is no WebP encoder; CheckOutputFormat already rejects .webp where
+// needed). SVG is written as returned, under .svg.
+func encode(want string, f providers.File) (string, []byte, error) {
+	if f.MimeType == images.MIMESVG {
+		return images.WithExt(want, ".svg"), f.Data, nil
+	}
+	data := f.Data
+	switch strings.ToLower(filepath.Ext(want)) {
 	case ".jpg", ".jpeg":
 		converted, err := images.ConvertToJPEG(data)
 		if err != nil {
-			res.Error = fmt.Errorf("failed to convert to JPEG: %v", err)
-			return
+			return "", nil, fmt.Errorf("failed to convert to JPEG: %v", err)
 		}
 		data = converted
 	case ".png", ".webp":
 		converted, err := images.ConvertToPNG(data)
 		if err != nil {
-			res.Error = fmt.Errorf("failed to convert to PNG: %v", err)
-			return
+			return "", nil, fmt.Errorf("failed to convert to PNG: %v", err)
 		}
 		data = converted
 	}
-	filename = images.MatchExt(filename, data)
-
-	embedded := false
-	if len(params.Metadata) > 0 {
-		data, embedded = images.EmbedPNGText(data, params.Metadata) // no-op for non-PNG
-	}
-
-	outputFile := images.OutputPath(params.OutputFolder, filename)
-	if err := os.WriteFile(outputFile, data, 0644); err != nil {
-		res.Error = fmt.Errorf("failed to save: %v", err)
-		return
-	}
-	res.Filename = filename
-	res.ImageData = data
-	res.metadataEmbedded = embedded
+	return images.MatchExt(want, data), data, nil
 }

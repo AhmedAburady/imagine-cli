@@ -120,19 +120,28 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, err
 	}
 
-	// Extract the first image from candidates[].content.parts[].inlineData.
+	return imagesFrom(parsed)
+}
+
+// imagesFrom reads one output's files from a generateContent response.
+func imagesFrom(parsed *geminiResponse) (*providers.Response, error) {
+	// Every image part belongs to this one output: layers, cutouts, or a
+	// layered SVG and its preview. Thought parts are interim drafts.
+	var files []providers.File
 	for _, c := range parsed.Candidates {
 		for _, pt := range c.Content.Parts {
-			if pt.InlineData != nil && strings.HasPrefix(pt.InlineData.MimeType, "image/") {
-				data, err := transport.DecodeB64(pt.InlineData.Data)
-				if err != nil {
-					return nil, err
-				}
-				return &providers.Response{
-					Images: []providers.GeneratedImage{{Data: data, MimeType: pt.InlineData.MimeType}},
-				}, nil
+			if pt.Thought || pt.InlineData == nil || !strings.HasPrefix(pt.InlineData.MimeType, "image/") {
+				continue
 			}
+			data, err := transport.DecodeB64(pt.InlineData.Data)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, providers.File{Data: data, MimeType: pt.InlineData.MimeType})
 		}
+	}
+	if len(files) > 0 {
+		return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
 	}
 
 	// No image: surface any explanatory text the API returned.
@@ -166,6 +175,7 @@ func buildRequest(prompt string, refs []images.Reference, opts *Options, store *
 				AspectRatio: opts.AspectRatio,
 				ImageSize:   opts.Size,
 				Background:  strings.ToUpper(opts.Background),
+				Task:        opts.ImageTask(),
 			},
 		},
 		Store: store,
@@ -219,6 +229,7 @@ type imageConfig struct {
 	AspectRatio string `json:"aspectRatio,omitempty"`
 	ImageSize   string `json:"imageSize"`
 	Background  string `json:"background,omitempty"` // AUTO, OPAQUE, TRANSPARENT
+	Task        string `json:"task,omitempty"`       // SVG_LAYERING
 }
 
 type generationConfig struct {
@@ -278,6 +289,7 @@ type responseInlineData struct {
 type responsePart struct {
 	Text       string              `json:"text,omitempty"`
 	InlineData *responseInlineData `json:"inlineData,omitempty"`
+	Thought    bool                `json:"thought,omitempty"`
 }
 
 type responseContent struct {

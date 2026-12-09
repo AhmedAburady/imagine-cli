@@ -138,10 +138,19 @@ type Request struct {
 	Options    any
 }
 
-// GeneratedImage is a single produced image: raw bytes + MIME type.
-type GeneratedImage struct {
+// File is one produced file: raw bytes + MIME type.
+type File struct {
 	Data     []byte
 	MimeType string
+}
+
+// GeneratedImage is one requested output. Most are a single file; some
+// requests produce several from one call (Nano Banana 3 layer splits and
+// cutouts, or a layered SVG and its PNG preview). File is the first, Extra
+// the rest in response order.
+type GeneratedImage struct {
+	File
+	Extra []File
 }
 
 // Response is one Generate call's output.

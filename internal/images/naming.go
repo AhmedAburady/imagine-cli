@@ -96,3 +96,18 @@ func HasJPEGExt(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))
 	return ext == ".jpg" || ext == ".jpeg"
 }
+
+// MIMESVG is the type Nano Banana 3 returns for a layered SVG.
+const MIMESVG = "image/svg+xml"
+
+// WithExt swaps a filename's extension.
+func WithExt(filename, ext string) string {
+	return strings.TrimSuffix(filename, filepath.Ext(filename)) + ext
+}
+
+// PartName names file k (2, 3, …) of one output whose plain name is already
+// taken by an earlier file of that output: poster.png → poster_part2.png.
+func PartName(filename string, k int) string {
+	ext := filepath.Ext(filename)
+	return fmt.Sprintf("%s_part%d%s", strings.TrimSuffix(filename, ext), k, ext)
+}

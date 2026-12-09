@@ -148,6 +148,7 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		AspectRatio: opts.AspectRatio,
 		ImageSize:   opts.Size,
 		Background:  genai.Background(strings.ToUpper(opts.Background)),
+		Task:        genai.ImageTask(opts.ImageTask()),
 	}
 	if gemini.TakesOutputFormat(opts.Model) {
 		imgCfg.ImageOutputOptions = &genai.ImageConfigImageOutputOptions{MIMEType: opts.OutputMIME}
@@ -168,20 +169,22 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, fmt.Errorf("generation failed: %w", err)
 	}
 
+	// Every image part belongs to this one output: layers, cutouts, or a
+	// layered SVG and its preview. Thought parts are interim drafts.
+	var files []providers.File
 	for _, c := range resp.Candidates {
 		if c.Content == nil {
 			continue
 		}
 		for _, pt := range c.Content.Parts {
-			if pt.InlineData != nil && len(pt.InlineData.Data) > 0 {
-				return &providers.Response{
-					Images: []providers.GeneratedImage{{
-						Data:     pt.InlineData.Data,
-						MimeType: pt.InlineData.MIMEType,
-					}},
-				}, nil
+			if pt.Thought || pt.InlineData == nil || len(pt.InlineData.Data) == 0 || !strings.HasPrefix(pt.InlineData.MIMEType, "image/") {
+				continue
 			}
+			files = append(files, providers.File{Data: pt.InlineData.Data, MimeType: pt.InlineData.MIMEType})
 		}
+	}
+	if len(files) > 0 {
+		return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
 	}
 
 	for _, c := range resp.Candidates {

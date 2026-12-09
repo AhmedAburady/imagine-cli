@@ -48,8 +48,8 @@ var modelSpecs = []modelSpec{
 	{
 		ID:           ModelNB3,
 		Aliases:      []string{"nb3", "banana3"},
-		Description:  "Nano Banana 3 (default): most precise edits, 1K to 8K, transparent backgrounds; supports --thinking, --image-search and --background.",
-		Flags:        []string{"grounding", "thinking", "image-search", "background"},
+		Description:  "Nano Banana 3 (default): most precise edits, 1K to 8K, transparent backgrounds, layered SVG; supports --thinking, --image-search, --background and --svg.",
+		Flags:        []string{"grounding", "thinking", "image-search", "background", "svg"},
 		Sizes:        []string{"1K", "2K", "4K", "8K"},
 		Thinking:     thinkingFull,
 		GlobalOnly:   true,

@@ -179,7 +179,8 @@ func resultsTable(model string, results []api.GenerationResult, outputPath strin
 		Headers("IMAGE", "MODEL", "TIME", "STATUS")
 
 	for _, r := range rows {
-		name, status := r.Filename, "ok"
+		// One output can save several files (layers, an SVG and its preview).
+		name, status := strings.Join(append([]string{r.Filename}, r.Extra...), "\n"), "ok"
 		if r.Error != nil {
 			name, status = fmt.Sprintf("image %d", r.Index+1), "failed"
 		}
