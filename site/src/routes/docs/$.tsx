@@ -55,7 +55,7 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
 
   return (
     <DocsPage toc={toc}>
-      <DocsTitle>{page.title}</DocsTitle>
+      <DocsTitle className="font-heading">{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <div className="-mt-4 flex flex-row items-center gap-2 border-b pb-6">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
@@ -64,7 +64,7 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
           githubUrl={`${githubUrl}/blob/${gitConfig.branch}/${gitConfig.contentDir}/${encodeURI(path)}`}
         />
       </div>
-      <DocsBody>
+      <DocsBody className="prose-headings:font-heading">
         <MDX components={useMDXComponents()} />
       </DocsBody>
     </DocsPage>

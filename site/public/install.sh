@@ -7,8 +7,6 @@
 #   IMAGINE_VERSION      a release tag such as v1.5.0 (default: the latest)
 #   IMAGINE_INSTALL_DIR  where the binary goes (default: /usr/local/bin as
 #                        root, otherwise ~/.local/bin)
-#   IMAGINE_RELEASES_URL a mirror laid out like GitHub's releases/download/
-#                        (needs IMAGINE_VERSION; used by the tests)
 #
 # The archive is checked against the release's checksums.txt before
 # anything is installed. Source: site/public/install.sh in
@@ -69,7 +67,7 @@ main() {
 	fi
 
 	archive="imagine_${version}_${os}_${arch}.tar.gz"
-	base="${IMAGINE_RELEASES_URL:-https://github.com/$REPO/releases/download}/$tag"
+	base="https://github.com/$REPO/releases/download/$tag"
 
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT INT TERM

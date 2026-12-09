@@ -1,10 +1,12 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 
-import { githubUrl, site } from "./shared";
+import { Wordmark } from "@/components/brand/mark";
+
+import { githubUrl } from "./shared";
 
 export function baseOptions(): BaseLayoutProps {
   return {
-    nav: { title: site.name, url: "/" },
+    nav: { title: <Wordmark />, url: "/" },
     githubUrl,
   };
 }
