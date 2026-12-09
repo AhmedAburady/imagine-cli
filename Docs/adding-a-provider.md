@@ -834,6 +834,9 @@ You don't write code in `gate.go` when adding a provider. Both validation paths 
 | `internal/transport` | `Client`, `PostJSON[R]`, `PostMultipart[R]`, `Bearer`, `QueryKey`, `NoAuth`, `APIError`, `DecodeB64` | Shared HTTP primitives |
 | `providers/providertest` | `Contract(t, name)` | Standard contract test battery |
 | `providers` | `RequestLabeler`, `ResolvedModeler` | Optional capability interfaces on `*Options` |
+| `providers` | `Describer`, `Bundle.Vision` | `imagine describe` ([Step 5b](#step-5b--enable-imagine-describe-optional)) |
+| `providers` | `Upscaler`, `Bundle.Upscale` | `imagine upscale` ([details](#providersupscaler-and-bundleupscale)) |
+| `providers` | `MaskSource`, `Bundle.Mask`, `Request.Masked` | `--mask` / `--mask-file` edits ([details](#mask-edits-bundlemask-masksource-requestmasked)) |
 | `providers` | `Bundle.ParseOptions` | Batch-file invocation hook; one-liner with `flagspec.Parse` |
 | `providers` | `Common` | Per-entry common-flag context passed to `ParseOptions` (currently `Filename`) |
 | `providers` | `Bundle.ConfigSchema []ConfigField` | Drives `providers add` form + flags |

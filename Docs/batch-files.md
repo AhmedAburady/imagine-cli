@@ -65,7 +65,7 @@ Output:
 ╭───────────────┬──────────┬────────────────────────────────┬────────┬───────┬────────╮
 │ ENTRY         │ PROVIDER │ MODEL                          │ IMAGES │ TIME  │ STATUS │
 ├───────────────┼──────────┼────────────────────────────────┼────────┼───────┼────────┤
-│ hero_shot     │ openai   │ gpt-image-2                    │ 1/1    │ 14.2s │ ok     │
+│ hero_shot     │ openai   │ gpt-image-2.5-flare            │ 1/1    │ 14.2s │ ok     │
 │ product_photo │ gemini   │ gemini-nano-banana-3           │ 3/3    │ 18.7s │ ok     │
 ╰───────────────┴──────────┴────────────────────────────────┴────────┴───────┴────────╯
 
@@ -131,6 +131,7 @@ These work for any provider.
 | `count` | int | no | 1–20. Defaults to CLI `-n` (or 1). With `count > 1`, filenames get `_1`, `_2`, … suffixes. |
 | `input` | string OR list of strings | no | Reference image file or folder, or list of them. Flips the entry into edit mode. `~` expanded. Set `input: []` to explicitly clear a global `-i` default for this entry. |
 | `replace` | bool | no | Use input filename as output filename. Requires exactly one `input:` pointing at a single file. **Mutually exclusive with `filename`**. |
+| `embed-metadata` | bool | no | Embed the prompt, model and provider into PNG output. Defaults to CLI `--embed-metadata`. |
 
 `input` accepts a single string for one file/folder, or a YAML/JSON list for multiple:
 
@@ -148,7 +149,7 @@ multi_ref:
 
 folder_ref:
   prompt: "..."
-  input: ~/photos/        # all supported images recursively
+  input: ~/photos/        # every supported image in the folder (not subfolders)
 ```
 
 ### Composing a prompt from parts
@@ -186,7 +187,7 @@ Both read the same model table, so the keys and rules are identical.
 | `size` | string | `1K` | `1K` / `2K` / `4K` / `8K`. **`8K` is `nb3` only; `flash-lite` accepts `1K` only** |
 | `aspect-ratio` | string | (model picks) | One of `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9` |
 | `grounding` | bool | `false` | Enable Google Search grounding. **Not on `flash-lite`** |
-| `thinking` | string | (off) | `minimal`, `medium` or `high`. **Not on `pro`** (`medium`: `nb3` and `flash` only) |
+| `thinking` | string | (model default) | `minimal`, `medium` or `high`. **Not on `pro`** (`medium`: `nb3` and `flash` only) |
 | `image-search` | bool | `false` | **`nb3` and `flash` only**; pro and flash-lite reject |
 | `background` | string | `auto` | `auto`, `opaque`, `transparent`. **`nb3` only**; `transparent` needs a png `filename` |
 | `svg` | bool | `false` | **`nb3` only.** Also writes an editable layered SVG (`<stem>.svg`) next to its PNG preview. Not with `grounding` or `image-search` |
@@ -412,9 +413,9 @@ A summary table at the end:
 ╭───────────────┬──────────┬────────────────────────────────┬────────┬───────┬────────╮
 │ ENTRY         │ PROVIDER │ MODEL                          │ IMAGES │ TIME  │ STATUS │
 ├───────────────┼──────────┼────────────────────────────────┼────────┼───────┼────────┤
-│ hero_shot     │ openai   │ gpt-image-2                    │ 1/1    │ 14.2s │ ok     │
+│ hero_shot     │ openai   │ gpt-image-2.5-flare            │ 1/1    │ 14.2s │ ok     │
 │ product_photo │ gemini   │ gemini-nano-banana-3           │ 2/3    │ 18.7s │ partial│
-│ failed_one    │ openai   │ gpt-image-2                    │ 0/1    │  3.1s │ failed │
+│ failed_one    │ openai   │ gpt-image-2.5-flare            │ 0/1    │  3.1s │ failed │
 ╰───────────────┴──────────┴────────────────────────────────┴────────┴───────┴────────╯
 
 product_photo — 1 failure(s):

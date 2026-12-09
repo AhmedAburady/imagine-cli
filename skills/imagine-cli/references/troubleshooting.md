@@ -23,7 +23,7 @@ User passed `--provider xyz` or set `default_provider: xyz` in config with a nam
 - Check spelling — only `gemini`, `vertex`, `openai` are built in.
 - If they meant one of those, correct the config.
 
-If they named a provider that SHOULD exist (like a new one someone added), the binary was built without it — they need a rebuild with that provider's blank-import in `cmd/imagine/main.go`.
+If they named a provider that SHOULD exist (like a new one someone added), the binary was built without it — they need a rebuild with that provider's blank-import in `providers/all/all.go`.
 
 ## `unknown model "xyz" for provider "gemini" (accepted: [...])`
 
@@ -49,6 +49,7 @@ Common cases:
 - `--quality` / `-q` → OpenAI only.
 - `--compression` / `--moderation` → OpenAI only.
 - `--background` → OpenAI, and Gemini / Vertex on `nb3` only.
+- `--svg`, `--mask`, `--mask-file` → Gemini / Vertex, `nb3` only.
 - `--aspect-ratio` / `-a` → Gemini / Vertex only. OpenAI takes raw `-s WxH` instead.
 
 ## `Number of images must be between 1 and 20`

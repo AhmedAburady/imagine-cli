@@ -9,13 +9,20 @@
 //
 // Code organisation:
 //
-//	root.go      — command construction (this file)
-//	resolve.go   — provider resolution (hint from args, default chain, order)
-//	validate.go  — common-flag map + ownership gate
-//	help.go      — provider-aware flag visibility + Examples builder
-//	run.go       — orchestrator call + reference loading
-//	describe.go  — describe subcommand shim
-//	version.go   — version subcommand
+//	root.go          — command construction (this file)
+//	resolve.go       — provider resolution (hint from args, default chain, order)
+//	validate.go      — common-flag map + ownership gate
+//	help.go          — provider-aware flag visibility + Examples builder
+//	run.go           — orchestrator call + reference loading
+//	genprogress.go   — the live progress view of a run
+//	ui.go            — shared CLI styling
+//	mask.go          — the --mask browser editor's rounds
+//	upscale.go       — upscale subcommand
+//	describe.go      — describe subcommand shim
+//	metadata.go      — metadata subcommand (reads embedded PNG details)
+//	providers.go     — providers subcommand (list, use)
+//	providers_add.go — providers add, from each provider's ConfigSchema
+//	version.go       — version subcommand
 package commands
 
 import (

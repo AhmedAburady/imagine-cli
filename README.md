@@ -139,7 +139,7 @@ providers:
 
   vertex:
     gcp_project: your-gcp-project-id
-    location: us-central1             # optional, defaults to "global"
+    location: global                  # optional, defaults to "global"; nb3, flash and upscale run only here
     vision_model: gemini-4-neon
 ```
 
@@ -284,9 +284,9 @@ Output:
 ╭───────────────────┬──────────┬────────────────────────────┬────────┬───────┬────────╮
 │ ENTRY             │ PROVIDER │ MODEL                      │ IMAGES │ TIME  │ STATUS │
 ├───────────────────┼──────────┼────────────────────────────┼────────┼───────┼────────┤
-│ hero              │ openai   │ gpt-image-2                │ 1/1    │ 14.2s │ ok     │
+│ hero              │ openai   │ gpt-image-2.5-flare        │ 1/1    │ 14.2s │ ok     │
 │ panorama          │ gemini   │ gemini-3-pro-image         │ 1/1    │ 18.7s │ ok     │
-│ product_iterations│ openai   │ gpt-image-2                │ 3/3    │ 12.1s │ ok     │
+│ product_iterations│ openai   │ gpt-image-2.5-flare        │ 3/3    │ 12.1s │ ok     │
 ╰───────────────────┴──────────┴────────────────────────────┴────────┴───────┴────────╯
 
 Done: 5 success, 0 failed across 3 entries (18.7s)
@@ -322,6 +322,7 @@ These flags work with any provider:
 | `-i` | `--input` | Reference image or folder, repeatable; presence flips the command into edit mode | — |
 | `-r` | `--replace` | Use the input filename for output (single `-i` file only) | `false` |
 |  | `--embed-metadata` | Embed generation details (prompt, model, provider, references) into PNG output | `false` |
+|  | `--max-parallel` | Cap concurrent provider requests (`-n` runs and batch files) | `0` (unlimited) |
 |  | `--provider` | Override the active provider for this invocation | config |
 | `-v` | `--version` | Print version | — |
 | `-h` | `--help` | Show provider-aware help | — |
@@ -640,9 +641,9 @@ Listing output:
 ```
   PROVIDERS
 
-  ●  gemini   ACTIVE   DEFAULT    generate  describe
+  ●  gemini   ACTIVE   DEFAULT    generate  describe  upscale  mask
   ·  openai            VISION     generate  describe
-  ·  vertex                       generate  describe
+  ·  vertex                       generate  describe  upscale  mask
 
   3 configured  ·  /Users/you/.config/imagine/config.yaml
 ```
@@ -653,7 +654,7 @@ Pills + badges:
 - `DEFAULT` — matches `default_provider:` in config
 - `VISION` — matches `vision_default_provider:` (only shown when it differs from `DEFAULT`)
 - `NOT BUILT-IN` — a provider your config lists that this binary wasn't compiled with
-- `generate` / `describe` — the capabilities this provider implements
+- `generate` / `describe` / `upscale` / `mask` — the capabilities this provider implements (`imagine`, `imagine describe`, `imagine upscale`, and `--mask` / `--mask-file` edits)
 
 `providers add <name> --help` shows the exact fields for each provider (api_key, vision_model, gcp_project, location as applicable). Non-TTY invocation with missing required fields errors with the exact flag names — deterministic output for scripts and CI.
 
@@ -714,6 +715,8 @@ Key packages for provider authors:
 | [`providers`](providers/) | Core interfaces: `Provider`, `Bundle`, `RequestLabeler`, `ResolvedModeler` |
 
 Files you **don't** edit when adding a provider: `commands/`, `cli/`, `api/`, `config/`, `cmd/imagine/main.go`. If a change there seems necessary, that's a framework gap worth an issue.
+
+The browser pages (the `--mask` editor) live in [`web/`](web/): a TanStack Start app on Bun, with its conventions in [`web/AGENTS.md`](web/AGENTS.md). After changing it, run `just web-check` and `just web-build`, and commit the build in `internal/webui/dist`, which the binary embeds; the release workflow fails on a stale build.
 
 [↑ Back to top](#table-of-contents)
 

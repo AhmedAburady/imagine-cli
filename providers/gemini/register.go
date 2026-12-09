@@ -5,7 +5,7 @@ import (
 	"github.com/AhmedAburady/imagine-cli/providers/flagspec"
 )
 
-// init self-registers the Gemini provider. Consumed by cmd/imagine/main.go's
+// init self-registers the Gemini provider. Consumed by providers/all's
 // blank-import, which is the only thing that triggers this side effect.
 //
 // Flag binding/parsing is delegated to providers/flagspec, which reflects

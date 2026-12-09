@@ -35,7 +35,7 @@ providers:
 
   vertex:
     gcp_project: your-gcp-project-id
-    location: us-central1               # optional, defaults to "global"
+    location: global                    # optional, defaults to "global"; nb3, flash and upscale run only here
     vision_model: gemini-4-neon
 ```
 
@@ -144,7 +144,7 @@ Two setup steps on the machine:
 Then register the project with imagine:
 
 ```bash
-imagine providers add vertex --gcp-project my-project-id --location us-central1
+imagine providers add vertex --gcp-project my-project-id --location global
 ```
 
 Or edit the YAML directly (flat shape):
@@ -153,7 +153,7 @@ Or edit the YAML directly (flat shape):
 providers:
   vertex:
     gcp_project: my-project-id
-    location: us-central1     # optional — "global" when omitted
+    location: global          # optional — "global" when omitted
 ```
 
 If running in a CI environment or on a server, use a service account:
