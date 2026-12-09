@@ -1,0 +1,10 @@
+# Vite fingerprints everything it emits into /assets/, so those may be kept
+# forever. Everything else in public/ keeps its name across deploys.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The installer: plain text so it reads in a browser, and short-lived so a
+# fix reaches `curl | sh` within minutes.
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
