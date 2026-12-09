@@ -396,6 +396,8 @@ Models and flags are shared between Gemini (direct REST) and Vertex (Gemini via 
 | `-I` | `--image-search` | Image Search grounding (`nb3` and `flash`) | `false` |
 |  | `--background` | `auto`, `opaque`, `transparent` (`nb3` only; `transparent`: png output only) | `auto` |
 |  | `--svg` | Also save an editable layered SVG next to its PNG preview (`nb3` only; not with `-g`/`-I`) | `false` |
+|  | `--mask` | Paint what to change on the `-i` image in your browser, with a prompt per region (`nb3` only) | — |
+|  | `--mask-file` | Edit only the white area of this PNG mask, the `-i` image's size (`nb3` only) | — |
 
 Nano Banana 3 can also split an image into layers, cut objects out onto transparent backgrounds, and draw depth or surface-normal maps: ask for it in the prompt and pass the image with `-i`. When one call returns several images imagine saves them all: `layers.png`, `layers_part2.png`, `layers_part3.png`, and the results table lists each file.
 
@@ -432,6 +434,24 @@ imagine -p "add rain" -i photo.png -r
 # Image Search grounding
 imagine -p "cat wearing a hoodie" -I
 ```
+
+**Mask editing**
+
+`--mask` opens a small editor in your browser on the `-i` image: paint the area to change, describe it, add more regions with their own prompts, and press Generate. The result shows in the page with a before/after slider (or the Before and After tabs) and is saved like any other output. Everything outside the painted area is kept.
+
+**Edit again** keeps going on the result: paint new regions on it and generate again. Each round saves its own file (`edited.png`, then `edited_v2.png`, `edited_v3.png`, ...), and the page lists the earlier ones. Press **Done** to finish; closing the tab ends the session too.
+
+```bash
+imagine -i photo.png --mask                       # paint and describe in the browser
+imagine -i photo.png --mask -p "a terracotta mug" # prefills the first region's prompt
+imagine -i photo.png --mask-file mask.png -p "a terracotta mug"   # scripts and batch files
+```
+
+- The mask edit keeps the image's own size and shape, so `-s 4K`/`8K` and `-a` are refused; upscale the result with `imagine upscale`.
+- The base image must be opaque and about 512x512 to 2048x2048. The editor scales a larger image down for you; with `--mask-file`, scale it first.
+- Google takes one mask per edit, so several regions run one after another, each on the previous result: one call per region.
+- A mask file is a PNG of the image's size: white is edited, black is kept.
+- The editor's page is served from your machine only, for that one command, behind a one-time token. Set `IMAGINE_NO_BROWSER=1` to print its URL instead of opening a browser (SSH sessions, agents).
 
 **Vertex** — same flags, add `--provider vertex`:
 

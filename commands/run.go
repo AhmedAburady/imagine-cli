@@ -88,6 +88,12 @@ func runBatch(cmd *cobra.Command, opts *cli.Options, providerName string) error 
 // Returns a non-nil error when any image fails or setup fails; fang uses the
 // return value to decide the process exit code.
 func runGeneration(ctx context.Context, provider providers.Provider, req providers.Request, params api.Params, opts *cli.Options, providerOpts any) error {
+	return runGenerationThen(ctx, provider, req, params, opts, providerOpts, nil)
+}
+
+// runGenerationThen is runGeneration with after, when set, called with the
+// output before the report is printed.
+func runGenerationThen(ctx context.Context, provider providers.Provider, req providers.Request, params api.Params, opts *cli.Options, providerOpts any, after func(api.GenerationOutput)) error {
 	modeText := "Generating"
 	if len(opts.RefInputs) > 0 {
 		modeText = "Editing"
@@ -113,6 +119,9 @@ func runGeneration(ctx context.Context, provider providers.Provider, req provide
 		}
 		return api.RunGeneration(ctx, provider, req, params)
 	})
+	if after != nil {
+		after(output)
+	}
 	return reportRun(model, params.NumImages, output, aborted)
 }
 

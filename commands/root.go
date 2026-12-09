@@ -19,7 +19,6 @@
 package commands
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -61,7 +60,9 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			// Bare invocation → defer to RunE, which prints help and
 			// exits 0. Short-circuit here to skip provider resolution
 			// and flag reads that would otherwise populate nil options.
-			if len(opts.Prompts) == 0 {
+			// --mask asks for the prompt in the browser instead.
+			opts.PromptFromEditor = cmd.Flags().Changed("mask")
+			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
 				return nil
 			}
 
@@ -94,7 +95,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Bare invocation (no -p) → print help and exit cleanly.
-			if len(opts.Prompts) == 0 {
+			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
 				return cmd.Help()
 			}
 
@@ -138,11 +139,6 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			if err := providers.ApplyMaskFile(&req, bundle, opts.RefInputs); err != nil {
 				return err
 			}
-			if ms, ok := providerOptions.(providers.MaskSource); ok {
-				if editor, _ := ms.MaskSource(); editor {
-					return errors.New("the --mask editor is not available yet; use --mask-file") // removed when the editor lands
-				}
-			}
 
 			params := api.Params{
 				OutputFolder:     opts.Output,
@@ -153,6 +149,11 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 				MaxParallel:      opts.MaxParallel,
 			}
 
+			if ms, ok := providerOptions.(providers.MaskSource); ok {
+				if editor, _ := ms.MaskSource(); editor {
+					return runMaskEditor(cmd.Context(), provider, bundle, req, params, opts, providerOptions)
+				}
+			}
 			return runGeneration(cmd.Context(), provider, req, params, opts, providerOptions)
 		},
 	}

@@ -27,6 +27,8 @@ Aliases resolve to canonical IDs. Omit `-m` to use the default.
 | `-I` | `--image-search` | bool | **`nb3` and `flash` only.** Image Search grounding. Add `-g` to search the web too. |
 | | `--background` | `auto` / `opaque` / `transparent` | **`nb3` only.** Default `auto` (the model decides). `transparent` returns an RGBA PNG and needs a png output (`-f` not `.jpg`). Same flag as on OpenAI. |
 | | `--svg` | bool | **`nb3` only.** Also returns an editable layered SVG (live `<text>`, `<g>` groups) saved as `<name>.svg` next to its PNG preview `<name>.png`. Not with `-g` or `-I`. |
+| | `--mask` | bool | **`nb3` only.** Opens a browser editor on the first `-i` image: paint regions, a prompt each, Generate. `-p` is optional (prefills region 1). Interactive: a person must use it; not in batch files. |
+| | `--mask-file` | path | **`nb3` only.** A PNG mask the size of the first `-i` image: white is edited, black kept. Needs `-p`. Works in batch files as `mask-file:`. |
 
 ## Capability matrix
 
@@ -59,6 +61,17 @@ Layer splits, cutouts and depth or normal maps need no flag: ask for them in the
 - **Layered SVG:** `imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4`.
 
 Complex layer splits, 4K and 8K at `-t high`, and SVG can take several minutes; imagine waits up to 10 minutes per call.
+
+## Mask editing
+
+Binary-mask edits change only the white area of a mask and keep the rest of the image (verified: pixels outside a mask change by about 0.3 of 255).
+
+- **For a person:** `imagine -i photo.png --mask`. The browser editor paints the regions and sends them, shows the result with a before/after slider, and can **Edit again** on it (round 2 saves `<name>_v2.png`, and so on) until **Done** or the tab is closed. Set `IMAGINE_NO_BROWSER=1` to print the URL instead of opening a browser.
+- **For scripts or an agent:** make a PNG mask the image's size (white = edit) and run `imagine -p "what to paint there" -i photo.png --mask-file mask.png`.
+- The output keeps the base image's exact size: `-s 4K`/`8K` and `-a` are refused. Upscale after with `imagine upscale`.
+- The base must be fully opaque and hold 256 to 4096 tiles of 32x32 px (about 512x512 to 2048x2048) at up to 8:1. A camera JPEG its EXIF data rotates is refused with `--mask-file`; re-save it upright, or use `--mask`, which handles the rotation.
+- More `-i` images after the first go along as references (for example, the object to put in the masked area).
+- Several regions (editor only) run one call each, in order, each on the previous result.
 
 ## Upscale
 

@@ -1,0 +1,200 @@
+package maskeditor
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"image"
+	"image/color"
+	"image/png"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/providers"
+)
+
+func pngBytes(t *testing.T, w, h int, white image.Rectangle) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			c := color.NRGBA{20, 20, 20, 255}
+			if image.Pt(x, y).In(white) {
+				c = color.NRGBA{255, 255, 255, 255}
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func newSession(t *testing.T) *Session {
+	t.Helper()
+	return &Session{
+		cfg: Config{
+			Image: images.Reference{MimeType: "image/png", Data: pngBytes(t, 600, 500, image.Rectangle{}), Path: "/x/photo.png"},
+			Spec:  &providers.MaskSpec{Model: "m", MinTiles: 256, MaxTiles: 4096, MaxRatio: 8},
+		},
+		submitted: make(chan *providers.MaskedEdit, 1),
+		cancelled: make(chan struct{}),
+		closed:    make(chan struct{}),
+		state:     "editing",
+		round:     1,
+	}
+}
+
+func submit(t *testing.T, s *Session, base []byte, masks [][]byte, prompts []string) *httptest.ResponseRecorder {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	if base != nil {
+		f, _ := mw.CreateFormFile("base", "base.png")
+		_, _ = f.Write(base)
+	}
+	for i, m := range masks {
+		f, _ := mw.CreateFormFile("mask"+string(rune('0'+i)), "mask.png")
+		_, _ = f.Write(m)
+		_ = mw.WriteField("prompt"+string(rune('0'+i)), prompts[i])
+	}
+	_ = mw.Close()
+	req := httptest.NewRequest(http.MethodPost, "/mask/submit", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	s.routes().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestSubmit(t *testing.T) {
+	base := pngBytes(t, 600, 500, image.Rectangle{})
+	spot := pngBytes(t, 600, 500, image.Rect(10, 10, 100, 100))
+
+	cases := []struct {
+		name    string
+		masks   [][]byte
+		prompts []string
+		code    int
+	}{
+		{"no regions", nil, nil, http.StatusBadRequest},
+		{"no prompt", [][]byte{spot}, []string{""}, http.StatusBadRequest},
+		{"wrong size", [][]byte{pngBytes(t, 300, 500, image.Rect(0, 0, 50, 50))}, []string{"x"}, http.StatusBadRequest},
+		{"all black", [][]byte{pngBytes(t, 600, 500, image.Rectangle{})}, []string{"x"}, http.StatusBadRequest},
+	}
+	for _, c := range cases {
+		if rec := submit(t, newSession(t), base, c.masks, c.prompts); rec.Code != c.code {
+			t.Errorf("%s: %d %s, want %d", c.name, rec.Code, rec.Body, c.code)
+		}
+	}
+
+	s := newSession(t)
+	if rec := submit(t, s, base, [][]byte{spot, spot}, []string{"a cup", "a plant"}); rec.Code != http.StatusAccepted {
+		t.Fatalf("valid edit: %d %s", rec.Code, rec.Body)
+	}
+	edit, err := s.Wait(context.Background())
+	if err != nil || len(edit.Regions) != 2 || edit.Regions[1].Prompt != "a plant" {
+		t.Fatalf("Wait: %+v, %v", edit, err)
+	}
+	// One edit per session.
+	if rec := submit(t, s, base, [][]byte{spot}, []string{"again"}); rec.Code != http.StatusConflict {
+		t.Errorf("second submit: %d, want 409", rec.Code)
+	}
+}
+
+func TestCancel(t *testing.T) {
+	s := newSession(t)
+	rec := httptest.NewRecorder()
+	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/mask/cancel", nil))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if _, err := s.Wait(ctx); err != ErrCancelled {
+		t.Errorf("Wait after cancel: %v, want ErrCancelled", err)
+	}
+}
+
+func TestStatusAndResults(t *testing.T) {
+	s := newSession(t)
+	file := filepath.Join(t.TempDir(), "out.png")
+	if err := os.WriteFile(file, pngBytes(t, 4, 4, image.Rectangle{}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.Finish([]string{file}, nil)
+
+	rec := httptest.NewRecorder()
+	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mask/status", nil))
+	var st status
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.State != "done" || len(st.Results) != 1 || st.Results[0].Name != "out.png" {
+		t.Fatalf("status %+v", st)
+	}
+	rec = httptest.NewRecorder()
+	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mask/result/0", nil))
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("result: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	rec = httptest.NewRecorder()
+	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/mask/result/1", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("result 1 of 1: %d, want 404", rec.Code)
+	}
+}
+
+func post(t *testing.T, s *Session, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+	return rec
+}
+
+// Edit again swaps in the chosen result as the next round's image.
+func TestEditAgain(t *testing.T) {
+	s := newSession(t)
+	if rec := post(t, s, "/mask/again", `{"from":0}`); rec.Code != http.StatusConflict {
+		t.Errorf("again while editing: %d, want 409", rec.Code)
+	}
+	file := filepath.Join(t.TempDir(), "edited.png")
+	if err := os.WriteFile(file, pngBytes(t, 640, 480, image.Rectangle{}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.Finish([]string{file}, nil)
+	if rec := post(t, s, "/mask/again", `{"from":3}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("again from a missing result: %d, want 400", rec.Code)
+	}
+	if rec := post(t, s, "/mask/again", `{"from":0}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("again: %d %s", rec.Code, rec.Body)
+	}
+	if s.Round() != 2 || s.cfg.Image.Path != file || s.state != "editing" {
+		t.Errorf("after again: round %d, image %s, state %s", s.Round(), s.cfg.Image.Path, s.state)
+	}
+	// After a failure, -1 keeps the same image.
+	s.Finish(nil, errors.New("boom"))
+	if rec := post(t, s, "/mask/again", `{"from":-1}`); rec.Code != http.StatusNoContent || s.cfg.Image.Path != file || s.Round() != 3 {
+		t.Errorf("try again: %d, image %s, round %d", rec.Code, s.cfg.Image.Path, s.Round())
+	}
+}
+
+func TestWaitEnds(t *testing.T) {
+	s := newSession(t)
+	post(t, s, "/mask/close", "")
+	if _, err := s.Wait(context.Background()); err != ErrDone {
+		t.Errorf("after Done: %v, want ErrDone", err)
+	}
+	// A page seen once and then quiet for pageTimeout has gone away.
+	s = newSession(t)
+	s.lastSeen = time.Now().Add(-pageTimeout - time.Second)
+	if _, err := s.Wait(context.Background()); err != ErrGone {
+		t.Errorf("quiet page: %v, want ErrGone", err)
+	}
+}

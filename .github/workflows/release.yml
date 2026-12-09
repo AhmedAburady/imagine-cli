@@ -20,6 +20,19 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
+      - name: Check the embedded web UI is up to date
+        run: |
+          cd web
+          bun install --frozen-lockfile
+          bun run build
+          git diff --exit-code -- ../internal/webui/dist || {
+            echo "internal/webui/dist is stale: run 'just web-build' and commit it"; exit 1; }
+
       - name: Build binaries
         run: |
           VERSION=${GITHUB_REF#refs/tags/}

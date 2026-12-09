@@ -57,6 +57,7 @@ Values to offer when asking (rule 2). A flag the active provider doesn't have is
 - `-g` web grounding (not `flash-lite`), `-I` image search (`nb3`, `flash`), `-t minimal|medium|high` thinking (not `pro`; `medium` is `nb3` and `flash` only)
 - `--background auto|opaque|transparent` (`nb3`; transparent needs PNG output), `--svg` editable layered SVG plus PNG preview (`nb3`; not with `-g`/`-I`)
 - Layer splits, cutouts and depth maps come from the prompt with `-i`; every returned image is saved (`name.png`, `name_part2.png`, ...)
+- Edit only part of an image (`nb3`): `--mask-file mask.png` (a PNG of the `-i` image's size, white = edit) for scripts; `--mask` opens a browser editor for a person to paint, so don't run it unattended
 
 **OpenAI** (details: [references/openai.md](references/openai.md))
 - `-m flare` (default) / `sunburst` (best for precise edits) / `image2`

@@ -190,6 +190,7 @@ Both read the same model table, so the keys and rules are identical.
 | `image-search` | bool | `false` | **`nb3` and `flash` only**; pro and flash-lite reject |
 | `background` | string | `auto` | `auto`, `opaque`, `transparent`. **`nb3` only**; `transparent` needs a png `filename` |
 | `svg` | bool | `false` | **`nb3` only.** Also writes an editable layered SVG (`<stem>.svg`) next to its PNG preview. Not with `grounding` or `image-search` |
+| `mask-file` | string | (none) | **`nb3` only.** A PNG mask the size of the entry's first `input`: white is edited, black kept. The output keeps the input's size, so `size: 4K`/`8K` and `aspect-ratio` are refused. `mask: true` (the browser editor) is not allowed in a batch |
 
 ### OpenAI
 
