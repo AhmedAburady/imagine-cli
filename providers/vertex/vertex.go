@@ -117,15 +117,9 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, err
 	}
 
-	timeout := gemini.RequestTimeout
-	client, err := genai.NewClient(ctx, &genai.ClientConfig{
-		Project:     p.project,
-		Location:    p.location,
-		Backend:     genai.BackendVertexAI,
-		HTTPOptions: genai.HTTPOptions{Timeout: &timeout},
-	})
+	client, err := p.client(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create Vertex AI client: %w", err)
+		return nil, err
 	}
 
 	// Vertex takes raw bytes — no base64 round-trip.
@@ -170,7 +164,33 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 	}
 
 	// Every image part belongs to this one output: layers, cutouts, or a
-	// layered SVG and its preview. Thought parts are interim drafts.
+	// layered SVG and its preview.
+	files, err := filesOf(resp)
+	if err != nil {
+		return nil, err
+	}
+	return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
+}
+
+// client builds a Vertex client with the long image-call timeout.
+func (p *Provider) client(ctx context.Context) (*genai.Client, error) {
+	timeout := gemini.RequestTimeout
+	client, err := genai.NewClient(ctx, &genai.ClientConfig{
+		Project:     p.project,
+		Location:    p.location,
+		Backend:     genai.BackendVertexAI,
+		HTTPOptions: genai.HTTPOptions{Timeout: &timeout},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create Vertex AI client: %w", err)
+	}
+	return client, nil
+}
+
+// filesOf returns every image part of a response, in order. Thought parts
+// are interim drafts and are skipped. With no image it surfaces the API's
+// explanatory text, when there is any.
+func filesOf(resp *genai.GenerateContentResponse) ([]providers.File, error) {
 	var files []providers.File
 	for _, c := range resp.Candidates {
 		if c.Content == nil {
@@ -184,9 +204,8 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		}
 	}
 	if len(files) > 0 {
-		return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
+		return files, nil
 	}
-
 	for _, c := range resp.Candidates {
 		if c.Content == nil {
 			continue

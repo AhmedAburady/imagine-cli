@@ -14,6 +14,7 @@ Research date: 2026-12-09. Method: Firecrawl scrapes of the Gemini API docs (cha
 | `--background` | `auto`, `opaque`, `transparent` on `nb3`; transparent with `.jpg` fails locally | both platforms; alpha 0..255; RGBA edit keeps alpha |
 | Several files per output | layer splits and cutouts save every returned image (`name.png`, `name_part2.png`, ...) | 3-layer split (Gemini), 2 cutouts (Vertex) |
 | `--svg` | `imageConfig.task: SVG_LAYERING`; saves `name.svg` and its `name.png` preview; refuses `-g`/`-I` | both platforms; batch entry |
+| `imagine upscale` | task `UPSCALE` on both platforms: `-s 2K/4K/8K`, `<name>_<size>.png` or `-f`, 14 images per call (more split in parallel), every input checked locally first (sides, pixels, ratio, 8K minimum) | Gemini 1K -> 4K; Vertex folder of 3 in one call; Gemini 8K to `.jpg`; every refusal path |
 | Batch collisions | `_partN` names are reserved for the entry owning the stem; names compare without extension and case; a run never overwrites a file it wrote (it silently did: entry `hero_part2` was replaced by `hero`'s second layer) | repro batch now fails validation before any call |
 | Describe | default `gemini-4-neon` on both platforms; efforts `low, medium, high, xhigh` (default stays `medium`) | both platforms, `--json`, `-e xhigh` |
 | Toolchain | Go 1.26.6 -> 1.27.5; genai v1.77.0 -> v1.81.0; adk/v2 v2.6.0 -> v2.9.0; huh, lipgloss, bubbles off the deprecated `github.com/charmbracelet` v1 paths to `charm.land` v2; `github.com/google/uuid` -> stdlib `uuid`; release workflow on checkout v7, setup-go v7 (reads `go.mod`), action-gh-release v3 | build, tests, lint, `providers` and describe on the binary |
@@ -23,7 +24,7 @@ Research date: 2026-12-09. Method: Firecrawl scrapes of the Gemini API docs (cha
 1. **`gemini-nano-banana-3`** (GA 2026-12-08, both platforms). Paid tier only on the Gemini API; Vertex serves it from `global` only, with no data residency or CMEK. Sizes `1K` (default), `2K`, `4K`, `8K` (no `512`); thinking `minimal, medium (default), high`; web and image search grounding; the same 14 aspect ratios. Vertex rejects `temperature`, `topP`, `topK` and `seed`. Image output $30/M tokens: $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K, $0.3402 at 8K, half that on Batch (https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3, https://cloud.google.com/blog/products/ai-machine-learning/announcing-nano-banana-3).
 2. **New generateContent fields** (https://ai.google.dev/api/generate-content):
    - `imageConfig.background`: `AUTO` (default), `OPAQUE`, `TRANSPARENT`. Transparent needs PNG; JPEG returns 400.
-   - `imageConfig.task`: `UPSCALE` (image-only input, 1 to 14 images, `2K`/`4K`/`8K`, no aspect ratio, no tools; 8K needs an input of at least 2K) or `SVG_LAYERING` (single turn, no tools).
+   - `imageConfig.task`: `UPSCALE` (image-only input, 1 to 14 images, `2K`/`4K`/`8K`, no aspect ratio, no tools) or `SVG_LAYERING` (single turn, no tools). The 8K minimum, probed live: more than 2,048 tiles of 32x32 px with partial tiles counted (2048x1024 refused; 2049x1024, 2080x1024 and 1500x1500 pass), or a long side of at least 4,096 px (4096x512 passes).
    - `Part.imageMetadata.referenceType`: `BASE_IMAGE` or `MASK` for hard-mask edits. The mask must be a PNG with the base image's size; white (>127) is editable; the base must be between 512x512 and the 2K budget.
 3. **Output format differs by platform.** The Gemini API takes `generationConfig.responseFormat.image.mimeType` (`IMAGE_PNG`, `IMAGE_JPEG`) and rejects `imageConfig.imageOutputOptions` ("Unknown name", live). Vertex takes `imageConfig.imageOutputOptions.mimeType`. Without one, NB3 returns opaque images as JPEG and transparent ones as PNG (live).
 4. **Several images per call.** A layer split returns 3 to 6 full-canvas PNGs (background plate first, opaque; the rest RGBA), and multi-object cutouts one image each. `SVG_LAYERING` returns `toolCall`/`toolResponse` parts (`MEDIA_PROCESSING`), then the `image/svg+xml` part, then the PNG preview (live, 2026-12-09). Each layer is billed as a separate image.
@@ -42,7 +43,7 @@ Research date: 2026-12-09. Method: Firecrawl scrapes of the Gemini API docs (cha
 
 ## Open items
 
-1. **Phase 4 (next):** `imagine upscale` (task `UPSCALE`; image-only input; local checks for 8K minimum input and dimension limits) and `--mask` hard-mask editing (`BASE_IMAGE` / `MASK` metadata; local PNG, size and resolution checks).
+1. **Phase 4b (next):** `--mask` browser editor and `--mask-file` hard-mask editing (`BASE_IMAGE` / `MASK` metadata; local PNG, size and resolution checks). Upscale entries in batch files come later.
 2. **Interactions API.** NB3 also runs on the stateful Interactions API (`previous_interaction_id` for multi-turn edits without re-uploading). imagine stays on generateContent.
 3. **Video input.** NB3, 2.1 and the 3.1 Flash models accept video as context; `-i` is image-only.
 4. **Free-tier keys.** NB3 is paid-tier only, as are 2.1 and `pro` (the old default), so image generation needs a paid key as before. Describe moved to `gemini-4-neon`, also paid-tier only; on a free key, `-m gemini-4-hydrogen` works.

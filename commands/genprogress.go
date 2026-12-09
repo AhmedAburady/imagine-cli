@@ -15,7 +15,6 @@ import (
 	"charm.land/lipgloss/v2/table"
 
 	"github.com/AhmedAburady/imagine-cli/api"
-	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
 // resultMsg carries one finished image; ok=false signals the channel closed.
@@ -202,24 +201,25 @@ func resultsTable(model string, results []api.GenerationResult, outputPath strin
 	return out.String()
 }
 
-// runWithProgress runs the generation with a live UI on a TTY (or plain lines when piped),
-// returning the output and whether the user aborted (Ctrl+C / esc / q, or a cancelled context).
-func runWithProgress(ctx context.Context, header string, provider providers.Provider, req providers.Request, params *api.Params) (api.GenerationOutput, bool) {
+// runWithProgress runs a job of total images with a live UI on a TTY (or
+// plain when piped), returning the output and whether the user aborted
+// (Ctrl+C / esc / q, or a cancelled context). run receives the progress
+// channel to hand to the orchestrator; it is nil when piped.
+func runWithProgress(ctx context.Context, header string, total int, run func(context.Context, chan<- api.GenerationResult) api.GenerationOutput) (api.GenerationOutput, bool) {
 	if !stdoutIsTTY() {
-		output := api.RunGeneration(ctx, provider, req, *params)
+		output := run(ctx, nil)
 		return output, ctx.Err() != nil
 	}
 
-	progressCh := make(chan api.GenerationResult, params.NumImages)
-	params.Progress = progressCh
+	progressCh := make(chan api.GenerationResult, total)
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	done := make(chan api.GenerationOutput, 1)
-	go func() { done <- api.RunGeneration(runCtx, provider, req, *params) }()
+	go func() { done <- run(runCtx, progressCh) }()
 
-	m := newGenProgressModel(header, params.NumImages, progressCh, cancel)
+	m := newGenProgressModel(header, total, progressCh, cancel)
 	finalModel, err := tea.NewProgram(m).Run()
 
 	aborted := ctx.Err() != nil

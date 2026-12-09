@@ -177,17 +177,14 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 		wg.Add(1)
 		go func(startIndex, batchSize int, req providers.Request) {
 			defer wg.Done()
-			if sem != nil {
-				select {
-				case sem <- struct{}{}:
-					defer func() { <-sem }()
-				case <-ctx.Done():
-					for i := range batchSize {
-						resultsChan <- GenerationResult{Index: startIndex + i, Error: ctx.Err()}
-					}
-					return
+			release, err := acquire(ctx, sem)
+			if err != nil {
+				for i := range batchSize {
+					resultsChan <- GenerationResult{Index: startIndex + i, Error: err}
 				}
+				return
 			}
+			defer release()
 
 			t0 := time.Now()
 			resp, err := provider.Generate(ctx, req)
@@ -225,32 +222,48 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 		wg.Wait()
 		close(resultsChan)
 	}()
+	return collect(resultsChan, params.Progress, len(params.Metadata) > 0, params.OutputFolder, startTime)
+}
 
-	var results []GenerationResult
-	metadataSkipped := false
-	for r := range resultsChan {
-		results = append(results, r)
-		if len(params.Metadata) > 0 && r.Error == nil && !r.metadataEmbedded {
-			metadataSkipped = true // metadata requested but EmbedPNGText no-op'd (non-PNG)
-		}
-		if params.Progress != nil {
-			params.Progress <- r
-		}
+// acquire takes a slot of the sliding-window concurrency cap; a nil sem is
+// unlimited. It fails only when ctx is cancelled while waiting.
+func acquire(ctx context.Context, sem chan struct{}) (release func(), err error) {
+	if sem == nil {
+		return func() {}, nil
 	}
-
-	return GenerationOutput{
-		Results:         results,
-		OutputFolder:    params.OutputFolder,
-		MetadataSkipped: metadataSkipped,
-		Elapsed:         time.Since(startTime),
+	select {
+	case sem <- struct{}{}:
+		return func() { <-sem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 }
 
-// saveOne resolves the output filename (honouring -f, -r, and default rules),
-// converts each file to the format its name asks for, and writes them all.
-// Files after the first keep the plain name when their format differs
-// (poster.svg, poster.png) and get _part<k> otherwise (poster_part2.png).
-// Mutates res on success or sets res.Error on failure.
+// collect drains a run's results, forwarding each to progress when set.
+func collect(results <-chan GenerationResult, progress chan<- GenerationResult, metadata bool, folder string, start time.Time) GenerationOutput {
+	out := GenerationOutput{OutputFolder: folder}
+	for r := range results {
+		out.Results = append(out.Results, r)
+		if metadata && r.Error == nil && !r.metadataEmbedded {
+			out.MetadataSkipped = true // metadata requested but EmbedPNGText no-op'd (non-PNG)
+		}
+		if progress != nil {
+			progress <- r
+		}
+	}
+	out.Elapsed = time.Since(start)
+	return out
+}
+
+// sink is where saveFiles writes one run's files.
+type sink struct {
+	folder   string
+	metadata []images.TextTag
+	written  *Written
+}
+
+// saveOne resolves a generated output's filename (honouring -f, -r, and
+// default rules) and saves its files.
 func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params) {
 	want := images.ResolveFilename(images.FilenameParams{
 		Custom:       params.OutputFilename,
@@ -259,6 +272,14 @@ func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params)
 		Index:        res.Index,
 		Total:        params.NumImages,
 	})
+	saveFiles(res, img, want, sink{params.OutputFolder, params.Metadata, params.Written})
+}
+
+// saveFiles converts each file of one output to the format want asks for and
+// writes them all. Files after the first keep the plain name when their
+// format differs (poster.svg, poster.png) and get _part<k> otherwise
+// (poster_part2.png). Mutates res on success or sets res.Error on failure.
+func saveFiles(res *GenerationResult, img providers.GeneratedImage, want string, to sink) {
 
 	files := append([]providers.File{img.File}, img.Extra...)
 	names := make([]string, 0, len(files))
@@ -274,13 +295,13 @@ func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params)
 		}
 
 		ok := false
-		if len(params.Metadata) > 0 {
-			data, ok = images.EmbedPNGText(data, params.Metadata) // no-op for non-PNG
+		if len(to.metadata) > 0 {
+			data, ok = images.EmbedPNGText(data, to.metadata) // no-op for non-PNG
 		}
 		embedded = embedded && ok
 
-		path := images.OutputPath(params.OutputFolder, filename)
-		if !params.Written.claim(path) {
+		path := images.OutputPath(to.folder, filename)
+		if !to.written.claim(path) {
 			res.Error = fmt.Errorf("not saved: %s was already written by this run (rename the entry or its filename)", path)
 			return
 		}

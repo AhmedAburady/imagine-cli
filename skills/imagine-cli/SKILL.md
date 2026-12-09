@@ -65,6 +65,18 @@ Values to offer when asking (rule 2). A flag the active provider doesn't have is
 - `--background auto|opaque|transparent` (transparent: PNG or WebP output), `--moderation auto|low`, `--compression 0-100` (JPEG/WebP)
 - On a ChatGPT sign-in the backend picks its own image model and output size (the prompt steers the aspect), and `-q xhigh|max` is refused; use an API key when the exact model, size or quality matters.
 
+## Upscale
+
+Enlarges existing images with Nano Banana 3 (Gemini or Vertex only); no prompt.
+
+```bash
+imagine upscale -i photo.png -s 4K          # photo_4K.png
+imagine upscale -i ./shots/ -o ./big        # every image in the folder, at 2K (default)
+imagine upscale -i photo.png -s 8K -f poster.png
+```
+
+`-s 2K|4K|8K`. `-f` only with one input. `8K` needs at least a 2K input: if imagine says the image is too small, upscale to `2K` first and run `-s 8K` on that file.
+
 ## Batch files
 
 `-p jobs.yaml` (or `.yml`, `.json`) runs every entry in parallel after validating them all.

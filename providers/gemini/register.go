@@ -29,6 +29,7 @@ func init() {
 		Examples:       Examples,
 		Info:           info,
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
+		Upscale:        UpscaleSpec(),
 		Vision: &providers.Vision{
 			DefaultModel:  DefaultVisionModel,
 			Efforts:       VisionEfforts(),

@@ -178,6 +178,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 
 	root.AddCommand(
 		newDescribeCmd(describeHint),
+		newUpscaleCmd(),
 		newVersionCmd(version),
 		newProvidersCmd(),
 		newMetadataCmd(),

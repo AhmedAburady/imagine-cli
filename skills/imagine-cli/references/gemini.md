@@ -60,6 +60,10 @@ Layer splits, cutouts and depth or normal maps need no flag: ask for them in the
 
 Complex layer splits, 4K and 8K at `-t high`, and SVG can take several minutes; imagine waits up to 10 minutes per call.
 
+## Upscale
+
+`imagine upscale -i <image-or-folder> -s 2K|4K|8K` runs Nano Banana 3 direct upsampling (`imageConfig.task: UPSCALE`) on both providers. No prompt; composition and aspect ratio are kept. Outputs are `<name>_<size>.png` in `-o`, or the `-f` name for a single input. Up to 14 images per call; more are split. Local checks before any call: each side 16 to 16,384 px, at most 8192x8192, ratio 1:8 to 8:1, and for `8K` at least a 2K input (more than 2,048 tiles of 32x32 px, or a long side of 4,096 px; verified live). Vertex: `global` location only.
+
 ## Examples
 
 ```bash

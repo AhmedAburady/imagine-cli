@@ -26,6 +26,7 @@ func init() {
 		Examples:       gemini.Examples, // Vertex reuses Gemini's examples
 		Info:           info,
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
+		Upscale:        gemini.UpscaleSpec(),
 		Vision: &providers.Vision{
 			DefaultModel:  DefaultVisionModel,
 			Efforts:       gemini.VisionEfforts(),

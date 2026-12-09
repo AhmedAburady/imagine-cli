@@ -70,6 +70,9 @@ type Bundle struct {
 	// Vision is non-nil iff the provider implements Describer.
 	Vision *Vision
 
+	// Upscale is non-nil iff the provider implements Upscaler.
+	Upscale *Upscale
+
 	// AuthMethods lets a provider offer more than one way to authenticate
 	// (e.g. an API key OR an interactive subscription sign-in). When set,
 	// `providers add` records the chosen method's Key under auth_method and
@@ -99,6 +102,18 @@ type Common struct {
 	// and entry overrides have been merged). Empty when neither the entry
 	// nor the CLI specified one.
 	Filename string
+}
+
+// ProvidersSupportingUpscale returns upscale-capable provider names, sorted.
+func ProvidersSupportingUpscale() []string {
+	var out []string
+	for name, b := range registry {
+		if b.Upscale != nil {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ProvidersSupportingDescribe returns describe-capable provider names, sorted.

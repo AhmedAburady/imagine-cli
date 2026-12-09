@@ -125,8 +125,17 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 
 // imagesFrom reads one output's files from a generateContent response.
 func imagesFrom(parsed *geminiResponse) (*providers.Response, error) {
-	// Every image part belongs to this one output: layers, cutouts, or a
-	// layered SVG and its preview. Thought parts are interim drafts.
+	files, err := filesFrom(parsed)
+	if err != nil {
+		return nil, err
+	}
+	return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
+}
+
+// filesFrom returns every image part of a response, in order. Thought parts
+// are interim drafts and are skipped. With no image it surfaces the API's
+// explanatory text, when there is any.
+func filesFrom(parsed *geminiResponse) ([]providers.File, error) {
 	var files []providers.File
 	for _, c := range parsed.Candidates {
 		for _, pt := range c.Content.Parts {
@@ -141,10 +150,8 @@ func imagesFrom(parsed *geminiResponse) (*providers.Response, error) {
 		}
 	}
 	if len(files) > 0 {
-		return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
+		return files, nil
 	}
-
-	// No image: surface any explanatory text the API returned.
 	for _, c := range parsed.Candidates {
 		for _, pt := range c.Content.Parts {
 			if pt.Text != "" {

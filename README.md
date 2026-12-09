@@ -31,6 +31,7 @@
   - [Metadata](#metadata)
   - [Gemini and Vertex](#gemini-and-vertex)
   - [OpenAI](#openai)
+  - [Upscale](#upscale)
   - [Describe](#describe)
   - [Provider management](#provider-management)
 - [Output formats](#output-formats)
@@ -502,6 +503,32 @@ imagine -p "thumbnail" --provider openai -f thumb.jpg --compression 70
 # Less restrictive moderation for legitimate prompts
 imagine -p "medical illustration of a heart" --provider openai --moderation low
 ```
+
+### Upscale
+
+`imagine upscale` enlarges existing images to `2K`, `4K` or `8K` with Nano Banana 3, keeping their composition and aspect ratio. There is no prompt: the model adds detail on its own. Gemini and Vertex only.
+
+```bash
+imagine upscale -i <image-or-folder> [flags]
+```
+
+| Flag | Description | Default |
+|---|---|---|
+| `-i` | Image file or folder, repeatable (required) | — |
+| `-s` | `2K`, `4K` or `8K` | `2K` |
+| `-o` | Output folder | `.` |
+| `-f` | Output filename, one input only (`.jpg` gives JPEG) | `<name>_<size>.png` |
+| `--provider` | `gemini` or `vertex` | config default |
+| `--embed-metadata` | Store the model and provider in the PNG | `false` |
+| `--max-parallel` | Cap concurrent provider calls | unlimited |
+
+```bash
+imagine upscale -i photo.png -s 4K                # writes photo_4K.png
+imagine upscale -i ./shots/ -o ./big              # every image in the folder, at 2K
+imagine upscale -i photo.png -s 8K -f poster.png  # pick the name
+```
+
+Up to 14 images go in one call; more are split across parallel calls. Every input is checked before any call: each side 16 to 16,384 px, at most 8192x8192, and a ratio between 1:8 and 8:1. `8K` needs at least a 2K input (more than 2,048 tiles of 32x32 px, or a long side of 4,096 px); for a smaller image, upscale it to `2K` first and then run `-s 8K` on the result. Output is billed at the size actually produced, from $0.05 at 2K to $0.34 at 8K.
 
 ### Describe
 

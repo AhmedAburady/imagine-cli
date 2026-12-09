@@ -107,8 +107,18 @@ func runGeneration(ctx context.Context, provider providers.Provider, req provide
 		params.Metadata = images.MetadataTags(req.Prompt, model, provider.Info().Name, opts.RefInputs)
 	}
 
-	output, aborted := runWithProgress(ctx, modeText, provider, req, &params)
+	output, aborted := runWithProgress(ctx, modeText, params.NumImages, func(ctx context.Context, progress chan<- api.GenerationResult) api.GenerationOutput {
+		if progress != nil {
+			params.Progress = progress
+		}
+		return api.RunGeneration(ctx, provider, req, params)
+	})
+	return reportRun(model, params.NumImages, output, aborted)
+}
 
+// reportRun prints a finished run's results (or its abort summary) and
+// returns an error when any image failed.
+func reportRun(model string, total int, output api.GenerationOutput, aborted bool) error {
 	successCount := 0
 	errorCount := 0
 	for _, r := range output.Results {
@@ -128,7 +138,7 @@ func runGeneration(ctx context.Context, provider providers.Provider, req provide
 
 	fmt.Println()
 	if aborted {
-		fmt.Println(abortBlock(successCount, params.NumImages, fmt.Sprintf("%.1fs", output.Elapsed.Seconds()), outputPath))
+		fmt.Println(abortBlock(successCount, total, fmt.Sprintf("%.1fs", output.Elapsed.Seconds()), outputPath))
 		_ = os.Stdout.Sync()
 		os.Exit(130) // SIGINT convention: graceful summary, but non-zero for scripts/CI
 	}
