@@ -149,7 +149,7 @@ func TestThinking_PerModel(t *testing.T) {
 // Model-gated flags are checked in providers.CheckModel, not the flag layer.
 func TestModelGatedFlags(t *testing.T) {
 	supported := map[string][]string{
-		gemini.ModelNB3:       {"grounding", "thinking", "image-search"},
+		gemini.ModelNB3:       {"grounding", "thinking", "image-search", "background"},
 		gemini.ModelFlash:     {"grounding", "thinking", "image-search"},
 		gemini.ModelPro:       {"grounding"},
 		gemini.ModelFlashLite: {"thinking"},
@@ -157,7 +157,7 @@ func TestModelGatedFlags(t *testing.T) {
 	forEachBundle(t, func(t *testing.T, name string) {
 		b := bundle(t, name)
 		for model, flags := range supported {
-			for _, flag := range []string{"grounding", "thinking", "image-search"} {
+			for _, flag := range []string{"grounding", "thinking", "image-search", "background"} {
 				errs := providers.CheckModel([]string{flag}, b, &gemini.Options{Model: model})
 				if want := slices.Contains(flags, flag); want != (len(errs) == 0) {
 					t.Errorf("--%s on %s: accepted=%v, want %v (%v)", flag, model, len(errs) == 0, want, errs)
@@ -243,4 +243,33 @@ func TestGlobalOnly(t *testing.T) {
 			t.Errorf("GlobalOnly(%s) = %v, want %v", model, got, want)
 		}
 	}
+}
+
+func TestBackground(t *testing.T) {
+	forEachBundle(t, func(t *testing.T, name string) {
+		for in, want := range map[string]string{"auto": "", "opaque": "opaque", "transparent": "transparent", "TRANSPARENT": "transparent"} {
+			opts, err := readFlags(t, name, "--background", in)
+			if err != nil {
+				t.Fatalf("--background %s: %v", in, err)
+			}
+			if opts.Background != want {
+				t.Errorf("--background %s: got %q, want %q", in, opts.Background, want)
+			}
+		}
+		if _, err := readFlags(t, name, "--background", "clear"); err == nil {
+			t.Error("--background clear should be rejected")
+		}
+		// JPEG has no alpha channel; the API returns a 400 for the pair.
+		for _, f := range []string{"cut.jpg", "cut.jpeg"} {
+			if _, err := readFlags(t, name, "--background", "transparent", "-f", f); err == nil || !strings.Contains(err.Error(), "png") {
+				t.Errorf("--background transparent -f %s: want a png error, got %v", f, err)
+			}
+		}
+		if _, err := readFlags(t, name, "--background", "opaque", "-f", "flat.jpg"); err != nil {
+			t.Errorf("--background opaque -f flat.jpg should be accepted: %v", err)
+		}
+		if _, err := bundle(t, name).ParseOptions(map[string]any{"background": "transparent"}, providers.Common{Filename: "batch.jpg"}); err == nil {
+			t.Error("batch entry background: transparent with a .jpg filename should be rejected")
+		}
+	})
 }

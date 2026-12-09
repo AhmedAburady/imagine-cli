@@ -68,6 +68,7 @@ func TestBundle_SupportedFlagsCoverAllDeclared(t *testing.T) {
 	want := map[string]bool{
 		"model": true, "size": true, "aspect-ratio": true,
 		"grounding": true, "thinking": true, "image-search": true,
+		"background": true,
 	}
 	if len(b.SupportedFlags) != len(want) {
 		t.Errorf("SupportedFlags count: got %d, want %d: %v", len(b.SupportedFlags), len(want), b.SupportedFlags)

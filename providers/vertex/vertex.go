@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"google.golang.org/genai"
 
@@ -143,7 +144,11 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		ResponseModalities: []string{"TEXT", "IMAGE"},
 	}
 	// The SDK omits empty fields, so an unset size or ratio stays unsent.
-	imgCfg := &genai.ImageConfig{AspectRatio: opts.AspectRatio, ImageSize: opts.Size}
+	imgCfg := &genai.ImageConfig{
+		AspectRatio: opts.AspectRatio,
+		ImageSize:   opts.Size,
+		Background:  genai.Background(strings.ToUpper(opts.Background)),
+	}
 	if gemini.TakesOutputFormat(opts.Model) {
 		imgCfg.ImageOutputOptions = &genai.ImageConfigImageOutputOptions{MIMEType: opts.OutputMIME}
 	}

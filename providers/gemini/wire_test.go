@@ -28,3 +28,19 @@ func TestOutputFormat_OnTheWire(t *testing.T) {
 		}
 	}
 }
+
+func TestBackground_OnTheWire(t *testing.T) {
+	for bg, want := range map[string]string{
+		"":            `"imageConfig":{"imageSize":"1K"}`,
+		"transparent": `"background":"TRANSPARENT"`,
+		"opaque":      `"background":"OPAQUE"`,
+	} {
+		body, err := json.Marshal(buildRequest("p", nil, &Options{Model: ModelNB3, Size: "1K", Background: bg}, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(body), want) {
+			t.Errorf("background %q: body %s, want %s", bg, body, want)
+		}
+	}
+}

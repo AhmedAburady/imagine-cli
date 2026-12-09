@@ -165,6 +165,7 @@ func buildRequest(prompt string, refs []images.Reference, opts *Options, store *
 			ImageConfig: imageConfig{
 				AspectRatio: opts.AspectRatio,
 				ImageSize:   opts.Size,
+				Background:  strings.ToUpper(opts.Background),
 			},
 		},
 		Store: store,
@@ -217,6 +218,7 @@ type content struct {
 type imageConfig struct {
 	AspectRatio string `json:"aspectRatio,omitempty"`
 	ImageSize   string `json:"imageSize"`
+	Background  string `json:"background,omitempty"` // AUTO, OPAQUE, TRANSPARENT
 }
 
 type generationConfig struct {

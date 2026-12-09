@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -32,6 +33,7 @@ type Options struct {
 	Grounding   bool   `flag:"grounding,g"    desc:"Enable Google Search grounding (not on flash-lite)"`
 	Thinking    string `flag:"thinking,t"     desc:"Thinking level: minimal, medium, high (medium: nb3 and flash; not on pro)" enum:"MINIMAL,MEDIUM,HIGH"`
 	ImageSearch bool   `flag:"image-search,I" desc:"Enable Image Search grounding (nb3 and flash)"`
+	Background  string `flag:"background"     desc:"Background: auto, opaque, transparent (nb3 only; transparent needs png output; default: auto)" enum:"auto,opaque,transparent"`
 
 	// OutputMIME is derived from the -f filename's extension by the bundle
 	// hooks before Generate. Not a CLI flag.
@@ -53,6 +55,9 @@ func (o *Options) ResolvedModel() string {
 // already trimmed by flagspec, and enum fields are canonicalised by their tag.
 func (o *Options) Normalize() {
 	o.AspectRatio = strings.TrimSpace(o.AspectRatio)
+	if o.Background == "auto" { // the API default; leave it unsent
+		o.Background = ""
+	}
 }
 
 // Validate is flagspec's hook; it runs on the CLI and batch paths alike.
@@ -67,11 +72,15 @@ func (o *Options) Validate(info providers.Info) error {
 }
 
 // finish runs once the -f filename is known, which is after flagspec's
-// Validate hook.
+// Validate hook: a transparent background needs an alpha channel, and JPEG
+// has none (the API returns a 400 for the pair).
 func (o *Options) finish(filename string) (*Options, error) {
 	o.OutputMIME = MIMEPNG
 	if images.HasJPEGExt(filename) {
 		o.OutputMIME = MIMEJPEG
+	}
+	if o.Background == "transparent" && o.OutputMIME == MIMEJPEG {
+		return nil, errors.New("--background transparent needs a png output (-f ends in .jpg/.jpeg)")
 	}
 	return o, nil
 }

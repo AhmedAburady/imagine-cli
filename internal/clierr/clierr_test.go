@@ -18,3 +18,16 @@ func TestCapitalize(t *testing.T) {
 		}
 	}
 }
+
+func TestListPeriod(t *testing.T) {
+	cases := map[string]string{
+		"bad flag.":                        "bad flag.",
+		"batch validation:\n  - a\n  - b.": "batch validation:\n  - a\n  - b",
+		"":                                 "",
+	}
+	for in, want := range cases {
+		if got := listPeriod(in); got != want {
+			t.Errorf("listPeriod(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
