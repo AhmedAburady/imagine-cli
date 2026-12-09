@@ -22,10 +22,7 @@ func (i Info) ResolveModel(raw string) (string, error) {
 	}
 	var accepted []string
 	for _, m := range i.Models {
-		if m.ID == raw {
-			return m.ID, nil
-		}
-		if slices.Contains(m.Aliases, raw) || slices.Contains(m.DeprecatedAliases, raw) {
+		if m.ID == raw || slices.Contains(m.Aliases, raw) {
 			return m.ID, nil
 		}
 		if slices.Contains(m.Snapshots, raw) {
@@ -34,7 +31,6 @@ func (i Info) ResolveModel(raw string) (string, error) {
 		accepted = append(accepted, m.ID)
 		accepted = append(accepted, m.Aliases...)
 	}
-	// Deprecated spellings resolve above but stay out of `accepted` on purpose.
 	return "", fmt.Errorf("unknown model %q for provider %q (accepted: %v)", raw, i.Name, accepted)
 }
 
@@ -109,9 +105,6 @@ type ModelInfo struct {
 
 	// Sizes narrows Capabilities.Sizes for one model; empty means the wide set.
 	Sizes []string
-
-	// DeprecatedAliases resolve but are advertised nowhere; for pinned configs.
-	DeprecatedAliases []string
 
 	// Snapshots are dated IDs of this model. Unlike aliases they resolve to
 	// themselves, so the pinned version is what gets sent; validation treats

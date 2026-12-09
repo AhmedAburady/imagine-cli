@@ -19,23 +19,19 @@ func init() {
 	providers.Register("gemini", providers.Bundle{
 		Factory: New,
 		BindFlags: func(cmd *cobra.Command) {
-			// flagspec.Bind is idempotent by flag name — safe alongside Vertex.
-			// Panics on malformed tags (programmer error at init time).
+			// flagspec.Bind is idempotent by flag name: safe alongside the other
+			// providers. Panics on malformed tags (programmer error at init time).
 			flagspec.Bind(cmd, Options{})
 		},
-		ReadFlags: func(cmd *cobra.Command) (any, error) {
-			return flagspec.Read(cmd, Options{}, info)
-		},
-		ParseOptions: func(values map[string]any, _ providers.Common) (any, error) {
-			return flagspec.Parse(Options{}, values, info)
-		},
+		ReadFlags:      ReadFlags(info),
+		ParseOptions:   ParseOptions(info),
 		SupportedFlags: flagspec.FieldNames(Options{}),
 		Examples:       Examples,
 		Info:           info,
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
 		Vision: &providers.Vision{
-			DefaultModel:  DefaultVisionModel, // gemini-3.8-flash: no "minimal"
-			Efforts:       []string{"low", "medium", "high"},
+			DefaultModel:  DefaultVisionModel,
+			Efforts:       VisionEfforts(),
 			DefaultEffort: gvision.DefaultEffort,
 		},
 	})

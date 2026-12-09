@@ -9,29 +9,26 @@ import (
 	"github.com/AhmedAburady/imagine-cli/providers/gemini"
 )
 
-// init self-registers the Vertex provider. Flag binding/parsing goes through
-// providers/flagspec against Vertex's own Options struct — the shared flag
-// names with Gemini are safe because flagspec.Bind is idempotent by name.
+// init self-registers the Vertex provider. Vertex serves Gemini's models, so
+// it binds and parses gemini.Options through providers/flagspec.
 func init() {
 	info := (&Provider{}).Info()
 	providers.Register("vertex", providers.Bundle{
 		Factory: New,
 		BindFlags: func(cmd *cobra.Command) {
-			flagspec.Bind(cmd, Options{})
+			// flagspec.Bind is idempotent by flag name: safe alongside the other
+			// providers. Panics on malformed tags (programmer error at init time).
+			flagspec.Bind(cmd, gemini.Options{})
 		},
-		ReadFlags: func(cmd *cobra.Command) (any, error) {
-			return flagspec.Read(cmd, Options{}, info)
-		},
-		ParseOptions: func(values map[string]any, _ providers.Common) (any, error) {
-			return flagspec.Parse(Options{}, values, info)
-		},
-		SupportedFlags: flagspec.FieldNames(Options{}),
+		ReadFlags:      gemini.ReadFlags(info),
+		ParseOptions:   gemini.ParseOptions(info),
+		SupportedFlags: flagspec.FieldNames(gemini.Options{}),
 		Examples:       gemini.Examples, // Vertex reuses Gemini's examples
 		Info:           info,
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
 		Vision: &providers.Vision{
-			DefaultModel:  DefaultVisionModel, // gemini-3.8-flash: no "minimal"
-			Efforts:       []string{"low", "medium", "high"},
+			DefaultModel:  DefaultVisionModel,
+			Efforts:       gemini.VisionEfforts(),
 			DefaultEffort: gvision.DefaultEffort,
 		},
 	})

@@ -3,29 +3,42 @@ package gemini
 import (
 	"strings"
 
+	"github.com/spf13/cobra"
+
+	"github.com/AhmedAburady/imagine-cli/internal/images"
 	"github.com/AhmedAburady/imagine-cli/providers"
+	"github.com/AhmedAburady/imagine-cli/providers/flagspec"
 )
 
-// Options is Gemini's private parameter struct. flagspec reflects the tags
-// at registration to bind Cobra flags, and again at PreRunE to populate this
-// struct from the parsed flag values. Generate type-asserts Request.Options
-// to *Options — no string keys, no silent zero-value fallbacks.
+// Output MIME types the image models can be asked for.
+const (
+	MIMEPNG  = "image/png"
+	MIMEJPEG = "image/jpeg"
+)
+
+// Options is the parameter struct of both Google providers: Vertex serves
+// the same models under another transport, so it binds and parses this same
+// struct. flagspec reflects the tags at registration to bind Cobra flags, and
+// again at PreRunE (or per batch entry) to populate it. Generate type-asserts
+// Request.Options to *Options: no string keys, no silent zero-value fallbacks.
 //
-// Shared flag names (model, size, aspect-ratio, grounding, thinking) are
-// registered idempotently alongside Vertex's own Options; the active
-// provider registers first, so its desc+default text wins in `--help`.
+// Shared flag names register idempotently alongside other providers' Options;
+// the active provider registers first, so its desc+default text wins in
+// `--help`.
 type Options struct {
-	Model       string `flag:"model,m"        desc:"Model: pro, flash, flash-lite"                       default:"pro" enum:"@models"`
-	Size        string `flag:"size,s"         desc:"Image size: 1K, 2K, 4K (flash-lite: 1K only)" default:"1K" enum:"1K,2K,4K"`
+	Model       string `flag:"model,m"        desc:"Model: nb3, flash, pro, flash-lite" default:"nb3" enum:"@models"`
+	Size        string `flag:"size,s"         desc:"Image size: 1K, 2K, 4K, 8K (8K: nb3 only; flash-lite: 1K only)" default:"1K" enum:"1K,2K,4K,8K"`
 	AspectRatio string `flag:"aspect-ratio,a" desc:"Aspect ratio: 14 options, see ASPECT RATIOS (default: Auto)"`
 	Grounding   bool   `flag:"grounding,g"    desc:"Enable Google Search grounding (not on flash-lite)"`
-	Thinking    string `flag:"thinking,t"     desc:"Thinking level: minimal, medium, high (medium: flash only; not on pro)" enum:"MINIMAL,MEDIUM,HIGH"`
-	ImageSearch bool   `flag:"image-search,I" desc:"Enable Image Search grounding (flash only)"`
+	Thinking    string `flag:"thinking,t"     desc:"Thinking level: minimal, medium, high (medium: nb3 and flash; not on pro)" enum:"MINIMAL,MEDIUM,HIGH"`
+	ImageSearch bool   `flag:"image-search,I" desc:"Enable Image Search grounding (nb3 and flash)"`
+
+	// OutputMIME is derived from the -f filename's extension by the bundle
+	// hooks before Generate. Not a CLI flag.
+	OutputMIME string `flag:"-"`
 }
 
 // RequestLabel implements providers.RequestLabeler for status output.
-// Returns the canonical model ID (matching the historical spinner output
-// where the map-based options stored the resolved model under "model").
 func (o *Options) RequestLabel() string {
 	return o.Model
 }
@@ -36,9 +49,8 @@ func (o *Options) ResolvedModel() string {
 	return o.Model
 }
 
-// Normalize runs after flagspec's reflection-based population. Kept as a
-// defensive hook; strings are already trimmed by flagspec, and enum fields
-// (Thinking) are canonicalised to uppercase by the enum tag itself.
+// Normalize runs after flagspec's reflection-based population. Strings are
+// already trimmed by flagspec, and enum fields are canonicalised by their tag.
 func (o *Options) Normalize() {
 	o.AspectRatio = strings.TrimSpace(o.AspectRatio)
 }
@@ -52,4 +64,37 @@ func (o *Options) Validate(info providers.Info) error {
 		return err
 	}
 	return info.CheckAspectRatio(o.AspectRatio)
+}
+
+// finish runs once the -f filename is known, which is after flagspec's
+// Validate hook.
+func (o *Options) finish(filename string) (*Options, error) {
+	o.OutputMIME = MIMEPNG
+	if images.HasJPEGExt(filename) {
+		o.OutputMIME = MIMEJPEG
+	}
+	return o, nil
+}
+
+// ReadFlags is the Bundle.ReadFlags hook Gemini and Vertex share.
+func ReadFlags(info providers.Info) func(*cobra.Command) (any, error) {
+	return func(cmd *cobra.Command) (any, error) {
+		raw, err := flagspec.Read(cmd, Options{}, info)
+		if err != nil {
+			return nil, err
+		}
+		filename, _ := cmd.Flags().GetString("filename")
+		return raw.(*Options).finish(filename)
+	}
+}
+
+// ParseOptions is the Bundle.ParseOptions hook Gemini and Vertex share.
+func ParseOptions(info providers.Info) func(map[string]any, providers.Common) (any, error) {
+	return func(values map[string]any, common providers.Common) (any, error) {
+		raw, err := flagspec.Parse(Options{}, values, info)
+		if err != nil {
+			return nil, err
+		}
+		return raw.(*Options).finish(common.Filename)
+	}
 }

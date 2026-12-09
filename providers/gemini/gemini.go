@@ -10,72 +10,20 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
-	"time"
 
+	"github.com/AhmedAburady/imagine-cli/internal/images"
 	"github.com/AhmedAburady/imagine-cli/internal/transport"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
-// Canonical model IDs — the GA names, not the retired -preview ones.
-const (
-	ModelPro       = "gemini-3-pro-image"
-	ModelFlash     = "gemini-nano-banana-2.1"
-	ModelFlashLite = "gemini-3.1-flash-lite-image"
-
-	// Stays v1beta: v1 rejects image search as a tool ("not enabled for api
-	// version v1"), though it serves plain generation fine.
-	baseURL = "https://generativelanguage.googleapis.com/v1beta/models/"
-)
-
-const legacyModelPro = "gemini-3-pro-image-preview"
-
-// Sizes* are funcs, not vars, so the slices Vertex shares stay immutable.
-// No current model renders 512; flash-lite narrows the wide set to 1K.
-func Sizes() []string          { return []string{"1K", "2K", "4K"} }
-func SizesFlashLite() []string { return []string{"1K"} }
-
-// Exported so configs pinned to an older ID resolve the same on Vertex.
-// The 3.1 Flash Image IDs follow Google's named replacement, Nano Banana 2.1.
-func DeprecatedAliasesPro() []string { return []string{legacyModelPro} }
-func DeprecatedAliasesFlash() []string {
-	return []string{"gemini-3.1-flash-image", "gemini-3.1-flash-image-preview"}
-}
-
-// ThinkingLevels lists the --thinking values a model documents; nil means the
-// model takes no thinking level at all (CheckModel reports that case).
-func ThinkingLevels(model string) []string {
-	switch model {
-	case ModelFlash:
-		return []string{"MINIMAL", "MEDIUM", "HIGH"}
-	case ModelFlashLite:
-		return []string{"MINIMAL", "HIGH"}
-	}
-	return nil
-}
-
-// CheckThinking turns an opaque API 400 into a local error naming the model.
-func CheckThinking(model, level string) error {
-	levels := ThinkingLevels(model)
-	if level == "" || len(levels) == 0 || slices.Contains(levels, level) {
-		return nil
-	}
-	return fmt.Errorf("--thinking %s is not supported by model %q (supported: %s)",
-		strings.ToLower(level), model, strings.ToLower(strings.Join(levels, ", ")))
-}
-
-// Google's published per-model tables disagree with each other and with this.
-func AspectRatios() []string {
-	return []string{
-		"1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1",
-		"4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9",
-	}
-}
+// Stays v1beta: v1 rejects image search as a tool ("not enabled for api
+// version v1"), though it serves plain generation fine.
+const baseURL = "https://generativelanguage.googleapis.com/v1beta/models/"
 
 // httpClient is shared by all Provider instances via package-level init.
 // transport.NewClient provides pooling defaults.
-var httpClient = transport.NewClient(120 * time.Second)
+var httpClient = transport.NewClient(RequestTimeout)
 
 // Provider is the Gemini direct-REST implementation of providers.Provider.
 type Provider struct {
@@ -144,30 +92,8 @@ func (p *Provider) Info() providers.Info {
 		Name:         "gemini",
 		DisplayName:  "Google Gemini",
 		Summary:      "Google Gemini image models via generativelanguage.googleapis.com",
-		DefaultModel: ModelPro,
-		Models: []providers.ModelInfo{
-			{
-				ID:                ModelPro,
-				Aliases:           []string{"pro"},
-				DeprecatedAliases: DeprecatedAliasesPro(),
-				Description:       "Highest quality; no thinking / image-search flags.",
-				SupportedFlags:    []string{"grounding"},
-			},
-			{
-				ID:                ModelFlash,
-				Aliases:           []string{"flash"},
-				DeprecatedAliases: DeprecatedAliasesFlash(),
-				Description:       "Nano Banana 2.1: fast and low-cost; supports --thinking (minimal, medium, high) and --image-search.",
-				SupportedFlags:    []string{"grounding", "thinking", "image-search"},
-			},
-			{
-				ID:             ModelFlashLite,
-				Aliases:        []string{"flash-lite", "lite"},
-				Description:    "Fastest and cheapest; 1K only, no grounding.",
-				SupportedFlags: []string{"thinking"},
-				Sizes:          SizesFlashLite(),
-			},
-		},
+		DefaultModel: ModelNB3,
+		Models:       Models(false),
 		Capabilities: providers.Capabilities{
 			Edit:         true,
 			Grounding:    true,
@@ -187,34 +113,7 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, fmt.Errorf("gemini: internal: expected *Options, got %T", req.Options)
 	}
 
-	parts := []part{{Text: req.Prompt}}
-	for _, ref := range req.References {
-		parts = append(parts, part{
-			InlineData: &inlineData{
-				MimeType: ref.MimeType,
-				Data:     base64.StdEncoding.EncodeToString(ref.Data),
-			},
-		})
-	}
-
-	body := geminiRequest{
-		Contents: []content{{Parts: parts}},
-		GenerationConfig: generationConfig{
-			ResponseModalities: []string{"TEXT", "IMAGE"},
-			ImageConfig: imageConfig{
-				AspectRatio: opts.AspectRatio,
-				ImageSize:   opts.Size,
-			},
-		},
-		Store: p.store,
-	}
-	if gs := buildSearchTool(opts.Grounding, opts.ImageSearch); gs != nil {
-		body.Tools = append(body.Tools, tool{GoogleSearch: gs})
-	}
-	if opts.Thinking != "" {
-		body.GenerationConfig.ThinkingConfig = &thinkingConfig{ThinkingLevel: opts.Thinking}
-	}
-
+	body := buildRequest(req.Prompt, req.References, opts, p.store)
 	url := baseURL + opts.Model + ":generateContent"
 	parsed, err := transport.PostJSON[geminiResponse](ctx, httpClient, url, transport.QueryKey("key", p.apiKey), body)
 	if err != nil {
@@ -245,6 +144,42 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		}
 	}
 	return nil, errors.New("no image in response")
+}
+
+// buildRequest assembles the generateContent body; pure, so tests can pin it.
+func buildRequest(prompt string, refs []images.Reference, opts *Options, store *bool) geminiRequest {
+	parts := []part{{Text: prompt}}
+	for _, ref := range refs {
+		parts = append(parts, part{
+			InlineData: &inlineData{
+				MimeType: ref.MimeType,
+				Data:     base64.StdEncoding.EncodeToString(ref.Data),
+			},
+		})
+	}
+
+	body := geminiRequest{
+		Contents: []content{{Parts: parts}},
+		GenerationConfig: generationConfig{
+			ResponseModalities: []string{"TEXT", "IMAGE"},
+			ImageConfig: imageConfig{
+				AspectRatio: opts.AspectRatio,
+				ImageSize:   opts.Size,
+			},
+		},
+		Store: store,
+	}
+	if gs := buildSearchTool(opts.Grounding, opts.ImageSearch); gs != nil {
+		body.Tools = append(body.Tools, tool{GoogleSearch: gs})
+	}
+	if opts.Thinking != "" {
+		body.GenerationConfig.ThinkingConfig = &thinkingConfig{ThinkingLevel: opts.Thinking}
+	}
+	if TakesOutputFormat(opts.Model) {
+		body.GenerationConfig.ResponseFormat = &responseFormat{Image: &imageFormat{MimeType: wireMIME(opts.OutputMIME)}}
+	}
+
+	return body
 }
 
 // buildSearchTool nests image search inside google_search per the current docs.
@@ -288,6 +223,25 @@ type generationConfig struct {
 	ResponseModalities []string        `json:"responseModalities"`
 	ImageConfig        imageConfig     `json:"imageConfig"`
 	ThinkingConfig     *thinkingConfig `json:"thinkingConfig,omitempty"`
+	ResponseFormat     *responseFormat `json:"responseFormat,omitempty"`
+}
+
+// responseFormat names the output image format. The Gemini API takes it here,
+// not in imageConfig.imageOutputOptions (Vertex only).
+type responseFormat struct {
+	Image *imageFormat `json:"image,omitempty"`
+}
+
+type imageFormat struct {
+	MimeType string `json:"mimeType"`
+}
+
+// wireMIME maps a MIME type to the Gemini API's ImageResponseFormat enum.
+func wireMIME(mime string) string {
+	if mime == MIMEJPEG {
+		return "IMAGE_JPEG"
+	}
+	return "IMAGE_PNG"
 }
 
 type thinkingConfig struct {

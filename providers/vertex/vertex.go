@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"google.golang.org/genai"
 
@@ -63,37 +62,13 @@ func (p *Provider) ConfigSchema() []providers.ConfigField {
 }
 
 // Info mirrors Gemini's models (Vertex is Gemini under a different transport).
-// Image search is flash-only, as on the Gemini API (verified live 2026-11-02:
-// Vertex returns imageSearchQueries for gemini-nano-banana-2.1).
 func (p *Provider) Info() providers.Info {
 	return providers.Info{
 		Name:         "vertex",
 		DisplayName:  "Vertex AI (Gemini)",
 		Summary:      "Gemini models via Google Vertex AI (GCP project + ADC auth)",
-		DefaultModel: gemini.ModelPro,
-		Models: []providers.ModelInfo{
-			{
-				ID:                gemini.ModelPro,
-				Aliases:           []string{"pro"},
-				DeprecatedAliases: gemini.DeprecatedAliasesPro(),
-				Description:       "Highest quality; no thinking flags.",
-				SupportedFlags:    []string{"grounding"},
-			},
-			{
-				ID:                gemini.ModelFlash,
-				Aliases:           []string{"flash"},
-				DeprecatedAliases: gemini.DeprecatedAliasesFlash(),
-				Description:       "Nano Banana 2.1: fast and low-cost; supports --thinking (minimal, medium, high). Global region only.",
-				SupportedFlags:    []string{"grounding", "thinking", "image-search"},
-			},
-			{
-				ID:             gemini.ModelFlashLite,
-				Aliases:        []string{"flash-lite", "lite"},
-				Description:    "Fastest and cheapest; 1K only, no grounding.",
-				SupportedFlags: []string{"thinking"},
-				Sizes:          gemini.SizesFlashLite(),
-			},
-		},
+		DefaultModel: gemini.ModelNB3,
+		Models:       gemini.Models(true),
 		Capabilities: providers.Capabilities{
 			Edit:         true,
 			Grounding:    true,
@@ -123,12 +98,9 @@ func searchTool(grounding, images bool) *genai.GoogleSearch {
 	return &genai.GoogleSearch{SearchTypes: st}
 }
 
-// globalOnly lists models Vertex serves from the global endpoint alone.
-var globalOnly = []string{gemini.ModelFlash}
-
 // checkLocation turns Vertex's opaque 404 for a regional endpoint into a fix.
 func checkLocation(model, location string) error {
-	if location == "global" || !slices.Contains(globalOnly, model) {
+	if location == "global" || !gemini.GlobalOnly(model) {
 		return nil
 	}
 	return fmt.Errorf("model %q is served only in the Vertex \"global\" location (configured: %q); set providers.vertex.location to global", model, location)
@@ -136,18 +108,20 @@ func checkLocation(model, location string) error {
 
 // Generate runs one image generation via Vertex. MaxBatchN=1.
 func (p *Provider) Generate(ctx context.Context, req providers.Request) (*providers.Response, error) {
-	opts, ok := req.Options.(*Options)
+	opts, ok := req.Options.(*gemini.Options)
 	if !ok {
-		return nil, fmt.Errorf("vertex: internal: expected *Options, got %T", req.Options)
+		return nil, fmt.Errorf("vertex: internal: expected *gemini.Options, got %T", req.Options)
 	}
 	if err := checkLocation(opts.Model, p.location); err != nil {
 		return nil, err
 	}
 
+	timeout := gemini.RequestTimeout
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
-		Project:  p.project,
-		Location: p.location,
-		Backend:  genai.BackendVertexAI,
+		Project:     p.project,
+		Location:    p.location,
+		Backend:     genai.BackendVertexAI,
+		HTTPOptions: genai.HTTPOptions{Timeout: &timeout},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Vertex AI client: %w", err)
@@ -168,18 +142,12 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 	genConfig := &genai.GenerateContentConfig{
 		ResponseModalities: []string{"TEXT", "IMAGE"},
 	}
-	// Guard: only set ImageConfig when at least one sub-field is populated.
-	// Empty strings into the SDK may not be equivalent to omission.
-	if opts.AspectRatio != "" || opts.Size != "" {
-		imgCfg := &genai.ImageConfig{}
-		if opts.AspectRatio != "" {
-			imgCfg.AspectRatio = opts.AspectRatio
-		}
-		if opts.Size != "" {
-			imgCfg.ImageSize = opts.Size
-		}
-		genConfig.ImageConfig = imgCfg
+	// The SDK omits empty fields, so an unset size or ratio stays unsent.
+	imgCfg := &genai.ImageConfig{AspectRatio: opts.AspectRatio, ImageSize: opts.Size}
+	if gemini.TakesOutputFormat(opts.Model) {
+		imgCfg.ImageOutputOptions = &genai.ImageConfigImageOutputOptions{MIMEType: opts.OutputMIME}
 	}
+	genConfig.ImageConfig = imgCfg
 
 	if gs := searchTool(opts.Grounding, opts.ImageSearch); gs != nil {
 		genConfig.Tools = append(genConfig.Tools, &genai.Tool{GoogleSearch: gs})

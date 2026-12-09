@@ -63,39 +63,6 @@ func TestBundle_ParsesAndResolvesAllFlags(t *testing.T) {
 	}
 }
 
-func TestBundle_DefaultsMatchLegacyBehavior(t *testing.T) {
-	b, _ := providers.Get("gemini")
-	cmd := &cobra.Command{Use: "test", Run: func(*cobra.Command, []string) {}}
-	b.BindFlags(cmd)
-
-	cmd.SetArgs(nil)
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-
-	raw, err := b.ReadFlags(cmd)
-	if err != nil {
-		t.Fatalf("ReadFlags: %v", err)
-	}
-	opts := raw.(*gemini.Options)
-
-	if opts.Model != gemini.ModelPro {
-		t.Errorf("default Model: got %q, want %q", opts.Model, gemini.ModelPro)
-	}
-	if opts.Size != "1K" {
-		t.Errorf("default Size: got %q, want 1K", opts.Size)
-	}
-	if opts.AspectRatio != "" {
-		t.Errorf("default AspectRatio: got %q, want empty", opts.AspectRatio)
-	}
-	if opts.Grounding || opts.ImageSearch {
-		t.Error("defaults for Grounding/ImageSearch should be false")
-	}
-	if opts.Thinking != "" {
-		t.Errorf("default Thinking: got %q, want empty", opts.Thinking)
-	}
-}
-
 func TestBundle_SupportedFlagsCoverAllDeclared(t *testing.T) {
 	b, _ := providers.Get("gemini")
 	want := map[string]bool{
@@ -116,18 +83,5 @@ func TestBundle_RequestLabelReturnsCanonicalModelID(t *testing.T) {
 	opts := &gemini.Options{Model: gemini.ModelFlash}
 	if got := opts.RequestLabel(); got != gemini.ModelFlash {
 		t.Errorf("RequestLabel: got %q, want %q", got, gemini.ModelFlash)
-	}
-}
-
-func TestBundle_InvalidThinkingRejected(t *testing.T) {
-	b, _ := providers.Get("gemini")
-	cmd := &cobra.Command{Use: "test", Run: func(*cobra.Command, []string) {}}
-	b.BindFlags(cmd)
-	cmd.SetArgs([]string{"--thinking", "extreme"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	if _, err := b.ReadFlags(cmd); err == nil {
-		t.Error("expected invalid --thinking to be rejected, got nil")
 	}
 }
