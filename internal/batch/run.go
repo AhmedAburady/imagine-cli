@@ -46,9 +46,11 @@ func Run(ctx context.Context, resolved []Resolved, maxParallel int) error {
 	var wg sync.WaitGroup
 	results := make([]EntryResult, len(resolved))
 	startTime := time.Now()
+	written := api.NewWritten() // one registry: no entry overwrites another's files
 	for i, r := range resolved {
 		params := r.Params
 		params.Sem = sem
+		params.Written = written
 		wg.Go(func() {
 			out := api.RunGeneration(ctx, r.Provider, r.Request, params)
 			results[i] = EntryResult{Resolved: r, Output: out}

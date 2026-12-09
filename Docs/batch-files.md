@@ -292,6 +292,14 @@ filename collision: entry a and entry b both produce /abs/out/cover.png
 
 This includes the `count > 1` numbered cases (e.g. one entry with stem `hero` count=3 and another with explicit `filename: hero_1.png` would collide on `hero_1.png`).
 
+Because one image can save several files (see [Several files from one image](#several-files-from-one-image)), the check also covers names an entry may produce later:
+
+- **`_part` names are reserved.** An entry that writes `hero.png` owns `hero_part2.png`, `hero_part3.png`, …, so another entry named `hero_part2` is rejected.
+- **Names are compared without their extension.** `hero.png` and `hero.jpg` from two entries are rejected: a layered SVG from either would write `hero.svg`.
+- **Letter case is ignored**, as on the macOS and Windows default filesystems: `Hero.png` and `hero.png` collide.
+
+As a last guard, a run never overwrites a file it already wrote: such an image fails with `already written by this run` instead of replacing another entry's output. A later run still overwrites files from earlier runs.
+
 ---
 
 ## How CLI flags interact with batch files
@@ -590,6 +598,8 @@ YAML `|` preserves newlines; `>` folds them into spaces. Both work; `|` is usual
 | `entry hero: invalid --aspect-ratio "9:21"` | Value not in the accepted set | Use one of the 14 listed ratios |
 | `--thinking is not supported by any provider used in this batch` | CLI flag flowed in but no entry's provider claims it | Drop the CLI flag, or add an entry whose provider claims it |
 | `filename collision: entry a and entry b both produce ...` | Two entries write to the same file | Set distinct `filename:` values, or pick distinct entry keys |
+| `filename collision: entry b produces .../hero_part2.png, the name entry hero gives its second image file` | A name reserved for another entry's extra files | Rename the entry or its `filename:` |
+| `filename collision: entry a (hero.png) and entry b (hero.jpg) share a name` | Same stem in two formats | Give the entries distinct stems |
 | `--replace is not allowed in batch mode` | Top-level `-r` with a batch file | Set `replace: true` on individual entries |
 | `provider "X" does not support batch invocation` | Custom/legacy provider missing `Bundle.ParseOptions` | Use one of the shipped providers (gemini, vertex, openai) |
 | `reference path does not exist: ...` | `input:` path doesn't resolve | Check the path; `~` is expanded, relative paths are from the cwd |

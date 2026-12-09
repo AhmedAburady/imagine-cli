@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -490,12 +491,22 @@ func mapKeys(m map[string]any) []string {
 }
 
 // detectCollisions simulates ResolveFilename for every (entry, image)
-// pair and reports duplicate full output paths. Auto-named entries
-// (timestamp-based) collide unpredictably, so they're excluded — only
-// stems coming from explicit filename: or entry-key fallback are
-// checked. Mirrors the rules in internal/images/naming.go.
+// pair and reports names two entries would both write, before any call.
+// Auto-named entries (timestamp-based) are excluded: every image gets a
+// unique name. Mirrors the rules in internal/images/naming.go and
+// api.saveOne:
+//
+//   - Names are compared without their extension: one output can add files
+//     in other formats under the same stem (a layered SVG writes hero.svg
+//     next to hero.png), so hero.png and hero.jpg from two entries clash.
+//   - An output's further files take <stem>_part2, _part3, ..., so those
+//     names are reserved for the entry that owns <stem>.
+//   - Comparison ignores letter case, as the macOS and Windows default
+//     filesystems do.
 func detectCollisions(resolved []Resolved) []string {
-	seen := map[string]string{}
+	type produced struct{ entry, path string }
+	owner := map[string]produced{} // stem key -> first entry producing it
+	var all []produced
 	var collisions []string
 	for _, r := range resolved {
 		if r.Params.OutputFilename == "" && !r.Params.PreserveFilename {
@@ -515,15 +526,47 @@ func detectCollisions(resolved []Resolved) []string {
 			if abs, err := filepath.Abs(full); err == nil {
 				full = abs
 			}
-			if prev, ok := seen[full]; ok {
-				collisions = append(collisions, fmt.Sprintf("filename collision: entry %s and entry %s both produce %s", prev, r.DisplayName, full))
+			p := produced{r.DisplayName, full}
+			key := stemKey(full)
+			if prev, ok := owner[key]; ok {
+				if strings.EqualFold(prev.path, full) {
+					collisions = append(collisions, fmt.Sprintf("filename collision: entry %s and entry %s both produce %s", prev.entry, r.DisplayName, full))
+				} else {
+					collisions = append(collisions, fmt.Sprintf("filename collision: entry %s (%s) and entry %s (%s) share a name; an SVG or extra image from either would overwrite the other", prev.entry, filepath.Base(prev.path), r.DisplayName, filepath.Base(full)))
+				}
 				continue
 			}
-			seen[full] = r.DisplayName
+			owner[key] = p
+			all = append(all, p)
+		}
+	}
+	for _, p := range all {
+		base, ok := partOf(stemKey(p.path))
+		if !ok {
+			continue
+		}
+		if prev, ok := owner[base]; ok && prev.entry != p.entry {
+			collisions = append(collisions, fmt.Sprintf("filename collision: entry %s produces %s, the name entry %s gives its second image file (%s, %s, ...)", p.entry, p.path, prev.entry, filepath.Base(prev.path), filepath.Base(images.PartName(prev.path, 2))))
 		}
 	}
 	sort.Strings(collisions)
 	return collisions
+}
+
+// stemKey is a path without its extension, lower-cased.
+func stemKey(path string) string {
+	return strings.ToLower(strings.TrimSuffix(path, filepath.Ext(path)))
+}
+
+var partSuffix = regexp.MustCompile(`^(.+)_part[0-9]+$`)
+
+// partOf returns the stem a _part<k> stem belongs to: hero_part2 -> hero.
+func partOf(stem string) (string, bool) {
+	m := partSuffix.FindStringSubmatch(stem)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
 }
 
 // displayName is the entry's identifier in error messages and the

@@ -14,6 +14,7 @@ Research date: 2026-12-09. Method: Firecrawl scrapes of the Gemini API docs (cha
 | `--background` | `auto`, `opaque`, `transparent` on `nb3`; transparent with `.jpg` fails locally | both platforms; alpha 0..255; RGBA edit keeps alpha |
 | Several files per output | layer splits and cutouts save every returned image (`name.png`, `name_part2.png`, ...) | 3-layer split (Gemini), 2 cutouts (Vertex) |
 | `--svg` | `imageConfig.task: SVG_LAYERING`; saves `name.svg` and its `name.png` preview; refuses `-g`/`-I` | both platforms; batch entry |
+| Batch collisions | `_partN` names are reserved for the entry owning the stem; names compare without extension and case; a run never overwrites a file it wrote (it silently did: entry `hero_part2` was replaced by `hero`'s second layer) | repro batch now fails validation before any call |
 | Describe | default `gemini-4-neon` on both platforms; efforts `low, medium, high, xhigh` (default stays `medium`) | both platforms, `--json`, `-e xhigh` |
 | Toolchain | Go 1.26.6 -> 1.27.5; genai v1.77.0 -> v1.81.0; adk/v2 v2.6.0 -> v2.9.0; huh, lipgloss, bubbles off the deprecated `github.com/charmbracelet` v1 paths to `charm.land` v2; `github.com/google/uuid` -> stdlib `uuid`; release workflow on checkout v7, setup-go v7 (reads `go.mod`), action-gh-release v3 | build, tests, lint, `providers` and describe on the binary |
 
@@ -45,4 +46,3 @@ Research date: 2026-12-09. Method: Firecrawl scrapes of the Gemini API docs (cha
 2. **Interactions API.** NB3 also runs on the stateful Interactions API (`previous_interaction_id` for multi-turn edits without re-uploading). imagine stays on generateContent.
 3. **Video input.** NB3, 2.1 and the 3.1 Flash models accept video as context; `-i` is image-only.
 4. **Free-tier keys.** NB3 is paid-tier only, as are 2.1 and `pro` (the old default), so image generation needs a paid key as before. Describe moved to `gemini-4-neon`, also paid-tier only; on a free key, `-m gemini-4-hydrogen` works.
-5. **Batch collision check** simulates each entry's first file only; `_partN` names from multi-file outputs are not checked against other entries.

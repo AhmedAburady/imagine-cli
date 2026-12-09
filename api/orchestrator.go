@@ -44,6 +44,41 @@ type Params struct {
 
 	// Metadata, when non-empty, is embedded into PNG output (--embed-metadata); a no-op for other formats.
 	Metadata []images.TextTag
+
+	// Written, when non-nil, is shared by every RunGeneration of one batch so
+	// no output overwrites a file another entry saved; nil gets a private one.
+	Written *Written
+}
+
+// Written records the files a run has saved. A run never overwrites its own
+// output: batch validation rules the known clashes out before any call, and
+// this catches anything it cannot predict. Safe for concurrent use.
+type Written struct {
+	mu    sync.Mutex
+	paths map[string]bool
+}
+
+// NewWritten returns an empty registry for one run.
+func NewWritten() *Written { return &Written{paths: map[string]bool{}} }
+
+// claim reserves path for this run; false means the run already wrote it.
+// Case-insensitive, as the macOS and Windows default filesystems are. A nil
+// registry tracks nothing (RunGeneration always sets one).
+func (w *Written) claim(path string) bool {
+	if w == nil {
+		return true
+	}
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	key := strings.ToLower(path)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.paths[key] {
+		return false
+	}
+	w.paths[key] = true
+	return true
 }
 
 // GenerationResult is the outcome of a single image request/save.
@@ -102,6 +137,10 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 				Elapsed:      time.Since(startTime),
 			}
 		}
+	}
+
+	if params.Written == nil {
+		params.Written = NewWritten()
 	}
 
 	// Plan batches: for providers with MaxBatchN=1 (Gemini/Vertex), this
@@ -240,7 +279,12 @@ func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params)
 		}
 		embedded = embedded && ok
 
-		if err := os.WriteFile(images.OutputPath(params.OutputFolder, filename), data, 0644); err != nil {
+		path := images.OutputPath(params.OutputFolder, filename)
+		if !params.Written.claim(path) {
+			res.Error = fmt.Errorf("not saved: %s was already written by this run (rename the entry or its filename)", path)
+			return
+		}
+		if err := os.WriteFile(path, data, 0644); err != nil {
 			res.Error = fmt.Errorf("failed to save: %v", err)
 			return
 		}

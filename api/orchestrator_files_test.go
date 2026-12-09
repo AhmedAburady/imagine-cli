@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/AhmedAburady/imagine-cli/internal/images"
@@ -77,5 +78,34 @@ func TestSaveOne_MetadataAcrossFiles(t *testing.T) {
 	saveOne(&res, svgOut, Params{OutputFolder: t.TempDir(), OutputFilename: "a.png", NumImages: 1, Metadata: tags})
 	if res.Error != nil || res.metadataEmbedded {
 		t.Errorf("svg + preview: embedded=%v err=%v, want skipped", res.metadataEmbedded, res.Error)
+	}
+}
+
+// Two outputs of one run never overwrite each other, whatever their names.
+func TestSaveOne_NeverOverwritesThisRunsFiles(t *testing.T) {
+	dir := t.TempDir()
+	png := testPNG(t)
+	written := NewWritten()
+	layers := providers.GeneratedImage{File: providers.File{Data: png}, Extra: []providers.File{{Data: png}}}
+
+	first := GenerationResult{}
+	saveOne(&first, layers, Params{OutputFolder: dir, OutputFilename: "hero.png", NumImages: 1, Written: written})
+	if first.Error != nil {
+		t.Fatalf("hero: %v", first.Error)
+	}
+	// Another entry named after hero's second file, in the same run, and in
+	// another letter case (the macOS default filesystem is case-insensitive).
+	for _, name := range []string{"hero_part2.png", "HERO_part2.png"} {
+		second := GenerationResult{}
+		saveOne(&second, providers.GeneratedImage{Data: png}, Params{OutputFolder: dir, OutputFilename: name, NumImages: 1, Written: written})
+		if second.Error == nil || !strings.Contains(second.Error.Error(), "already written by this run") {
+			t.Errorf("%s: want an overwrite refusal, got %v", name, second.Error)
+		}
+	}
+	// A later run may overwrite: the registry is per run.
+	again := GenerationResult{}
+	saveOne(&again, providers.GeneratedImage{Data: png}, Params{OutputFolder: dir, OutputFilename: "hero_part2.png", NumImages: 1, Written: NewWritten()})
+	if again.Error != nil {
+		t.Errorf("a new run should overwrite: %v", again.Error)
 	}
 }
