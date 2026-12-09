@@ -1,0 +1,6 @@
+# Cloudflare may prepend its managed content signals above these rules.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://imagine-cli.com/sitemap.xml

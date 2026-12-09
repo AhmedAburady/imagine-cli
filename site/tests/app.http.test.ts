@@ -41,6 +41,7 @@ describe("pages", () => {
     for (const [path, title] of [
       ["/docs/quick-start", "Quick start"],
       ["/docs/commands/describe", "imagine describe"],
+      ["/docs/commands/docs", "imagine docs"],
     ]) {
       const response = await get(server.url, path);
       expect(response.status, path).toBe(200);
@@ -58,6 +59,76 @@ describe("pages", () => {
   it("answers an unknown docs page with 404", async () => {
     const response = await get(server.url, "/docs/no-such-page");
     expect(response.status).toBe(404);
+  });
+});
+
+describe("search engines and sharing", () => {
+  it("serves a sitemap of the landing page and every docs page", async () => {
+    const response = await get(server.url, "/sitemap.xml");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    const xml = await response.text();
+    expect(xml).toContain("<loc>https://imagine-cli.com/</loc>");
+    expect(xml).toContain(
+      "<loc>https://imagine-cli.com/docs/quick-start</loc>",
+    );
+  });
+
+  it("points crawlers at the sitemap", async () => {
+    const response = await get(server.url, "/robots.txt");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(
+      "Sitemap: https://imagine-cli.com/sitemap.xml",
+    );
+  });
+
+  it("gives the landing page its card, canonical and structured data", async () => {
+    const page = await (await get(server.url, "/")).text();
+    expect(page).toContain(
+      '<link rel="canonical" href="https://imagine-cli.com/"/>',
+    );
+    expect(page).toContain(
+      '<meta property="og:image" content="https://imagine-cli.com/og/default.jpg"/>',
+    );
+    expect(page).toContain('"@type":"SoftwareApplication"');
+    expect(page.match(/property="og:image"/g)).toHaveLength(1);
+  });
+
+  it("gives a docs page its own title, card and canonical", async () => {
+    const page = await (await get(server.url, "/docs/quick-start")).text();
+    expect(page).toContain(
+      '<link rel="canonical" href="https://imagine-cli.com/docs/quick-start"/>',
+    );
+    expect(page).toContain(
+      '<meta property="og:image" content="https://imagine-cli.com/og/docs.jpg"/>',
+    );
+    expect(page).toContain('"@type":"TechArticle"');
+  });
+
+  it("keeps not found pages out of search results", async () => {
+    for (const path of ["/no-such-page", "/docs/no-such-page"]) {
+      const page = await (await get(server.url, path)).text();
+      expect(page).toContain(
+        '<meta name="robots" content="noindex, nofollow"/>',
+      );
+      expect(page).not.toContain('rel="canonical"');
+    }
+  });
+
+  it("serves the icons, the manifest and the social cards", async () => {
+    for (const path of [
+      "/favicon.ico",
+      "/icon.svg",
+      "/apple-touch-icon.png",
+      "/icon-192.png",
+      "/icon-512.png",
+      "/icon-maskable-512.png",
+      "/manifest.webmanifest",
+      "/og/default.jpg",
+      "/og/docs.jpg",
+    ]) {
+      expect((await get(server.url, path)).status, path).toBe(200);
+    }
   });
 });
 

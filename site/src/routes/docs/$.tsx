@@ -11,6 +11,7 @@ import {
 import { Suspense, use } from "react";
 
 import { useMDXComponents } from "@/components/mdx";
+import { docsStructuredData, seo } from "@/lib/seo";
 import { gitConfig, githubUrl, site } from "@/lib/shared";
 import { docs, source } from "@/lib/source";
 
@@ -22,14 +23,29 @@ export const Route = createFileRoute("/docs/$")({
     await docs.getPage(data.path)?.preload();
     return data;
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: `${loaderData.title} · ${site.name}` },
-          { name: "description", content: loaderData.description },
-        ]
-      : [],
-  }),
+  head: ({ loaderData, match }) =>
+    loaderData
+      ? {
+          ...seo({
+            title: `${loaderData.title} · ${site.name}`,
+            description: loaderData.description,
+            path: match.pathname,
+            image: "docs",
+          }),
+          scripts: [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify(
+                docsStructuredData({
+                  title: loaderData.title,
+                  description: loaderData.description,
+                  path: match.pathname,
+                }),
+              ),
+            },
+          ],
+        }
+      : {},
 });
 
 const serverLoader = createServerFn({ method: "GET" })

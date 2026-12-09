@@ -7,8 +7,21 @@ import { Finale } from "@/components/landing/finale";
 import { Footer } from "@/components/landing/footer";
 import { Hero } from "@/components/landing/hero";
 import { Providers } from "@/components/landing/providers";
+import { homeStructuredData, seo } from "@/lib/seo";
+import { site } from "@/lib/shared";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  head: () => ({
+    ...seo({ title: site.title, description: site.description, path: "/" }),
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(homeStructuredData()),
+      },
+    ],
+  }),
+  component: Home,
+});
 
 function Home() {
   return (
