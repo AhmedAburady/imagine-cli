@@ -88,6 +88,12 @@ func runBatch(cmd *cobra.Command, opts *cli.Options, providerName string) error 
 // Returns a non-nil error when any image fails or setup fails; fang uses the
 // return value to decide the process exit code.
 func runGeneration(ctx context.Context, provider providers.Provider, req providers.Request, params api.Params, opts *cli.Options, providerOpts any) error {
+	return runGenerationThen(ctx, provider, req, params, opts, providerOpts, nil)
+}
+
+// runGenerationThen is runGeneration with after, when set, called with the
+// output before the report is printed.
+func runGenerationThen(ctx context.Context, provider providers.Provider, req providers.Request, params api.Params, opts *cli.Options, providerOpts any, after func(api.GenerationOutput)) error {
 	modeText := "Generating"
 	if len(opts.RefInputs) > 0 {
 		modeText = "Editing"
@@ -107,8 +113,21 @@ func runGeneration(ctx context.Context, provider providers.Provider, req provide
 		params.Metadata = images.MetadataTags(req.Prompt, model, provider.Info().Name, opts.RefInputs)
 	}
 
-	output, aborted := runWithProgress(ctx, modeText, provider, req, &params)
+	output, aborted := runWithProgress(ctx, modeText, params.NumImages, func(ctx context.Context, progress chan<- api.GenerationResult) api.GenerationOutput {
+		if progress != nil {
+			params.Progress = progress
+		}
+		return api.RunGeneration(ctx, provider, req, params)
+	})
+	if after != nil {
+		after(output)
+	}
+	return reportRun(model, params.NumImages, output, aborted)
+}
 
+// reportRun prints a finished run's results (or its abort summary) and
+// returns an error when any image failed.
+func reportRun(model string, total int, output api.GenerationOutput, aborted bool) error {
 	successCount := 0
 	errorCount := 0
 	for _, r := range output.Results {
@@ -128,7 +147,7 @@ func runGeneration(ctx context.Context, provider providers.Provider, req provide
 
 	fmt.Println()
 	if aborted {
-		fmt.Println(abortBlock(successCount, params.NumImages, fmt.Sprintf("%.1fs", output.Elapsed.Seconds()), outputPath))
+		fmt.Println(abortBlock(successCount, total, fmt.Sprintf("%.1fs", output.Elapsed.Seconds()), outputPath))
 		_ = os.Stdout.Sync()
 		os.Exit(130) // SIGINT convention: graceful summary, but non-zero for scripts/CI
 	}

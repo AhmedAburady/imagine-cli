@@ -4,7 +4,7 @@
 
 # Imagine-cli
 
-[![Go Version](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat&logo=go)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat&logo=go)](https://go.dev/)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/AhmedAburady/imagine-cli?include_prereleases)](https://github.com/AhmedAburady/imagine-cli/releases)
 
@@ -31,6 +31,7 @@
   - [Metadata](#metadata)
   - [Gemini and Vertex](#gemini-and-vertex)
   - [OpenAI](#openai)
+  - [Upscale](#upscale)
   - [Describe](#describe)
   - [Provider management](#provider-management)
 - [Output formats](#output-formats)
@@ -44,11 +45,11 @@
 
 ## Why imagine
 
-The best image models out there — Nano Banana, Nano Banana 2.1, and GPT-Image-2.5 — are stuck behind web UIs. There's no official way to reach them from a terminal.
+The best image models out there — Nano Banana 3, Nano Banana 2.1, and GPT-Image-2.5 — are stuck behind web UIs. There's no official way to reach them from a terminal.
 
 I built [banana-cli](https://github.com/AhmedAburady/banana-cli) first — a focused CLI for Google's image models. imagine is the next step: same idea, built to be extensible. One tool that can grow to support whatever good image models come next, across any provider.
 
-- **The models that matter** — Nano Banana (`gemini-3-pro-image`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), Nano Banana 2 Lite (`gemini-3.1-flash-lite-image`), GPT-Image-2.5 Flare and Sunburst (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`), and gpt-image-2. Direct API access, no middlemen.
+- **The models that matter** — Nano Banana 3 (`gemini-nano-banana-3`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), Nano Banana Pro (`gemini-3-pro-image`), Nano Banana 2 Lite (`gemini-3.1-flash-lite-image`), GPT-Image-2.5 Flare and Sunburst (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`), and gpt-image-2. Direct API access, no middlemen.
 - **Built for workflows** — pipe into scripts, run inside loops, chain with other CLI tools. Anywhere a command runs, imagine runs.
 - **Concurrent generation** — `-n 10` fires off 10 images in one invocation. No clicking, no waiting for one to finish before starting the next.
 - **Batch runs from a file** — `imagine -p batch.yaml` describes many jobs in one file: different prompts, different providers, different sizes. Every entry runs in parallel; validation is exhaustive before any HTTP fires; results land in a styled summary table. Built for scripts and CI.
@@ -67,7 +68,7 @@ I built [banana-cli](https://github.com/AhmedAburady/banana-cli) first — a foc
 
 ### go install
 
-Requires Go 1.26 or later.
+Requires Go 1.27.5 or later.
 
 ```bash
 go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
@@ -129,7 +130,7 @@ vision_default_provider: openai       # optional — describe default, falls bac
 providers:
   gemini:
     api_key: AIza-your-key-here
-    vision_model: gemini-3.8-flash   # optional — defaults to gemini-3.8-flash
+    vision_model: gemini-4-neon   # optional — defaults to gemini-4-neon
 
   openai:                             # two auth methods — pick one (see Credentials)
     auth_method: api_key              # "api_key" or "subscription" (ChatGPT sign-in)
@@ -138,8 +139,8 @@ providers:
 
   vertex:
     gcp_project: your-gcp-project-id
-    location: us-central1             # optional, defaults to "global"
-    vision_model: gemini-3.8-flash
+    location: global                  # optional, defaults to "global"; nb3, flash and upscale run only here
+    vision_model: gemini-4-neon
 ```
 
 | Field | Required | Notes |
@@ -151,8 +152,8 @@ providers:
 | `providers.openai.api_key` | For `api_key` | OpenAI platform API key. Not needed (or read) when `auth_method: subscription`. |
 | `providers.gemini.store` | No | `false` keeps generate and describe requests out of the Gemini API's Logs and Datasets. Unset follows the project setting (new paid projects log requests by default since 2026-10-26). |
 | `providers.vertex.gcp_project` | Yes | GCP project id with the Vertex AI API enabled. |
-| `providers.vertex.location` | No | Vertex region. Defaults to `global`. `flash` (Nano Banana 2.1) runs only in `global`. |
-| `providers.<name>.vision_model` | No | Model `imagine describe` uses for that provider. Defaults are `gemini-3.8-flash` (gemini and vertex), and `gpt-6.1-sol` (openai — same on both auth methods). |
+| `providers.vertex.location` | No | Vertex region. Defaults to `global`. `nb3` (Nano Banana 3) and `flash` (Nano Banana 2.1) run only in `global`; the describe default `gemini-4-neon` runs in `global`, `us` and `eu`. |
+| `providers.<name>.vision_model` | No | Model `imagine describe` uses for that provider. Defaults are `gemini-4-neon` (gemini and vertex), and `gpt-6.1-sol` (openai — same on both auth methods). |
 
 Older configs that nested Vertex credentials under `provider_options:` still load — they're auto-migrated to flat on the next `imagine providers` write.
 
@@ -283,9 +284,9 @@ Output:
 ╭───────────────────┬──────────┬────────────────────────────┬────────┬───────┬────────╮
 │ ENTRY             │ PROVIDER │ MODEL                      │ IMAGES │ TIME  │ STATUS │
 ├───────────────────┼──────────┼────────────────────────────┼────────┼───────┼────────┤
-│ hero              │ openai   │ gpt-image-2                │ 1/1    │ 14.2s │ ok     │
+│ hero              │ openai   │ gpt-image-2.5-flare        │ 1/1    │ 14.2s │ ok     │
 │ panorama          │ gemini   │ gemini-3-pro-image         │ 1/1    │ 18.7s │ ok     │
-│ product_iterations│ openai   │ gpt-image-2                │ 3/3    │ 12.1s │ ok     │
+│ product_iterations│ openai   │ gpt-image-2.5-flare        │ 3/3    │ 12.1s │ ok     │
 ╰───────────────────┴──────────┴────────────────────────────┴────────┴───────┴────────╯
 
 Done: 5 success, 0 failed across 3 entries (18.7s)
@@ -321,6 +322,7 @@ These flags work with any provider:
 | `-i` | `--input` | Reference image or folder, repeatable; presence flips the command into edit mode | — |
 | `-r` | `--replace` | Use the input filename for output (single `-i` file only) | `false` |
 |  | `--embed-metadata` | Embed generation details (prompt, model, provider, references) into PNG output | `false` |
+|  | `--max-parallel` | Cap concurrent provider requests (`-n` runs and batch files) | `0` (unlimited) |
 |  | `--provider` | Override the active provider for this invocation | config |
 | `-v` | `--version` | Print version | — |
 | `-h` | `--help` | Show provider-aware help | — |
@@ -387,18 +389,36 @@ Models and flags are shared between Gemini (direct REST) and Vertex (Gemini via 
 
 | Flag | Long | Description | Default |
 |---|---|---|---|
-| `-m` | `--model` | `pro`, `flash`, or `flash-lite` (aliases; or full ID) | `pro` |
-| `-s` | `--size` | `1K`, `2K`, or `4K` (`flash-lite`: `1K` only) | `1K` |
+| `-m` | `--model` | `nb3` (Nano Banana 3), `flash` (Nano Banana 2.1), `pro` (Nano Banana Pro), or `flash-lite` (aliases; or full ID) | `nb3` |
+| `-s` | `--size` | `1K`, `2K`, `4K`, or `8K` (`8K`: `nb3` only; `flash-lite`: `1K` only) | `1K` |
 | `-a` | `--aspect-ratio` | 14 values: `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9` | Auto |
 | `-g` | `--grounding` | Google Search grounding (not on `flash-lite`) | `false` |
-| `-t` | `--thinking` | `minimal`, `medium` or `high` (`flash` and `flash-lite`; `medium`: `flash` only) | Auto |
-| `-I` | `--image-search` | Image Search grounding (`flash` only) | `false` |
+| `-t` | `--thinking` | `minimal`, `medium` or `high` (not on `pro`; `medium`: `nb3` and `flash` only) | Auto |
+| `-I` | `--image-search` | Image Search grounding (`nb3` and `flash`) | `false` |
+|  | `--background` | `auto`, `opaque`, `transparent` (`nb3` only; `transparent`: png output only) | `auto` |
+|  | `--svg` | Also save an editable layered SVG next to its PNG preview (`nb3` only; not with `-g`/`-I`) | `false` |
+|  | `--mask` | Paint what to change on the `-i` image in your browser, with a prompt per region (`nb3` only) | — |
+|  | `--mask-file` | Edit only the white area of this PNG mask, the `-i` image's size (`nb3` only) | — |
+
+Nano Banana 3 can also split an image into layers, cut objects out onto transparent backgrounds, and draw depth or surface-normal maps: ask for it in the prompt and pass the image with `-i`. When one call returns several images imagine saves them all: `layers.png`, `layers_part2.png`, `layers_part3.png`, and the results table lists each file.
 
 **Examples**
 
 ```bash
 # Multi-image generation
 imagine -p "a sunset" -n 3 -s 2K -a 16:9
+
+# 8K poster with deep thinking
+imagine -p "an isometric city poster with tiny readable shop signs" -s 8K -t high -a 16:9
+
+# Transparent asset
+imagine -p "a brass compass game icon" --background transparent -s 2K
+
+# Split a photo into layers
+imagine -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" -i photo.png -a 4:3 -t high -f layers.png
+
+# Editable layered SVG (writes poster.svg and poster.png)
+imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4 -f poster.png
 
 # Flash model with high thinking
 imagine -p "futuristic city" -m flash -t high
@@ -412,9 +432,27 @@ imagine -p "a mountain range panorama" -m flash -a 8:1
 # Edit a photo, keep its filename
 imagine -p "add rain" -i photo.png -r
 
-# Image Search grounding (flash only)
-imagine -p "cat wearing a hoodie" -m flash -I
+# Image Search grounding
+imagine -p "cat wearing a hoodie" -I
 ```
+
+**Mask editing**
+
+`--mask` opens a small editor in your browser on the `-i` image: paint the area to change, describe it, add more regions with their own prompts, and press Generate. The result shows in the page with a before/after slider (or the Before and After tabs) and is saved like any other output. Everything outside the painted area is kept.
+
+Each saved file has **Copy path** and **Edit**: Edit keeps going on that result, so you paint new regions on it and generate again. **Edit the original** starts over on the image you opened. Each round saves its own file (`edited.png`, then `edited_v2.png`, `edited_v3.png`, ...), and the page lists the earlier ones. Press **Done** to finish; closing the tab ends the session too, and reloading it picks up where it was.
+
+```bash
+imagine -i photo.png --mask                       # paint and describe in the browser
+imagine -i photo.png --mask -p "a terracotta mug" # prefills the first region's prompt
+imagine -i photo.png --mask-file mask.png -p "a terracotta mug"   # scripts and batch files
+```
+
+- The mask edit keeps the image's own size and shape, so `-s 4K`/`8K` and `-a` are refused; upscale the result with `imagine upscale`.
+- The base image must be opaque and about 512x512 to 2048x2048. The editor scales a larger image down for you; with `--mask-file`, scale it first.
+- Google takes one mask per edit, so several regions run one after another, each on the previous result: one call per region.
+- A mask file is a PNG of the image's size: white is edited, black is kept.
+- The editor's page is served from your machine only, for that one command, behind a one-time token. Set `IMAGINE_NO_BROWSER=1` to print its URL instead of opening a browser (SSH sessions, agents).
 
 **Vertex** — same flags, add `--provider vertex`:
 
@@ -422,7 +460,7 @@ imagine -p "cat wearing a hoodie" -m flash -I
 imagine -p "a sunset" --provider vertex -n 3
 ```
 
-Vertex `flash` (Nano Banana 2.1) runs only in the `global` location.
+Vertex serves `nb3` and `flash` from the `global` location only. Nano Banana 3 has no Gemini API free tier.
 
 ### OpenAI
 
@@ -487,6 +525,32 @@ imagine -p "thumbnail" --provider openai -f thumb.jpg --compression 70
 imagine -p "medical illustration of a heart" --provider openai --moderation low
 ```
 
+### Upscale
+
+`imagine upscale` enlarges existing images to `2K`, `4K` or `8K` with Nano Banana 3, keeping their composition and aspect ratio. There is no prompt: the model adds detail on its own. Gemini and Vertex only.
+
+```bash
+imagine upscale -i <image-or-folder> [flags]
+```
+
+| Flag | Description | Default |
+|---|---|---|
+| `-i` | Image file or folder, repeatable (required) | — |
+| `-s` | `2K`, `4K` or `8K` | `2K` |
+| `-o` | Output folder | `.` |
+| `-f` | Output filename, one input only (`.jpg` gives JPEG) | `<name>_<size>.png` |
+| `--provider` | `gemini` or `vertex` | config default |
+| `--embed-metadata` | Store the model and provider in the PNG | `false` |
+| `--max-parallel` | Cap concurrent provider calls | unlimited |
+
+```bash
+imagine upscale -i photo.png -s 4K                # writes photo_4K.png
+imagine upscale -i ./shots/ -o ./big              # every image in the folder, at 2K
+imagine upscale -i photo.png -s 8K -f poster.png  # pick the name
+```
+
+Up to 14 images go in one call; more are split across parallel calls. Every input is checked before any call: each side 16 to 16,384 px, at most 8192x8192, and a ratio between 1:8 and 8:1. `8K` needs at least a 2K input (more than 2,048 tiles of 32x32 px, or a long side of 4,096 px); for a smaller image, upscale it to `2K` first and then run `-s 8K` on the result. Output is billed at the size actually produced, from $0.05 at 2K to $0.34 at 8K.
+
 ### Describe
 
 Analyze an image and produce a style description usable as a generation prompt. Works across all three providers — each picks its own vision model.
@@ -502,9 +566,10 @@ imagine describe -i <image-or-folder> [flags]
 | `-p` | Custom instruction (replaces default) | — |
 | `-a` | Additional context prepended to the default instruction | — |
 | `-m` | Override the provider's vision model for this invocation | config / provider default |
-|   | `--provider` | Override the describer provider for this invocation | — |
-|   | `--json` | Emit structured JSON (`StyleAnalysis` schema) | `false` |
-|   | `--show-instructions` | Print the built-in prompts for the active describer and exit | `false` |
+| `-e` | Reasoning effort (gemini/vertex: `low`, `medium`, `high`, `xhigh`; openai: `low`, `medium`, `high`, `xhigh`) | `medium` |
+| `--provider` | Override the describer provider for this invocation | — |
+| `--json` | Emit structured JSON (`StyleAnalysis` schema) | `false` |
+| `--show-instructions` | Print the built-in prompts for the active describer and exit | `false` |
 
 **Provider resolution** for describe:
 
@@ -524,8 +589,8 @@ Default vision models per provider:
 
 | Provider | Default | Override |
 |---|---|---|
-| gemini | `gemini-3.8-flash` | `providers.gemini.vision_model` OR `-m <id>` |
-| vertex | `gemini-3.8-flash` | `providers.vertex.vision_model` OR `-m <id>` |
+| gemini | `gemini-4-neon` | `providers.gemini.vision_model` OR `-m <id>` |
+| vertex | `gemini-4-neon` | `providers.vertex.vision_model` OR `-m <id>` |
 | openai | `gpt-6.1-sol` (`gpt-6-luna` on a Free/Go ChatGPT sign-in) | `providers.openai.vision_model` OR `-m <id>` |
 
 **Examples**
@@ -576,9 +641,9 @@ Listing output:
 ```
   PROVIDERS
 
-  ●  gemini   ACTIVE   DEFAULT    generate  describe
+  ●  gemini   ACTIVE   DEFAULT    generate  describe  upscale  mask
   ·  openai            VISION     generate  describe
-  ·  vertex                       generate  describe
+  ·  vertex                       generate  describe  upscale  mask
 
   3 configured  ·  /Users/you/.config/imagine/config.yaml
 ```
@@ -589,7 +654,7 @@ Pills + badges:
 - `DEFAULT` — matches `default_provider:` in config
 - `VISION` — matches `vision_default_provider:` (only shown when it differs from `DEFAULT`)
 - `NOT BUILT-IN` — a provider your config lists that this binary wasn't compiled with
-- `generate` / `describe` — the capabilities this provider implements
+- `generate` / `describe` / `upscale` / `mask` — the capabilities this provider implements (`imagine`, `imagine describe`, `imagine upscale`, and `--mask` / `--mask-file` edits)
 
 `providers add <name> --help` shows the exact fields for each provider (api_key, vision_model, gcp_project, location as applicable). Non-TTY invocation with missing required fields errors with the exact flag names — deterministic output for scripts and CI.
 
@@ -646,10 +711,12 @@ Key packages for provider authors:
 |---|---|
 | [`providers/flagspec`](providers/flagspec/) | Reflection-based flag DSL — declare flags as struct tags |
 | [`internal/transport`](internal/transport/) | Shared HTTP primitives: `PostJSON[R]`, auth injectors, `APIError`, base64 decode |
-| [`providers/providertest`](providers/providertest/) | Contract test harness — one-line `TestContract` runs 12 invariants |
+| [`providers/providertest`](providers/providertest/) | Contract test harness — one-line `TestContract` runs 14 invariants |
 | [`providers`](providers/) | Core interfaces: `Provider`, `Bundle`, `RequestLabeler`, `ResolvedModeler` |
 
 Files you **don't** edit when adding a provider: `commands/`, `cli/`, `api/`, `config/`, `cmd/imagine/main.go`. If a change there seems necessary, that's a framework gap worth an issue.
+
+The browser pages (the `--mask` editor) live in [`web/`](web/): a TanStack Start app on Bun, with its conventions in [`web/AGENTS.md`](web/AGENTS.md). After changing it, run `just web-check` and `just web-build`, and commit the build in `internal/webui/dist`, which the binary embeds; the release workflow fails on a stale build.
 
 [↑ Back to top](#table-of-contents)
 

@@ -91,8 +91,61 @@ func OutputPath(folder, filename string) string {
 	return filepath.Join(folder, filename)
 }
 
+// RealPath is path made absolute, with the symlinks of its deepest existing
+// folder resolved, so two spellings of one file (out/ and a link to it, or
+// a relative and an absolute name) compare equal. Folders that don't exist
+// yet are kept as written.
+func RealPath(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	dir, rest := filepath.Dir(abs), filepath.Base(abs)
+	for {
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return abs
+		}
+		rest = filepath.Join(filepath.Base(dir), rest)
+		dir = parent
+	}
+}
+
 // HasJPEGExt reports whether a filename's extension is .jpg or .jpeg.
 func HasJPEGExt(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))
 	return ext == ".jpg" || ext == ".jpeg"
+}
+
+// Output MIME types: PNG unless the filename asks for JPEG.
+const (
+	MIMEPNG  = "image/png"
+	MIMEJPEG = "image/jpeg"
+)
+
+// OutputMIME is the image type a filename asks for: JPEG for .jpg or
+// .jpeg, PNG otherwise.
+func OutputMIME(filename string) string {
+	if HasJPEGExt(filename) {
+		return MIMEJPEG
+	}
+	return MIMEPNG
+}
+
+// MIMESVG is the type Nano Banana 3 returns for a layered SVG.
+const MIMESVG = "image/svg+xml"
+
+// WithExt swaps a filename's extension.
+func WithExt(filename, ext string) string {
+	return strings.TrimSuffix(filename, filepath.Ext(filename)) + ext
+}
+
+// PartName names file k (2, 3, …) of one output whose plain name is already
+// taken by an earlier file of that output: poster.png → poster_part2.png.
+func PartName(filename string, k int) string {
+	ext := filepath.Ext(filename)
+	return fmt.Sprintf("%s_part%d%s", strings.TrimSuffix(filename, ext), k, ext)
 }

@@ -173,7 +173,6 @@ const (
     ModelV2     = "example-v2"
     ModelV2Pro  = "example-v2-pro"
     ModelV2Lite = "example-v2-lite"
-    ModelV3     = "example-v3"
     ModelV4     = "example-v4"
 )
 
@@ -208,10 +207,6 @@ func (p *Provider) Info() providers.Info {
                 SupportedFlags: []string{"fast"}},
             {ID: ModelV2Lite, Aliases: []string{"lite"}, Description: "Cheapest; 1K only.",
                 Sizes: []string{"1K"}}, // narrows Capabilities.Sizes for this model alone
-            // DeprecatedAliases still resolve but are hidden from --help and
-            // from resolution errors — use them when a vendor renames a model
-            // so pinned configs keep working without advertising the old name.
-            {ID: ModelV3, Aliases: []string{"v3"}, DeprecatedAliases: []string{"example-v3-preview"}},
             // Snapshots are dated IDs: they resolve to themselves, so the
             // pinned version is sent, and they validate as the model above.
             {ID: ModelV4, Aliases: []string{"v4"}, Snapshots: []string{"example-v4-2026-09-08"}},
@@ -258,6 +253,9 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
         if err != nil {
             return nil, err
         }
+        // One GeneratedImage per requested image. A call that returns several
+        // files for one image (layers, an SVG and its preview) puts the rest
+        // in Extra; the orchestrator saves them all.
         imgs = append(imgs, providers.GeneratedImage{Data: data, MimeType: "image/png"})
     }
     if len(imgs) == 0 {
@@ -568,7 +566,7 @@ func TestContract(t *testing.T) {
 }
 ```
 
-One line of code. Runs 12 invariants without any network:
+One line of code. Runs 14 invariants without any network:
 
 | Invariant | What it checks |
 |---|---|
@@ -577,7 +575,6 @@ One line of code. Runs 12 invariants without any network:
 | `DefaultModelResolvable` | `ResolveModel(DefaultModel)` round-trips |
 | `EmptyInputResolvesToDefault` | `ResolveModel("")` returns `DefaultModel` |
 | `AliasesRoundTrip` | Every alias resolves to its canonical ID |
-| `DeprecatedAliasesRoundTrip` | Every `DeprecatedAliases` entry resolves too, and isn't also listed in `Aliases` |
 | `SnapshotsResolveToThemselves` | Every `Snapshots` entry resolves to itself (so the dated ID is sent) and maps back to its model for validation |
 | `CanonicalIDsRoundTrip` | Every canonical ID resolves to itself |
 | `NoDuplicateModelIDs` | No two `ModelInfo`s share an ID |
@@ -760,6 +757,20 @@ Enables the **model-level flag-support gate** in [the validation gate](#validati
 
 Strongly recommended if your provider has multiple models with different capability profiles.
 
+### `providers.Upscaler` and `Bundle.Upscale`
+
+```go
+type Upscaler interface {
+    Upscale(ctx context.Context, req UpscaleRequest) (*Response, error)
+}
+```
+
+Enables `imagine upscale`. Implement it on `*Provider` and set `Bundle.Upscale` to an `*providers.Upscale`: the model, the accepted `-s` sizes (first is the default), `MaxInputs` per call (more inputs are split across calls) and an optional `Check(width, height, size)` that rejects an input before any call. Return one image per input, in input order; `api.RunUpscale` refuses a response with a different count. `imagine providers` shows an `upscale` badge. Gemini's `providers/gemini/upscale.go` is the reference.
+
+### Mask edits: `Bundle.Mask`, `MaskSource`, `Request.Masked`
+
+Set `Bundle.Mask` to a `*providers.MaskSpec` (the model, its display name, and the base-image window in `TileSize` tiles: `MinTiles`, `MaxTiles`, `MaxRatio`) when the provider edits inside a binary mask. Its Options implement `providers.MaskSource`, reporting whether the user asked for the browser editor (`--mask`) or named a mask file (`--mask-file`). The CLI then fills `Request.Masked` (a base image and one or more regions, each a mask and its prompt) before `Generate`: the file through `providers.ApplyMaskFile`, the editor through `internal/maskeditor`. `Generate` runs the regions in order, each on the last result. `imagine providers` shows a `mask` badge. See `providers/gemini/mask.go`.
+
 ### Future interfaces
 
 The framework pattern is extensible: new capabilities are added as optional interfaces. Implementers opt in; non-implementers degrade gracefully. Check `providers/provider.go` for the current list.
@@ -823,6 +834,9 @@ You don't write code in `gate.go` when adding a provider. Both validation paths 
 | `internal/transport` | `Client`, `PostJSON[R]`, `PostMultipart[R]`, `Bearer`, `QueryKey`, `NoAuth`, `APIError`, `DecodeB64` | Shared HTTP primitives |
 | `providers/providertest` | `Contract(t, name)` | Standard contract test battery |
 | `providers` | `RequestLabeler`, `ResolvedModeler` | Optional capability interfaces on `*Options` |
+| `providers` | `Describer`, `Bundle.Vision` | `imagine describe` ([Step 5b](#step-5b--enable-imagine-describe-optional)) |
+| `providers` | `Upscaler`, `Bundle.Upscale` | `imagine upscale` ([details](#providersupscaler-and-bundleupscale)) |
+| `providers` | `MaskSource`, `Bundle.Mask`, `Request.Masked` | `--mask` / `--mask-file` edits ([details](#mask-edits-bundlemask-masksource-requestmasked)) |
 | `providers` | `Bundle.ParseOptions` | Batch-file invocation hook; one-liner with `flagspec.Parse` |
 | `providers` | `Common` | Per-entry common-flag context passed to `ParseOptions` (currently `Filename`) |
 | `providers` | `Bundle.ConfigSchema []ConfigField` | Drives `providers add` form + flags |

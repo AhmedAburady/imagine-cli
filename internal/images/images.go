@@ -19,6 +19,7 @@ import (
 type Reference struct {
 	MimeType string
 	Data     []byte
+	Path     string // the file it was read from
 }
 
 // supportedExts maps lowercase file extensions (with dot) to MIME types.
@@ -84,7 +85,7 @@ func loadFile(filePath string) ([]Reference, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read image: %v", err)
 	}
-	return []Reference{{MimeType: mt, Data: data}}, nil
+	return []Reference{{MimeType: mt, Data: data, Path: filePath}}, nil
 }
 
 func loadDir(dirPath string) ([]Reference, error) {
@@ -135,7 +136,7 @@ func loadDir(dirPath string) ([]Reference, error) {
 				resultsChan <- loadResult{index: c.index, err: fmt.Errorf("failed to read %s: %v", filepath.Base(c.filePath), err)}
 				return
 			}
-			resultsChan <- loadResult{index: c.index, ref: Reference{MimeType: c.mimeType, Data: data}}
+			resultsChan <- loadResult{index: c.index, ref: Reference{MimeType: c.mimeType, Data: data, Path: c.filePath}}
 		}(c)
 	}
 	go func() {

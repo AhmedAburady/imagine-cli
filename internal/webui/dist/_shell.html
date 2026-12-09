@@ -1,0 +1,89 @@
+<!DOCTYPE html><html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="/assets/app-l6G93vf1.css" data-precedence="default"/><title>imagine</title><meta name="referrer" content="no-referrer"/><link rel="modulepreload" href="/assets/index-DaQh0JKC.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/rolldown-runtime-Dl_DZoUm.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/routes-DJ6YCdH3.js" fetchPriority="low"/><link rel="modulepreload" href="/assets/mode-toggle-mnJM4RNf.js" fetchPriority="low"/><link rel="icon" type="image/svg+xml" href="/favicon.svg"/></head><body><script>(function(){try{var t=localStorage.getItem("theme");if(t!=='light'&&t!=='dark'&&t!=='system'){t="system"}var d=matchMedia('(prefers-color-scheme: dark)').matches;var r=t==='system'?(d?'dark':'light'):t;var e=document.documentElement;e.classList.add(r);e.style.colorScheme=r}catch(e){}})();;document.currentScript.remove()</script><!--$--><!--$--><!--/$--><script>(function(a,f){let l;try{l=JSON.parse(sessionStorage.getItem(a)||"{}")}catch{return}const n=l?.[f||history.state?.__TSR_key];let c=!1;for(const t in n){const e=n[t],o=e?.scrollX,s=e?.scrollY;if(Number.isFinite(o)&&Number.isFinite(s)){if(t==="window")scrollTo(o,s),c=!0;else if(t)try{const r=document.querySelector(t);r&&(r.scrollLeft=o,r.scrollTop=s)}catch{}}}if(c)return;const i=location.hash.slice(1);if(i){const t=history.state?.__hashScrollIntoViewOptions??!0;if(t){const e=document.getElementById(i);e&&e.scrollIntoView(t)}return}scrollTo(0,0)})("tsr-scroll-restoration-v1_3");document.currentScript.remove()</script><!--/$--><script data-tsr-stream-part="">(self.$R=self.$R||{})["tsr"]=[];self.$_TSR={h(){this.hydrated=!0,this.c()},e(){this.streamEnded=!0,this.c()},c(){this.hydrated&&this.streamEnded&&(delete self.$_TSR,delete self.$R.tsr)},p(e){this.initialized?e():this.buffer.push(e)},buffer:[]};$_TSR.router=($R=>$R[0]={manifest:$R[1]={routes:$R[2]={__root__:$R[3]={preloads:$R[4]=["/assets/index-DaQh0JKC.js","/assets/rolldown-runtime-Dl_DZoUm.js"],scripts:$R[5]=[$R[6]={attrs:$R[7]={type:"module",async:!0,src:"/assets/index-DaQh0JKC.js"}}]}}},matches:$R[8]=[$R[9]={i:"__root__#",u:0,s:"success",ssr:!0}],dehydratedData:$R[10]={query:$R[11]={stream:$R[12]=($R[13]=(stream) => new ReadableStream({ start(controller) {
+  stream.on({
+    next(value) {
+      try {
+        controller.enqueue(value);
+      } catch (_error) {}
+    },
+    throw(value) {
+      controller.error(value);
+    },
+    return() {
+      try {
+        controller.close();
+      } catch (_error) {}
+    }
+  });
+} }))($R[14]=($R[15]=() => {
+  const buffer = [], listeners = [];
+  let alive = !0, success = !1, count = 0;
+  const internal = {
+    flush(value, mode, x) {
+      for (x = 0;x < count; x++) {
+        const listener = listeners[x];
+        if (listener)
+          listener[mode](value);
+      }
+    },
+    up(listener, x, z, current) {
+      for (x = 0, z = buffer.length;x < z; x++) {
+        current = buffer[x];
+        if (!alive && x === z - 1)
+          listener[success ? "return" : "throw"](current);
+        else
+          listener.next(current);
+      }
+    },
+    on(listener, temp = 0) {
+      let subscribed = alive;
+      if (alive) {
+        for (temp = 0;temp < count; temp++)
+          if (!listeners[temp])
+            break;
+        if (temp === count)
+          count++;
+        listeners[temp] = listener;
+      }
+      internal.up(listener);
+      return () => {
+        if (alive && subscribed) {
+          subscribed = !1;
+          listeners[temp] = void 0;
+          while (count > 0 && !listeners[count - 1])
+            count--;
+          listeners.length = count;
+        }
+      };
+    }
+  };
+  return {
+    __SEROVAL_STREAM__: !0,
+    on(listener) {
+      return internal.on(listener);
+    },
+    next(value) {
+      if (alive) {
+        buffer.push(value);
+        internal.flush(value, "next");
+      }
+    },
+    throw(value) {
+      if (alive) {
+        buffer.push(value);
+        internal.flush(value, "throw");
+        alive = !1;
+        success = !1;
+        listeners.length = 0;
+      }
+    },
+    return(value) {
+      if (alive) {
+        buffer.push(value);
+        internal.flush(value, "return");
+        alive = !1;
+        success = !0;
+        listeners.length = 0;
+      }
+    }
+  };
+})())}}})($R["tsr"]);{let s=document.currentScript,p;while((p=s.previousElementSibling)&&p.hasAttribute('data-tsr-stream-part'))p.remove();s.remove()}</script><script type="module" async="" src="/assets/index-DaQh0JKC.js"></script><script>document.currentScript.remove();/*$tsr-stream-boundary*/</script><script>($R=>$R[14].return(void 0))($R["tsr"]);$_TSR.e();document.currentScript.remove()</script></body></html>

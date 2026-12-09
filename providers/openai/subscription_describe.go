@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
@@ -44,7 +44,7 @@ func (p *Provider) describeSubscription(ctx context.Context, req providers.Descr
 	if err != nil {
 		return nil, err
 	}
-	auth := &codexAuth{accessToken: access, accountID: account, sessionID: uuid.NewString()}
+	auth := &codexAuth{accessToken: access, accountID: account, sessionID: uuid.New().String()}
 
 	model, retired := signInVisionModel(req.Model, p.visionModel, p.idToken(), access)
 	if retired != "" {

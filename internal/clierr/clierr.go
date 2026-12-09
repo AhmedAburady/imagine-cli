@@ -10,13 +10,25 @@ import (
 	"charm.land/fang/v2"
 )
 
-// Handler is fang's default error rendering with a safer first-word rule.
-// fang title-cases the first word of every error, which turns flag names
-// into "--Thinking" and provider prefixes into "Openai:". Handler
-// capitalises only a plain lowercase word and leaves the rest as written.
+// Handler is fang's default error rendering with two fixes. fang title-cases
+// the first word of every error, which turns flag names into "--Thinking" and
+// provider prefixes into "Openai:"; Handler capitalises only a plain
+// lowercase word. fang also ends every message with a period, which on a
+// multi-line list lands on the last item alone; Handler keeps it for single
+// sentences only.
 func Handler(w io.Writer, styles fang.Styles, err error) {
-	styles.ErrorText = styles.ErrorText.Transform(Capitalize)
+	styles.ErrorText = styles.ErrorText.Transform(func(s string) string {
+		return listPeriod(Capitalize(s))
+	})
 	fang.DefaultErrorHandler(w, styles, err)
+}
+
+// listPeriod drops the period fang appends when the message is a list.
+func listPeriod(s string) string {
+	if strings.Contains(s, "\n") {
+		return strings.TrimSuffix(s, ".")
+	}
+	return s
 }
 
 // Capitalize upper-cases the first letter when the first word is made of

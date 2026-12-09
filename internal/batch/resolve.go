@@ -2,10 +2,12 @@ package batch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -315,6 +317,14 @@ func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, provide
 		References: refs,
 		Options:    providerOpts,
 	}
+	if ms, ok := providerOpts.(providers.MaskSource); ok {
+		if editor, _ := ms.MaskSource(); editor {
+			return Resolved{}, errors.New("mask: true opens an interactive editor, which a batch run cannot; paint the mask once with --mask and use mask-file: here")
+		}
+	}
+	if err := providers.ApplyMaskFile(&req, bundle, effInputs); err != nil {
+		return Resolved{}, err
+	}
 	refInputPath := ""
 	if len(effInputs) == 1 {
 		refInputPath = effInputs[0]
@@ -490,17 +500,35 @@ func mapKeys(m map[string]any) []string {
 }
 
 // detectCollisions simulates ResolveFilename for every (entry, image)
-// pair and reports duplicate full output paths. Auto-named entries
-// (timestamp-based) collide unpredictably, so they're excluded — only
-// stems coming from explicit filename: or entry-key fallback are
-// checked. Mirrors the rules in internal/images/naming.go.
+// pair and reports names two entries would both write, before any call.
+// Auto-named entries (timestamp-based) are excluded: every image gets a
+// unique name. Mirrors the rules in internal/images/naming.go and
+// api.saveFiles:
+//
+//   - Two entries never write the same file. Paths are compared as real
+//     paths (a symlinked folder is the folder it points to), ignoring
+//     letter case, as the macOS and Windows default filesystems do.
+//   - An entry whose model can save several files per output (MultiFile)
+//     also owns its stem in every format and its <stem>_part<k> names:
+//     a layered SVG writes hero.svg next to hero.png, and further images
+//     take hero_part2, ... Other entries only own the file they name.
 func detectCollisions(resolved []Resolved) []string {
-	seen := map[string]string{}
+	type produced struct {
+		entry, path string
+		multi       bool
+	}
+	byPath := map[string]produced{} // lower-cased real path -> its entry
+	byStem := map[string]produced{} // stem -> an entry that writes it
+	var all []produced
 	var collisions []string
+	clash := func(a, b produced, why string) {
+		collisions = append(collisions, fmt.Sprintf("filename collision: entry %s (%s) and entry %s (%s) %s", a.entry, filepath.Base(a.path), b.entry, filepath.Base(b.path), why))
+	}
 	for _, r := range resolved {
 		if r.Params.OutputFilename == "" && !r.Params.PreserveFilename {
 			continue // timestamped — every image has a unique name
 		}
+		multi := multiFile(r)
 		for i := 0; i < r.Params.NumImages; i++ {
 			name := images.ResolveFilename(images.FilenameParams{
 				Custom:       r.Params.OutputFilename,
@@ -509,21 +537,65 @@ func detectCollisions(resolved []Resolved) []string {
 				Index:        i,
 				Total:        r.Params.NumImages,
 			})
-			full := images.OutputPath(r.Params.OutputFolder, name)
-			// Compare absolute, cleaned paths: an absolute filename: and a
-			// relative one can name the same file.
-			if abs, err := filepath.Abs(full); err == nil {
-				full = abs
-			}
-			if prev, ok := seen[full]; ok {
-				collisions = append(collisions, fmt.Sprintf("filename collision: entry %s and entry %s both produce %s", prev, r.DisplayName, full))
+			p := produced{r.DisplayName, images.RealPath(images.OutputPath(r.Params.OutputFolder, name)), multi}
+			if prev, ok := byPath[strings.ToLower(p.path)]; ok {
+				collisions = append(collisions, fmt.Sprintf("filename collision: entry %s and entry %s both produce %s", prev.entry, p.entry, p.path))
 				continue
 			}
-			seen[full] = r.DisplayName
+			key := stemKey(p.path)
+			if prev, ok := byStem[key]; ok && prev.entry != p.entry && (prev.multi || p.multi) {
+				clash(prev, p, "share a name; an SVG or extra image from either would overwrite the other")
+				continue
+			}
+			byPath[strings.ToLower(p.path)] = p
+			if _, ok := byStem[key]; !ok || multi {
+				byStem[key] = p
+			}
+			all = append(all, p)
+		}
+	}
+	for _, p := range all {
+		base, ok := partOf(stemKey(p.path))
+		if !ok {
+			continue
+		}
+		if prev, ok := byStem[base]; ok && prev.multi && prev.entry != p.entry {
+			collisions = append(collisions, fmt.Sprintf("filename collision: entry %s produces %s, the name entry %s gives its second image file (%s, %s, ...)", p.entry, p.path, prev.entry, filepath.Base(prev.path), filepath.Base(images.PartName(prev.path, 2))))
 		}
 	}
 	sort.Strings(collisions)
 	return collisions
+}
+
+// multiFile reports whether r's model can save several files per output.
+func multiFile(r Resolved) bool {
+	m, ok := r.ProviderOpts.(providers.ResolvedModeler)
+	if !ok {
+		return false
+	}
+	id := m.ResolvedModel()
+	for _, mi := range r.Bundle.Info.Models {
+		if mi.ID == id {
+			return mi.MultiFile
+		}
+	}
+	return false
+}
+
+// stemKey is a path without its extension, lower-cased.
+func stemKey(path string) string {
+	return strings.ToLower(strings.TrimSuffix(path, filepath.Ext(path)))
+}
+
+var partSuffix = regexp.MustCompile(`^(.+)_part[0-9]+$`)
+
+// partOf returns the stem a _part<k> stem belongs to: hero_part2 -> hero.
+func partOf(stem string) (string, bool) {
+	m := partSuffix.FindStringSubmatch(stem)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
 }
 
 // displayName is the entry's identifier in error messages and the

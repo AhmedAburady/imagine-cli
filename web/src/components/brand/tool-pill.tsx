@@ -1,0 +1,39 @@
+import { cn } from "@/lib/utils";
+
+// ToolPill is the brand's floating toolbar: a raised pill that sits over the
+// stage, holding tool toggles, actions and the brush size. data-brand lets
+// brand.css style the vendored parts inside it (the Slider) that take no
+// className.
+export function ToolPill({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-brand="tool-pill"
+      className={cn(
+        "bg-raised text-raised-foreground flex w-max items-center gap-1 rounded-xl p-1",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function ToolDivider() {
+  return (
+    <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-raised-divider" />
+  );
+}
+
+// Pass toolItem (and toolItemActive) to the vendored Toggle,
+// ToggleGroupItem or TabsTrigger through className. The dark: variants
+// matter: the vendored parts carry their own dark: styles, which outrank
+// plain classes, and cn drops them only for a same-variant brand class.
+export const toolItem =
+  "h-9 rounded-lg border-0 px-3 font-heading text-sm font-semibold text-raised-foreground shadow-none hover:bg-raised-hover hover:text-raised-foreground disabled:opacity-35 dark:text-raised-foreground dark:hover:bg-raised-hover dark:hover:text-raised-foreground";
+export const toolItemActive =
+  "aria-pressed:bg-violet aria-pressed:font-bold aria-pressed:text-white data-pressed:bg-violet data-pressed:font-bold data-pressed:text-white data-active:bg-violet data-active:font-bold data-active:text-white dark:data-active:border-transparent dark:data-active:bg-violet dark:data-active:text-white dark:data-pressed:bg-violet dark:data-pressed:text-white";

@@ -43,6 +43,10 @@ type Options struct {
 	// (.yaml/.yml/.json). Callers branch on this to call internal/batch
 	// instead of building a single-shot Request.
 	IsBatch bool
+
+	// PromptFromEditor lets -p be empty: the --mask editor asks for the
+	// prompt in the browser.
+	PromptFromEditor bool
 }
 
 // IsBatchPath returns true if path's extension marks it as a batch
@@ -165,7 +169,7 @@ func (opts *Options) Validate() error {
 		if err != nil {
 			return err
 		}
-		if text == "" {
+		if text == "" && !opts.PromptFromEditor {
 			return fmt.Errorf("prompt is required (-p flag)")
 		}
 		opts.Prompt = text

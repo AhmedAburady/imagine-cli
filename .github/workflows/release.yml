@@ -13,12 +13,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: '1.26'
+          go-version-file: go.mod
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
+
+      - name: Check the embedded web UI is up to date
+        run: |
+          cd web
+          bun install --frozen-lockfile
+          bun run build
+          git diff --exit-code -- ../internal/webui/dist || {
+            echo "internal/webui/dist is stale: run 'just web-build' and commit it"; exit 1; }
 
       - name: Build binaries
         run: |
@@ -38,7 +51,7 @@ jobs:
           GOOS=windows GOARCH=arm64 go build -ldflags "$LDFLAGS" -o imagine-windows-arm64.exe ./cmd/imagine
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             imagine-linux-amd64

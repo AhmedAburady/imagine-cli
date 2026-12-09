@@ -1,0 +1,4 @@
+# The web UI build the binary embeds (web/ builds it; see web/AGENTS.md).
+internal/webui/dist/** linguist-generated=true
+web/src/routeTree.gen.ts linguist-generated=true
+web/bun.lock linguist-generated=true

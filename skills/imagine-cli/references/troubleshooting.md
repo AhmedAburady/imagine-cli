@@ -23,14 +23,14 @@ User passed `--provider xyz` or set `default_provider: xyz` in config with a nam
 - Check spelling — only `gemini`, `vertex`, `openai` are built in.
 - If they meant one of those, correct the config.
 
-If they named a provider that SHOULD exist (like a new one someone added), the binary was built without it — they need a rebuild with that provider's blank-import in `cmd/imagine/main.go`.
+If they named a provider that SHOULD exist (like a new one someone added), the binary was built without it — they need a rebuild with that provider's blank-import in `providers/all/all.go`.
 
 ## `unknown model "xyz" for provider "gemini" (accepted: [...])`
 
 The `-m` value isn't a valid alias or canonical ID for the active provider.
 
-- For **Gemini/Vertex**: `pro`, `flash`, `flash-lite` (or `lite`), or the full IDs `gemini-3-pro-image` / `gemini-nano-banana-2.1` / `gemini-3.1-flash-lite-image`.
-- Older IDs still resolve so pinned scripts and batch files keep working: `gemini-3-pro-image-preview` runs `gemini-3-pro-image`, and `gemini-3.1-flash-image` / `gemini-3.1-flash-image-preview` run `gemini-nano-banana-2.1`.
+- For **Gemini/Vertex**: `nb3` (or `banana3`), `flash`, `pro`, `flash-lite` (or `lite`), or the full IDs `gemini-nano-banana-3` / `gemini-nano-banana-2.1` / `gemini-3-pro-image` / `gemini-3.1-flash-lite-image`.
+- Deprecated IDs are rejected: `gemini-3.1-flash-image` and the `-preview` IDs no longer resolve. Use `nb3` or `flash` instead.
 - For **OpenAI**: `flare` (or `2.5`), `sunburst`, `image2` (or `2`), or the full IDs `gpt-image-2.5-flare` / `gpt-image-2.5-sunburst` / `gpt-image-2`.
 
 Run `imagine --help` for the active provider's accepted list (shown under MODELS in the EXAMPLES section).
@@ -44,10 +44,12 @@ User set a flag that belongs to a different provider. Two fixes:
 
 Common cases:
 - `--grounding` / `-g` → Gemini / Vertex only.
-- `--image-search` / `-I` → Gemini / Vertex, `flash` only.
+- `--image-search` / `-I` → Gemini / Vertex, `nb3` and `flash` only.
 - `--thinking` / `-t` → Gemini / Vertex only.
 - `--quality` / `-q` → OpenAI only.
-- `--compression` / `--moderation` / `--background` → OpenAI only.
+- `--compression` / `--moderation` → OpenAI only.
+- `--background` → OpenAI, and Gemini / Vertex on `nb3` only.
+- `--svg`, `--mask`, `--mask-file` → Gemini / Vertex, `nb3` only.
 - `--aspect-ratio` / `-a` → Gemini / Vertex only. OpenAI takes raw `-s WxH` instead.
 
 ## `Number of images must be between 1 and 20`

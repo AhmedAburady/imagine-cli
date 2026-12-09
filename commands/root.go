@@ -9,13 +9,20 @@
 //
 // Code organisation:
 //
-//	root.go      — command construction (this file)
-//	resolve.go   — provider resolution (hint from args, default chain, order)
-//	validate.go  — common-flag map + ownership gate
-//	help.go      — provider-aware flag visibility + Examples builder
-//	run.go       — orchestrator call + reference loading
-//	describe.go  — describe subcommand shim
-//	version.go   — version subcommand
+//	root.go          — command construction (this file)
+//	resolve.go       — provider resolution (hint from args, default chain, order)
+//	validate.go      — common-flag map + ownership gate
+//	help.go          — provider-aware flag visibility + Examples builder
+//	run.go           — orchestrator call + reference loading
+//	genprogress.go   — the live progress view of a run
+//	ui.go            — shared CLI styling
+//	mask.go          — the --mask browser editor's rounds
+//	upscale.go       — upscale subcommand
+//	describe.go      — describe subcommand shim
+//	metadata.go      — metadata subcommand (reads embedded PNG details)
+//	providers.go     — providers subcommand (list, show, use)
+//	providers_add.go — providers add, from each provider's ConfigSchema
+//	version.go       — version subcommand
 package commands
 
 import (
@@ -60,7 +67,9 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			// Bare invocation → defer to RunE, which prints help and
 			// exits 0. Short-circuit here to skip provider resolution
 			// and flag reads that would otherwise populate nil options.
-			if len(opts.Prompts) == 0 {
+			// --mask asks for the prompt in the browser instead.
+			opts.PromptFromEditor = maskEditorRequested(cmd)
+			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
 				return nil
 			}
 
@@ -93,7 +102,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Bare invocation (no -p) → print help and exit cleanly.
-			if len(opts.Prompts) == 0 {
+			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
 				return cmd.Help()
 			}
 
@@ -134,6 +143,9 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 				References: refs,
 				Options:    providerOptions,
 			}
+			if err := providers.ApplyMaskFile(&req, bundle, opts.RefInputs); err != nil {
+				return err
+			}
 
 			params := api.Params{
 				OutputFolder:     opts.Output,
@@ -144,6 +156,11 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 				MaxParallel:      opts.MaxParallel,
 			}
 
+			if ms, ok := providerOptions.(providers.MaskSource); ok {
+				if editor, _ := ms.MaskSource(); editor {
+					return runMaskEditor(cmd.Context(), provider, bundle, req, params, opts, providerOptions)
+				}
+			}
 			return runGeneration(cmd.Context(), provider, req, params, opts, providerOptions)
 		},
 	}
@@ -178,6 +195,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 
 	root.AddCommand(
 		newDescribeCmd(describeHint),
+		newUpscaleCmd(),
 		newVersionCmd(version),
 		newProvidersCmd(),
 		newMetadataCmd(),

@@ -22,10 +22,7 @@ func (i Info) ResolveModel(raw string) (string, error) {
 	}
 	var accepted []string
 	for _, m := range i.Models {
-		if m.ID == raw {
-			return m.ID, nil
-		}
-		if slices.Contains(m.Aliases, raw) || slices.Contains(m.DeprecatedAliases, raw) {
+		if m.ID == raw || slices.Contains(m.Aliases, raw) {
 			return m.ID, nil
 		}
 		if slices.Contains(m.Snapshots, raw) {
@@ -34,7 +31,6 @@ func (i Info) ResolveModel(raw string) (string, error) {
 		accepted = append(accepted, m.ID)
 		accepted = append(accepted, m.Aliases...)
 	}
-	// Deprecated spellings resolve above but stay out of `accepted` on purpose.
 	return "", fmt.Errorf("unknown model %q for provider %q (accepted: %v)", raw, i.Name, accepted)
 }
 
@@ -110,8 +106,11 @@ type ModelInfo struct {
 	// Sizes narrows Capabilities.Sizes for one model; empty means the wide set.
 	Sizes []string
 
-	// DeprecatedAliases resolve but are advertised nowhere; for pinned configs.
-	DeprecatedAliases []string
+	// MultiFile: one output can hold more than one file (an SVG beside its
+	// preview, or several images), saved under the same stem as
+	// <stem>.<ext> and <stem>_part<k>. Batch validation reserves those
+	// names for its entries.
+	MultiFile bool
 
 	// Snapshots are dated IDs of this model. Unlike aliases they resolve to
 	// themselves, so the pinned version is what gets sent; validation treats
@@ -143,12 +142,25 @@ type Request struct {
 	N          int
 	References []images.Reference
 	Options    any
+
+	// Masked, when set, makes this a binary-mask edit of Masked.Base; the
+	// region prompts replace Prompt, and References stay extra references.
+	Masked *MaskedEdit
 }
 
-// GeneratedImage is a single produced image: raw bytes + MIME type.
-type GeneratedImage struct {
+// File is one produced file: raw bytes + MIME type.
+type File struct {
 	Data     []byte
 	MimeType string
+}
+
+// GeneratedImage is one requested output. Most are a single file; some
+// requests produce several from one call (Nano Banana 3 layer splits and
+// cutouts, or a layered SVG and its PNG preview). File is the first, Extra
+// the rest in response order.
+type GeneratedImage struct {
+	File
+	Extra []File
 }
 
 // Response is one Generate call's output.

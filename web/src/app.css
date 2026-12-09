@@ -1,0 +1,7 @@
+/*
+ * The app's stylesheet, compiled as one by Tailwind: the shadcn preset's
+ * styles.css (which `shadcn apply` and `add --overwrite` may rewrite), then
+ * the brand over it. Keep both imports here rather than editing styles.css.
+ */
+@import "./styles.css";
+@import "./brand.css";

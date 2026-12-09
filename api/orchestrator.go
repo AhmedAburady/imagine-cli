@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -43,17 +44,50 @@ type Params struct {
 
 	// Metadata, when non-empty, is embedded into PNG output (--embed-metadata); a no-op for other formats.
 	Metadata []images.TextTag
+
+	// Written, when non-nil, is shared by every RunGeneration of one batch so
+	// no output overwrites a file another entry saved; nil gets a private one.
+	Written *Written
+}
+
+// Written records the files a run has saved. A run never overwrites its own
+// output: batch validation rules the known clashes out before any call, and
+// this catches anything it cannot predict. Safe for concurrent use.
+type Written struct {
+	mu    sync.Mutex
+	paths map[string]bool
+}
+
+// NewWritten returns an empty registry for one run.
+func NewWritten() *Written { return &Written{paths: map[string]bool{}} }
+
+// claim reserves path for this run; false means the run already wrote it.
+// Case-insensitive, as the macOS and Windows default filesystems are. A nil
+// registry tracks nothing (RunGeneration always sets one).
+func (w *Written) claim(path string) bool {
+	if w == nil {
+		return true
+	}
+	key := strings.ToLower(images.RealPath(path))
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.paths[key] {
+		return false
+	}
+	w.paths[key] = true
+	return true
 }
 
 // GenerationResult is the outcome of a single image request/save.
 type GenerationResult struct {
 	Index     int
-	ImageData []byte
+	ImageData []byte // the first file's bytes
 	Filename  string
+	Extra     []string // further files the same output saved, in response order
 	Error     error
 	Duration  time.Duration // wall time of the provider call that produced this image
 
-	metadataEmbedded bool // whether saveOne actually embedded requested metadata
+	metadataEmbedded bool // whether saveOne embedded requested metadata in every file
 }
 
 // GenerationOutput wraps the full run.
@@ -94,12 +128,16 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 			return GenerationOutput{
 				Results: []GenerationResult{{
 					Index: 0,
-					Error: fmt.Errorf("failed to create output folder: %v", err),
+					Error: fmt.Errorf("failed to create output folder: %w", err),
 				}},
 				OutputFolder: params.OutputFolder,
 				Elapsed:      time.Since(startTime),
 			}
 		}
+	}
+
+	if params.Written == nil {
+		params.Written = NewWritten()
 	}
 
 	// Plan batches: for providers with MaxBatchN=1 (Gemini/Vertex), this
@@ -130,23 +168,19 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 		startIndex := globalIndex
 		globalIndex += size
 
-		batchReq := request
-		batchReq.N = size
+		req := request
+		req.N = size
+		batchSize := size
 
-		wg.Add(1)
-		go func(startIndex, batchSize int, req providers.Request) {
-			defer wg.Done()
-			if sem != nil {
-				select {
-				case sem <- struct{}{}:
-					defer func() { <-sem }()
-				case <-ctx.Done():
-					for i := range batchSize {
-						resultsChan <- GenerationResult{Index: startIndex + i, Error: ctx.Err()}
-					}
-					return
+		wg.Go(func() {
+			release, err := acquire(ctx, sem)
+			if err != nil {
+				for i := range batchSize {
+					resultsChan <- GenerationResult{Index: startIndex + i, Error: err}
 				}
+				return
 			}
+			defer release()
 
 			t0 := time.Now()
 			resp, err := provider.Generate(ctx, req)
@@ -163,8 +197,8 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 					// Provider returned more images than requested; ignore extras.
 					break
 				}
-				res := GenerationResult{Index: startIndex + i, ImageData: img.Data, Duration: dur}
-				saveOne(&res, img.Data, params)
+				res := GenerationResult{Index: startIndex + i, Duration: dur}
+				saveOne(&res, img, params)
 				resultsChan <- res
 			}
 
@@ -177,78 +211,139 @@ func RunGeneration(ctx context.Context, provider providers.Provider, request pro
 					Duration: dur,
 				}
 			}
-		}(startIndex, size, batchReq)
+		})
 	}
 
 	go func() {
 		wg.Wait()
 		close(resultsChan)
 	}()
+	return collect(resultsChan, params.Progress, len(params.Metadata) > 0, params.OutputFolder, startTime)
+}
 
-	var results []GenerationResult
-	metadataSkipped := false
-	for r := range resultsChan {
-		results = append(results, r)
-		if len(params.Metadata) > 0 && r.Error == nil && !r.metadataEmbedded {
-			metadataSkipped = true // metadata requested but EmbedPNGText no-op'd (non-PNG)
-		}
-		if params.Progress != nil {
-			params.Progress <- r
-		}
+// acquire takes a slot of the sliding-window concurrency cap; a nil sem is
+// unlimited. It fails only when ctx is cancelled while waiting.
+func acquire(ctx context.Context, sem chan struct{}) (release func(), err error) {
+	if sem == nil {
+		return func() {}, nil
 	}
-
-	return GenerationOutput{
-		Results:         results,
-		OutputFolder:    params.OutputFolder,
-		MetadataSkipped: metadataSkipped,
-		Elapsed:         time.Since(startTime),
+	select {
+	case sem <- struct{}{}:
+		return func() { <-sem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 }
 
-// saveOne resolves the output filename (honouring -f, -r, and default rules),
-// converts the bytes to the format the extension asks for, and writes the file.
-// Mutates res.Filename on success or res.Error on failure.
-func saveOne(res *GenerationResult, data []byte, params Params) {
-	filename := images.ResolveFilename(images.FilenameParams{
+// collect drains a run's results, forwarding each to progress when set.
+func collect(results <-chan GenerationResult, progress chan<- GenerationResult, metadata bool, folder string, start time.Time) GenerationOutput {
+	out := GenerationOutput{OutputFolder: folder}
+	for r := range results {
+		out.Results = append(out.Results, r)
+		if metadata && r.Error == nil && !r.metadataEmbedded {
+			out.MetadataSkipped = true // metadata requested but EmbedPNGText no-op'd (non-PNG)
+		}
+		if progress != nil {
+			progress <- r
+		}
+	}
+	out.Elapsed = time.Since(start)
+	return out
+}
+
+// sink is where saveFiles writes one run's files.
+type sink struct {
+	folder   string
+	metadata []images.TextTag
+	written  *Written
+}
+
+// saveOne resolves a generated output's filename (honouring -f, -r, and
+// default rules) and saves its files.
+func saveOne(res *GenerationResult, img providers.GeneratedImage, params Params) {
+	want := images.ResolveFilename(images.FilenameParams{
 		Custom:       params.OutputFilename,
 		Preserve:     params.PreserveFilename,
 		RefInputPath: params.RefInputPath,
 		Index:        res.Index,
 		Total:        params.NumImages,
 	})
+	saveFiles(res, img, want, sink{params.OutputFolder, params.Metadata, params.Written})
+}
 
-	// Make the bytes match the requested extension where the standard
-	// library can; MatchExt then fixes the name for anything left (there is
-	// no WebP encoder; CheckOutputFormat already rejects .webp where needed).
-	switch strings.ToLower(filepath.Ext(filename)) {
+// saveFiles converts each file of one output to the format want asks for and
+// writes them all. Files after the first keep the plain name when their
+// format differs (poster.svg, poster.png) and get _part<k> otherwise
+// (poster_part2.png). Mutates res on success or sets res.Error on failure.
+func saveFiles(res *GenerationResult, img providers.GeneratedImage, want string, to sink) {
+	files := append([]providers.File{img.File}, img.Extra...)
+	names := make([]string, 0, len(files))
+	embedded := true
+	// Every file saved is reported, even when a later one fails: the result
+	// names them and its error says which are on disk.
+	defer func() {
+		if len(names) > 0 {
+			res.Filename, res.Extra = names[0], names[1:]
+		}
+		if res.Error != nil && len(names) > 0 {
+			res.Error = fmt.Errorf("%w (saved: %s)", res.Error, strings.Join(names, ", "))
+		}
+	}()
+	for i, f := range files {
+		filename, data, err := encode(want, f)
+		if err != nil {
+			res.Error = err
+			return
+		}
+		if slices.Contains(names, filename) {
+			filename = images.PartName(filename, i+1)
+		}
+
+		ok := false
+		if len(to.metadata) > 0 {
+			data, ok = images.EmbedPNGText(data, to.metadata) // no-op for non-PNG
+		}
+		embedded = embedded && ok
+
+		path := images.OutputPath(to.folder, filename)
+		if !to.written.claim(path) {
+			res.Error = fmt.Errorf("not saved: %s was already written by this run (rename the entry or its filename)", path)
+			return
+		}
+		if err := os.WriteFile(path, data, 0644); err != nil {
+			res.Error = fmt.Errorf("failed to save: %w", err)
+			return
+		}
+		names = append(names, filename)
+		if i == 0 {
+			res.ImageData = data
+		}
+	}
+	res.metadataEmbedded = embedded
+}
+
+// encode makes a file's bytes match the extension want asks for where the
+// standard library can; MatchExt then fixes the name for anything left
+// (there is no WebP encoder; CheckOutputFormat already rejects .webp where
+// needed). SVG is written as returned, under .svg.
+func encode(want string, f providers.File) (string, []byte, error) {
+	if f.MimeType == images.MIMESVG {
+		return images.WithExt(want, ".svg"), f.Data, nil
+	}
+	data := f.Data
+	switch strings.ToLower(filepath.Ext(want)) {
 	case ".jpg", ".jpeg":
 		converted, err := images.ConvertToJPEG(data)
 		if err != nil {
-			res.Error = fmt.Errorf("failed to convert to JPEG: %v", err)
-			return
+			return "", nil, fmt.Errorf("failed to convert to JPEG: %w", err)
 		}
 		data = converted
 	case ".png", ".webp":
 		converted, err := images.ConvertToPNG(data)
 		if err != nil {
-			res.Error = fmt.Errorf("failed to convert to PNG: %v", err)
-			return
+			return "", nil, fmt.Errorf("failed to convert to PNG: %w", err)
 		}
 		data = converted
 	}
-	filename = images.MatchExt(filename, data)
-
-	embedded := false
-	if len(params.Metadata) > 0 {
-		data, embedded = images.EmbedPNGText(data, params.Metadata) // no-op for non-PNG
-	}
-
-	outputFile := images.OutputPath(params.OutputFolder, filename)
-	if err := os.WriteFile(outputFile, data, 0644); err != nil {
-		res.Error = fmt.Errorf("failed to save: %v", err)
-		return
-	}
-	res.Filename = filename
-	res.ImageData = data
-	res.metadataEmbedded = embedded
+	return images.MatchExt(want, data), data, nil
 }

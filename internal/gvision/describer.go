@@ -110,6 +110,8 @@ func thinkingLevel(effort string) genai.ThinkingLevel {
 		return genai.ThinkingLevelLow
 	case "medium":
 		return genai.ThinkingLevelMedium
+	case "xhigh":
+		return genai.ThinkingLevelXhigh
 	default:
 		return genai.ThinkingLevelHigh
 	}

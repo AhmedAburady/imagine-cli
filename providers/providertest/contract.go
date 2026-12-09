@@ -40,7 +40,6 @@ func Contract(t *testing.T, name string) {
 	t.Run("DefaultModelResolvable", func(t *testing.T) { checkDefaultModelResolvable(t, bundle) })
 	t.Run("EmptyInputResolvesToDefault", func(t *testing.T) { checkEmptyResolvesToDefault(t, bundle) })
 	t.Run("AliasesRoundTrip", func(t *testing.T) { checkAliasesRoundTrip(t, bundle) })
-	t.Run("DeprecatedAliasesRoundTrip", func(t *testing.T) { checkDeprecatedAliasesRoundTrip(t, bundle) })
 	t.Run("SnapshotsResolveToThemselves", func(t *testing.T) { checkSnapshots(t, bundle) })
 	t.Run("CanonicalIDsRoundTrip", func(t *testing.T) { checkCanonicalIDsRoundTrip(t, bundle) })
 	t.Run("NoDuplicateModelIDs", func(t *testing.T) { checkNoDuplicateModelIDs(t, bundle) })
@@ -110,26 +109,6 @@ func checkAliasesRoundTrip(t *testing.T, b providers.Bundle) {
 			}
 			if got != m.ID {
 				t.Errorf("ResolveModel(%q) = %q, want canonical ID %q", alias, got, m.ID)
-			}
-		}
-	}
-}
-
-func checkDeprecatedAliasesRoundTrip(t *testing.T, b providers.Bundle) {
-	for _, m := range b.Info.Models {
-		for _, alias := range m.DeprecatedAliases {
-			got, err := b.Info.ResolveModel(alias)
-			if err != nil {
-				t.Errorf("ResolveModel(deprecated=%q): %v", alias, err)
-				continue
-			}
-			if got != m.ID {
-				t.Errorf("ResolveModel(%q) = %q, want canonical ID %q", alias, got, m.ID)
-			}
-			for _, live := range m.Aliases {
-				if live == alias {
-					t.Errorf("model %q lists %q in both Aliases and DeprecatedAliases", m.ID, alias)
-				}
 			}
 		}
 	}

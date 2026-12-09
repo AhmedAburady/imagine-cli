@@ -26,7 +26,7 @@ vision_default_provider: openai         # describe default — optional, falls b
 providers:
   gemini:
     api_key: AIza-your-key-here
-    vision_model: gemini-3.8-flash     # optional, defaults to gemini-3.8-flash
+    vision_model: gemini-4-neon       # optional, defaults to gemini-4-neon
 
   openai:
     auth_method: api_key                # "api_key" (default) or "subscription"
@@ -35,8 +35,8 @@ providers:
 
   vertex:
     gcp_project: your-gcp-project-id
-    location: us-central1               # optional, defaults to "global"
-    vision_model: gemini-3.8-flash
+    location: global                    # optional, defaults to "global"; nb3, flash and upscale run only here
+    vision_model: gemini-4-neon
 ```
 
 Per-provider config is **flat**: every key/value under `providers.<name>` is a direct field (no nested `provider_options:` sub-map). Each provider declares its fields via a `ConfigSchema` in the code, and `imagine providers add` surfaces them as flags + form inputs.
@@ -53,8 +53,8 @@ Per-provider config is **flat**: every key/value under `providers.<name>` is a d
 | `providers.openai.api_key` | For `api_key` | OpenAI platform API key. Not read when `auth_method: subscription`. |
 | `providers.gemini.store` | No | `false` keeps generate and describe requests out of the Gemini API's Logs and Datasets. Unset follows the project setting (new paid projects log requests by default since 2026-10-26). |
 | `providers.vertex.gcp_project` | Yes | GCP project id with Vertex AI API enabled. |
-| `providers.vertex.location` | No | Vertex region. Defaults to `global`. `flash` (Nano Banana 2.1) runs only in `global`. |
-| `providers.<name>.vision_model` | No | Model `imagine describe` uses for this provider. Defaults: `gemini-3.8-flash` (gemini and vertex), `gpt-6.1-sol` (openai). |
+| `providers.vertex.location` | No | Vertex region. Defaults to `global`. `nb3` (Nano Banana 3) and `flash` (Nano Banana 2.1) run only in `global`; the describe default `gemini-4-neon` runs in `global`, `us` and `eu`. |
+| `providers.<name>.vision_model` | No | Model `imagine describe` uses for this provider. Defaults: `gemini-4-neon` (gemini and vertex), `gpt-6.1-sol` (openai). |
 
 ### Legacy `provider_options:` shape (still supported on read)
 
@@ -144,7 +144,7 @@ Two setup steps on the machine:
 Then register the project with imagine:
 
 ```bash
-imagine providers add vertex --gcp-project my-project-id --location us-central1
+imagine providers add vertex --gcp-project my-project-id --location global
 ```
 
 Or edit the YAML directly (flat shape):
@@ -153,7 +153,7 @@ Or edit the YAML directly (flat shape):
 providers:
   vertex:
     gcp_project: my-project-id
-    location: us-central1     # optional — "global" when omitted
+    location: global          # optional — "global" when omitted
 ```
 
 If running in a CI environment or on a server, use a service account:
