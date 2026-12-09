@@ -1,125 +1,58 @@
 ---
 title: imagine providers
-description: Reference for imagine providers show, add, use, and select subcommands.
+description: Inspect configured providers, register credentials, and switch image or vision defaults.
 ---
 
-Inspect configured providers, register credentials, and switch image or vision defaults. Every write is atomic (`0600`) and preserves comments in `config.yaml`.
+Inspect configured providers, add credentials, or switch your defaults. Every write keeps comments in `config.yaml` intact.
 
 ```bash
 imagine providers
 imagine providers add gemini --api-key AIza-your-key
+imagine providers add openai login
 imagine providers use openai
 imagine providers use gemini --vision
 ```
 
 ## Subcommands
 
-| Command | Purpose |
+| Command | What it does |
 |---|---|
-| `imagine providers` | Alias for `imagine providers show`. |
-| `imagine providers show` | List configured providers with status pills, capability badges, and config path. |
-| `imagine providers add <provider>` | Register credentials for `gemini`, `openai`, or `vertex` (interactive form in a TTY, flags otherwise). |
-| `imagine providers use <name>` | Set `default_provider` (or `vision_default_provider` with `--vision`). |
-| `imagine providers select` | Interactive picker for `default_provider` (or `vision_default_provider` with `--vision`). |
+| `imagine providers` / `show` | List configured providers with active, default, vision, and capability badges. |
+| `imagine providers add <name>` | Add credentials for `gemini`, `openai`, or `vertex` (interactive form in a TTY, flags in scripts). |
+| `imagine providers use <name>` | Set `default_provider` (add `--vision` to set `vision_default_provider`). |
+| `imagine providers select` | Interactive picker for `default_provider` (add `--vision` for describe). |
 
-## `imagine providers show`
-
-Lists every provider under `providers:` in `config.yaml` along with its active status and capabilities. Bare `imagine providers` runs the same command.
-
-```bash
-imagine providers show
-```
-
-```text
-  PROVIDERS
-
-  ●  gemini   ACTIVE   DEFAULT    generate  describe  upscale  mask
-  ·  openai            VISION     generate  describe
-  ·  vertex                       generate  describe  upscale  mask
-
-  3 configured  ·  /Users/you/.config/imagine/config.yaml
-```
-
-Pills and badges:
-
-- `●` / `ACTIVE`: the active image-generation provider.
-- `DEFAULT`: matches `default_provider` in `config.yaml`.
-- `VISION`: matches `vision_default_provider` (shown only when it differs from `DEFAULT`).
-- `NOT BUILT-IN`: configured in `config.yaml` but not compiled into this binary.
-- `generate`, `describe`, `upscale`, `mask`: capabilities supported by that provider.
-
-## `imagine providers add <provider>`
-
-Each built-in provider has its own subcommand and flags derived from its `ConfigSchema`. Creates `config.yaml` on first run and sets `default_provider` to that first provider.
-
-- When all required flags are supplied: runs non-interactively (safe for scripts and CI).
-- When a required flag is missing on a TTY: opens an interactive form prefilled with any flags passed (`esc` or `ctrl+c` cancels with exit code `0`).
-- When a required flag is missing without a TTY: exits `1` and lists every missing `--flag`.
+## `providers add` flags
 
 ### `imagine providers add gemini`
 
-| Flag | Required | Default | Description |
+| Flag | Required | Default | What it does |
 |---|---|---|---|
-| `--api-key` | Yes | | Gemini API key from Google AI Studio |
-| `--vision-model` | No | `gemini-4-neon` | Vision model for `imagine describe` |
-| `--store` | No | (unset) | `false` keeps requests out of Gemini API logs; empty follows project setting |
-
-```bash
-imagine providers add gemini --api-key AIza-your-key
-imagine providers add gemini --api-key '${GEMINI_API_KEY}' --store false
-```
+| `--api-key` | Yes | | Google AI Studio API key |
+| `--vision-model` | No | `gemini-4-neon` | Override `imagine describe` model |
+| `--store` | No | unset | `false` opts out of Gemini API logs |
 
 ### `imagine providers add vertex`
 
-| Flag | Required | Default | Description |
+| Flag | Required | Default | What it does |
 |---|---|---|---|
-| `--gcp-project` | Yes | | GCP project ID with the Vertex AI API enabled |
-| `--location` | No | `global` | Vertex AI region (`nb3`, `flash`, and `upscale` require `global`) |
-| `--vision-model` | No | `gemini-4-neon` | Vision model for `imagine describe` |
-
-```bash
-imagine providers add vertex --gcp-project your-gcp-project-id --location global
-```
+| `--gcp-project` | Yes | | GCP project ID with Vertex AI enabled |
+| `--location` | No | `global` | Vertex region (`nb3`, `flash`, `upscale` need `global`) |
+| `--vision-model` | No | `gemini-4-neon` | Override `imagine describe` model |
 
 ### `imagine providers add openai [login]`
 
-Supports two mutually exclusive auth methods:
+Pass `--api-key <key>` for an OpenAI Platform key, run `imagine providers add openai login` for ChatGPT browser sign-in, or run bare `imagine providers add openai` in a terminal to choose interactively.
 
-| Invocation | Method | Behavior |
-|---|---|---|
-| `imagine providers add openai` | Interactive picker (TTY only) | Prompts to choose **OpenAI API key** or **ChatGPT plan (Codex sign-in)**. Errors in non-TTY. |
-| `imagine providers add openai --api-key <key>` | `api_key` | Writes `auth_method: api_key` and `api_key` non-interactively. |
-| `imagine providers add openai login` | `subscription` | Runs browser OAuth/PKCE sign-in, writes tokens to `openai-subscription-auth.json` (`0600`), and sets `auth_method: subscription`. |
-
-Flags on `imagine providers add openai`:
-
-| Flag | Required | Default | Description |
+| Flag | Required | Default | What it does |
 |---|---|---|---|
-| `--api-key` | For `api_key` | | OpenAI Platform API key |
-| `--vision-model` | No | `gpt-6.1-sol` (API key) / plan-based (sign-in) | Vision model for `imagine describe` |
+| `--api-key` | For API key | | OpenAI Platform API key |
+| `--vision-model` | No | `gpt-6.1-sol` (or plan default) | Override `imagine describe` model |
 
-## `imagine providers use <name>`
+## Status badges (`providers show`)
 
-Sets the default provider in `config.yaml`. `<name>` must be both configured in `config.yaml` and built into the binary.
-
-| Flag | Default | Description |
-|---|---|---|
-| `--vision` | `false` | Set `vision_default_provider` (for `imagine describe`) instead of `default_provider`. |
-
-```bash
-imagine providers use openai
-imagine providers use gemini --vision
-```
-
-## `imagine providers select`
-
-Opens an interactive terminal picker for configured providers (filtered to describe-capable providers when `--vision` is passed). Pressing `q`, `esc`, or `ctrl+c` cancels cleanly with exit code `0` and leaves `config.yaml` unchanged.
-
-| Flag | Default | Description |
-|---|---|---|
-| `--vision` | `false` | Pick `vision_default_provider` instead of `default_provider`. |
-
-```bash
-imagine providers select
-imagine providers select --vision
-```
+- `●` / `ACTIVE`: the currently active image provider.
+- `DEFAULT`: matches `default_provider` in `config.yaml`.
+- `VISION`: matches `vision_default_provider` when it differs from `DEFAULT`.
+- `NOT BUILT-IN`: present in `config.yaml` but not compiled into this binary.
+- `generate`, `describe`, `upscale`, `mask`: capabilities the provider supports.

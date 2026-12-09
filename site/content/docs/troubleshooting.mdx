@@ -1,267 +1,196 @@
 ---
 title: Troubleshooting
-description: Common imagine errors across setup, flags, inputs, providers, and runtime behavior, with causes and fixes.
+description: Common imagine errors across setup, flags, inputs, batch files, and providers, with quick fixes.
 ---
 
-Most `imagine` errors state the exact fix directly. Expand a section below to inspect causes and solutions grouped by area.
+Most imagine errors name the fix. Expand a match below to unblock it.
 
-## Configuration and providers
+## Setup and providers
 
 <Accordions type="single">
-  <Accordion title="no provider configured. Create <path> with a providers: entry">
-**Symptom:** Running `imagine -p "..."` fails immediately with `no provider configured`.
+<Accordion title="no provider configured">
 
-**Cause:** No config file exists yet, or `providers:` in `config.yaml` is empty.
-
-**Fix:** Run `imagine providers add <name>` to create `~/.config/imagine/config.yaml` (or `%AppData%\imagine\config.yaml` on Windows):
+No config exists yet, or `providers:` is empty. Add one:
 
 ```bash
 imagine providers add gemini --api-key AIza-your-key
-# or
-imagine providers add openai --api-key sk-your-key
-# or
-imagine providers add vertex --gcp-project your-gcp-project-id
+# or: openai --api-key sk-your-key | openai login | vertex --gcp-project <id>
 ```
 
-See [Configuration](/docs/configuration) to edit the YAML by hand.
-  </Accordion>
+</Accordion>
 
-  <Accordion title='unknown provider "xyz" (available: [gemini openai vertex])'>
-**Symptom:** `--provider xyz` or `default_provider: xyz` fails with `unknown provider`.
+<Accordion title='unknown provider "xyz"'>
 
-**Cause:** The name does not match any provider compiled into the binary (`gemini`, `openai`, `vertex`), or it is misspelled.
+`--provider` or `default_provider` must be `gemini`, `openai`, or `vertex`. Check spelling in your command or `config.yaml`.
 
-**Fix:** Check spelling in your flag or `config.yaml`. If you added a custom provider locally, ensure it is blank-imported in `providers/all/all.go` and rebuild.
-  </Accordion>
+</Accordion>
 
-  <Accordion title='providers add: missing required flags for "X"'>
-**Symptom:** Running `imagine providers add <name>` in a script, pipe, or CI job exits with a list of missing `--flag` names.
+<Accordion title='providers add: missing required flags for "X"'>
 
-**Cause:** Standard input is not a TTY, so `imagine` cannot launch the interactive wizard and requires all mandatory credential flags up front.
+Without a terminal (scripts or CI), imagine can't open the interactive form. Pass every `--flag` listed in the error, or check `imagine providers add <name> --help`.
 
-**Fix:** Run the command in an interactive terminal to use the form, or pass every listed flag. Run `imagine providers add <name> --help` to see all required flags for a provider.
-  </Accordion>
+</Accordion>
 
-  <Accordion title='providers use bogus: Unknown provider "bogus"'>
-**Symptom:** `imagine providers use <name>` rejects a provider name.
+<Accordion title='providers use: Unknown provider "X"'>
 
-**Cause:** `providers use` requires the provider to be both built into the binary and already present under `providers:` in `config.yaml`.
+`providers use` only picks providers already in `config.yaml`. Run `imagine providers add <name>` first.
 
-**Fix:** Register the provider first with `imagine providers add <name>`, then run `imagine providers use <name>`.
-  </Accordion>
+</Accordion>
 
-  <Accordion title="providers select exits silently after pressing q or esc">
-**Symptom:** Pressing `q`, `esc`, or `ctrl+c` inside `imagine providers select` prints `cancelled` and exits with code `0`.
+<Accordion title="Help shows flags for the wrong provider">
 
-**Cause:** Intended cancel behavior; `config.yaml` is left untouched.
+`imagine --help` only shows your active provider's flags. Run `imagine providers` to check what's active, or pass `--provider openai --help` to preview another.
 
-**Fix:** Run `imagine providers select` again and press `Enter` on your choice, or set it directly with `imagine providers use <name>`.
-  </Accordion>
-
-  <Accordion title="Help output shows flags for the wrong provider">
-**Symptom:** `imagine --help` hides flags you expect (such as `--quality` or `--grounding`).
-
-**Cause:** `imagine --help` is provider-aware and displays only the active provider's models and flags.
-
-**Fix:** Run `imagine providers` to check which provider is active. Preview another provider's flags with `imagine --provider openai --help`, or switch your default with `imagine providers use <name>`.
-  </Accordion>
+</Accordion>
 </Accordions>
 
 ## Flags, models, and sizes
 
 <Accordions type="single">
-  <Accordion title='unknown model "xyz" for provider "..."'>
-**Symptom:** `-m` fails with `unknown model`.
+<Accordion title='unknown model "xyz" for provider "..."'>
 
-**Cause:** The value is not a valid alias, canonical ID, or supported snapshot for the active provider (deprecated Gemini IDs such as `gemini-3.1-flash-image` and `-preview` IDs are also rejected).
-
-**Fix:** Run `imagine --help` to see the active provider's accepted models, or check [Gemini models](/docs/providers/gemini#models-and-aliases) and [OpenAI models](/docs/providers/openai#models-and-aliases).
-  </Accordion>
-
-  <Accordion title='--X is not supported by provider "Y" (supported by: [Z])'>
-**Symptom:** Validation rejects a flag you passed (such as `--grounding` on OpenAI or `--quality` on Gemini).
-
-**Cause:** The flag belongs to a different provider than the currently active one.
-
-**Fix:** Drop the flag, or switch to one of the listed providers with `--provider <Z>`. Common ownership:
-
-- `-a`, `-g`, `-t`, `-I`, `--svg`, `--mask`, `--mask-file`: Gemini and Vertex only.
-- `-q`, `--compression`, `--moderation`: OpenAI only (use `-s WxH` on OpenAI instead of `-a`).
-- `--background`: OpenAI, and Gemini/Vertex on `nb3` only.
+`-m` isn't a valid alias or ID for the active provider (deprecated Gemini `-preview` IDs are rejected). Run `imagine --help` or check [Gemini](/docs/providers/gemini#models) and [OpenAI](/docs/providers/openai#models).
 
 </Accordion>
 
-  <Accordion title="Number of images must be between 1 and 20">
-**Symptom:** Passing `-n 0` or `-n 25` fails before any API call.
+<Accordion title='--X is not supported by provider "Y"'>
 
-**Cause:** `-n` / `--count` is bounded to `1` through `20` per invocation (and per batch entry).
+That flag belongs to another provider. Drop it, or pass `--provider` with one of the providers listed:
 
-**Fix:** Use a value from `1` to `20`. For more than 20 images, run multiple invocations into separate folders or split across multiple entries in a [batch file](/docs/guides/batch-files).
-  </Accordion>
+- `-a`, `-g`, `-t`, `-I`, `--svg`, `--mask`, `--mask-file`: Gemini and Vertex.
+- `-q`, `--compression`, `--moderation`: OpenAI (use `-s WxH` instead of `-a`).
+- `--background`: OpenAI, and Gemini/Vertex on `nb3`.
 
-  <Accordion title='invalid --size "WxH" (OpenAI)'>
-**Symptom:** OpenAI rejects a custom `-s WxH` size locally before sending a request.
+</Accordion>
 
-**Cause:** OpenAI requires all four constraints (in both generate and edit modes): both edges multiples of `16`, longest edge at most `3840` px, aspect ratio within `1:3` to `3:1`, and total pixels between `655,360` and `8,294,400`.
+<Accordion title="Gemini model-specific flag or size rejected">
 
-**Fix:** Adjust the dimensions to satisfy the named constraint, or use `auto`, `1K`, `2K`, or `4K`. See [OpenAI size matrix](/docs/providers/openai#size-matrix).
-  </Accordion>
-
-  <Accordion title="Gemini model-specific flag or size rejected">
-**Symptom:** `--thinking`, `--size 8K`, `--background`, `--svg`, `--grounding`, or `--image-search` is rejected for your chosen Gemini/Vertex model.
-
-**Cause:** Not every Gemini model supports every flag:
 - `8K`, `--background`, `--svg`, `--mask`, `--mask-file`: `nb3` only.
-- `--image-search` (`-I`) and `--thinking medium`: `nb3` and `flash` only.
-- `--thinking` (`-t`): not supported on `pro`.
-- `flash-lite`: `1K` only, no `-g` or `-I`, and `-t` accepts `minimal` or `high` only.
-- `--svg` cannot be combined with `-g`, `-I`, `--mask`, or `--mask-file`.
+- `-I` and `-t medium`: `nb3` and `flash` only.
+- `-t`: not on `pro`; `flash-lite` takes `minimal` or `high`.
+- `flash-lite`: `1K` only, no `-g` or `-I`.
+- `--svg`: can't combine with `-g`, `-I`, or masks.
 
-**Fix:** Switch to `-m nb3` (or `-m flash`) or remove the unsupported flag.
-  </Accordion>
+Switch to `-m nb3` or drop the flag.
+
+</Accordion>
+
+<Accordion title='invalid --size "WxH" (OpenAI)'>
+
+Custom `WxH` sizes need both edges divisible by 16, longest edge at most 3840 px, ratio within 3:1, and 655,360 to 8,294,400 pixels. Or use `auto`, `1K`, `2K`, or `4K`.
+
+</Accordion>
+
+<Accordion title="Number of images must be between 1 and 20">
+
+`-n` accepts `1` to `20`. For more, run twice into separate folders or split across entries in a [batch file](/docs/guides/batch-files).
+
+</Accordion>
 </Accordions>
 
-## Inputs, edits, and filenames
+## Inputs and upscaling
 
 <Accordions type="single">
-  <Accordion title="-f and -r are mutually exclusive">
-**Symptom:** Passing both `-f` and `-r` errors out immediately.
+<Accordion title="-f and -r are mutually exclusive / -r requires a single input file">
 
-**Cause:** `-f` sets a custom filename while `-r` names the output after the single `-i` input file.
+Pick either `-f` (custom name) or `-r` (input filename stem). `-r` requires one `-i <file>`, not a folder or multiple files.
 
-**Fix:** Keep either `-f <name>` or `-r`, not both.
-  </Accordion>
+</Accordion>
 
-  <Accordion title="-r flag requires -i with a single input image file">
-**Symptom:** `-r` fails when `-i` is omitted, repeated, or points at a folder.
+<Accordion title="reference path does not exist / unsupported image format / no images found">
 
-**Cause:** `-r` derives the output stem from one input file, which is ambiguous with zero, multiple, or directory inputs.
+Check the `-i` path (`~` works). Supported formats: `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (folders aren't scanned recursively). Convert HEIC first (`sips -s format jpeg in.heic --out in.jpg` on macOS).
 
-**Fix:** Pass exactly one `-i <file>` when using `-r`, or drop `-r` and use `-f` (or default timestamped filenames).
-  </Accordion>
+</Accordion>
 
-  <Accordion title="failed to load references: reference path does not exist / unsupported image format / no images found">
-**Symptom:** `-i` fails during local validation.
+<Accordion title="Upscale 8K rejected: image is too small for 8K">
 
-**Cause:** Either the file or folder does not exist, the file extension is not one of `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, or a folder contains no supported images at its top level (folders are scanned non-recursively).
-
-**Fix:** Check the path (`~` expansion is supported). Convert unsupported formats such as HEIC before passing them:
-
-```bash
-sips -s format jpeg input.heic --out input.jpg   # macOS
-```
-  </Accordion>
-
-  <Accordion title="Upscale 8K rejected: image is too small for 8K">
-**Symptom:** `imagine upscale -i photo.png -s 8K` fails locally with a size error.
-
-**Cause:** Nano Banana 3 `8K` upscaling requires at least a 2K input (more than 2,048 tiles of 32x32 px, or a long side of at least 4,096 px).
-
-**Fix:** Upscale to `2K` first, then run `-s 8K` on the `2K` file:
+8K needs at least a 2K input. Upscale to `2K` first, then `-s 8K`:
 
 ```bash
 imagine upscale -i photo.png -s 2K
 imagine upscale -i photo_2K.png -s 8K -f photo_8K.png
 ```
-  </Accordion>
+
+</Accordion>
 </Accordions>
 
-## Provider API and auth errors
+## Batch files
 
 <Accordions type="single">
-  <Accordion title="Vertex: failed to create Vertex AI client">
-**Symptom:** Running `--provider vertex` fails when initializing the GCP client.
+<Accordion title='entry "foo.png": key must be a bare stem / unknown key "name"'>
 
-**Cause:** Application Default Credentials have not been configured on the machine, the `gcp_project` in `config.yaml` is wrong, or the Vertex AI API is not enabled on that project.
+Map keys become filename stems and can't contain dots. Use `foo:` instead of `foo.png:`, and add `filename: foo.jpg` if you want another format. There is no `name:` key.
 
-**Fix:**
+</Accordion>
+
+<Accordion title="filename collision between entries">
+
+Two entries target the same file (case-insensitively), or clash with a Nano Banana 3 entry's stem or `_part2` name. Give them distinct keys or `filename:` values.
+
+</Accordion>
+
+<Accordion title="--replace is not allowed in batch mode / mask: true opens an interactive editor">
+
+Set `replace: true` or `mask-file:` per entry instead of using top-level `-r` or `mask: true`.
+
+</Accordion>
+
+<Accordion title="batch file cannot be combined with other -p values">
+
+Pass the `.yaml`/`.json` file as the only `-p`. To compose prompts inside a batch, pass a list to `prompt:` per entry.
+
+</Accordion>
+</Accordions>
+
+## Provider API and auth
+
+<Accordions type="single">
+<Accordion title="Vertex: failed to create Vertex AI client / model is served only in global">
+
+Set up ADC, enable Vertex AI, and keep `location: global` (required for `nb3`, `flash`, and `upscale`):
 
 ```bash
 gcloud auth application-default login
 gcloud services enable aiplatform.googleapis.com --project=<project-id>
 imagine providers add vertex --gcp-project <project-id> --location global
 ```
-  </Accordion>
 
-  <Accordion title='Vertex: model "..." is served only in the Vertex "global" location'>
-**Symptom:** Using `nb3`, `flash`, or `imagine upscale` on Vertex fails with a location error.
+</Accordion>
 
-**Cause:** `providers.vertex.location` is set to a regional endpoint (such as `us-central1`), but Google serves Nano Banana 3 and Nano Banana 2.1 from `global` only.
+<Accordion title="OpenAI: 403 Organization verification required">
 
-**Fix:** Update `providers.vertex.location` to `global`:
+Complete organization verification at [OpenAI Organization Settings](https://platform.openai.com/settings/organization/general).
 
-```bash
-imagine providers add vertex --gcp-project <project-id> --location global
-```
-  </Accordion>
+</Accordion>
 
-  <Accordion title="OpenAI: 403 Organization verification required">
-**Symptom:** OpenAI API-key requests fail with HTTP 403 mentioning organization verification.
+<Accordion title="OpenAI: moderation_blocked / 429 rate limit">
 
-**Cause:** OpenAI requires organization verification before an account can call GPT Image models.
+- **Moderation:** check `moderation stage: input` vs `output` in the error. Try `--moderation low` (API key) or rephrase.
+- **429 rate limit:** wait briefly, lower `-n`, or cap requests with `--max-parallel`.
 
-**Fix:** Complete verification in [OpenAI Organization Settings](https://platform.openai.com/settings/organization/general).
-  </Accordion>
+</Accordion>
 
-  <Accordion title="OpenAI: Your request was rejected (moderation stage: ...; categories: ...)">
-**Symptom:** OpenAI blocks a prompt or output with `moderation_blocked`.
+<Accordion title="OpenAI ChatGPT sign-in: no session / expired / blocked by Cloudflare">
 
-**Cause:** OpenAI's content moderation flagged either the prompt (`moderation stage: input`) or the generated image (`moderation stage: output`).
+Re-authenticate with `imagine providers add openai login`. If Cloudflare keeps blocking the unpublished endpoint, switch to an API key (`imagine providers add openai --api-key sk-...`).
 
-**Fix:** For legitimate prompts (such as medical or artistic subjects), retry with `--moderation low` (API-key route), or rephrase around the listed categories.
-  </Accordion>
+</Accordion>
 
-  <Accordion title="OpenAI: 429 rate limit">
-**Symptom:** High `-n` runs or parallel batch files return HTTP 429.
+<Accordion title="OpenAI: specify how to authenticate">
 
-**Cause:** OpenAI enforces per-minute image rate limits (for example 20 images/minute on the Build tier; Free tier has no GPT Image access). `imagine` does not auto-retry.
+In scripts or CI, pass `--api-key sk-...`. For ChatGPT sign-in, run `imagine providers add openai login` in a terminal.
 
-**Fix:** Wait and re-run, lower `-n`, or cap concurrency with `--max-parallel`.
-  </Accordion>
-
-  <Accordion title="OpenAI ChatGPT sign-in: no session / session expired / blocked by Cloudflare">
-**Symptom:** Subscription-route requests fail with `no ChatGPT subscription session`, `session expired and refresh failed`, or `blocked by Cloudflare`.
-
-**Cause:** You have not signed in yet, `~/.config/imagine/openai-subscription-auth.json` was removed, or your OAuth refresh token expired or was revoked.
-
-**Fix:** Re-authenticate in your terminal (opens your browser):
-
-```bash
-imagine providers add openai login
-```
-
-If Cloudflare continues to block the unpublished subscription endpoint, switch to an API key:
-
-```bash
-imagine providers add openai --api-key sk-your-key
-```
-  </Accordion>
-
-  <Accordion title="OpenAI: specify how to authenticate (non-interactive)">
-**Symptom:** Running `imagine providers add openai` in a script or agent fails with `specify how to authenticate`.
-
-**Cause:** `openai` has two auth methods, and without a TTY `imagine` cannot display the interactive chooser.
-
-**Fix:** Pass `--api-key sk-...` for headless API-key setup, or have a human run `imagine providers add openai login` interactively in a terminal.
-  </Accordion>
+</Accordion>
 </Accordions>
 
-## Runtime and build
+## Runtime
 
 <Accordions type="single">
-  <Accordion title="Ctrl+C cancellation behavior">
-**Symptom:** Pressing `Ctrl+C` while requests are running.
+<Accordion title="Ctrl+C cancellation and imagine version prints dev">
 
-**Cause:** `imagine` cancels its Go context on `SIGINT` and `SIGTERM`, aborting in-flight HTTP calls immediately.
+- **`Ctrl+C`:** cancels in-flight HTTP calls immediately. Single-shot generate, edit, and upscale exit `130`; batch runs exit `1`.
+- **`dev` version:** local `go build` without `-ldflags` prints `dev`. Tagged releases and `go install ...@latest` print the version tag.
 
-**Fix:** In single-shot generate, edit, and upscale runs, `imagine` prints a summary of any images already saved and exits with code `130`. In batch runs, it prints the summary table of completed vs cancelled entries and exits with code `1`. If a command ever hangs after `Ctrl+C`, please open an issue.
-  </Accordion>
-
-  <Accordion title='imagine version prints "dev"'>
-**Symptom:** `imagine version` or `imagine --version` outputs `dev` instead of a release tag.
-
-**Cause:** The binary was built locally with `go build` without `-ldflags "-X main.version=<tag>"`.
-
-**Fix:** Install a tagged release via Homebrew, the install script, or `go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest` (which reads the module version from `debug.ReadBuildInfo`).
-  </Accordion>
+</Accordion>
 </Accordions>

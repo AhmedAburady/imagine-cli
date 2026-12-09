@@ -1,9 +1,9 @@
 ---
 title: PNG metadata
-description: Embed generation prompts, models, providers, and reference paths into PNG files and read them back with imagine metadata.
+description: Embed prompts, models, providers, and reference paths into PNGs and read them back later.
 ---
 
-Pass `--embed-metadata` when generating or upscaling to write generation details into PNG output as standard uncompressed `iTXt` text chunks, and read them back anytime with `imagine metadata`.
+Save generation details inside a PNG and inspect them anytime:
 
 ```bash
 imagine -p "cyberpunk city at night" --embed-metadata -f city.png
@@ -16,60 +16,28 @@ imagine metadata city.png
   provider  gemini
 ```
 
-## Embedding metadata
+## What gets embedded
 
-`--embed-metadata` splices UTF-8 `iTXt` chunks immediately after the PNG `IHDR` chunk without re-encoding pixels.
+`--embed-metadata` writes standard PNG `iTXt` chunks without re-encoding the image:
 
-Fields embedded:
+- `prompt`: the resolved prompt (or `upscale to <size>` for `imagine upscale`)
+- `model`: the resolved model ID
+- `provider`: `gemini`, `vertex`, or `openai`
+- `reference_image`: the `-i` path (or a JSON array if you passed multiple)
 
-| Key | Written when | Value |
-|---|---|---|
-| `prompt` | Always | Resolved prompt text (or `upscale to <size>` for `imagine upscale`) |
-| `model` | Always | Resolved model ID |
-| `provider` | Always | Provider name (`gemini`, `vertex`, `openai`) |
-| `reference_image` | Edit mode (`-i`) | Bare path for one `-i` input, or a JSON array of paths for multiple `-i` inputs |
+In [batch files](/docs/guides/batch-files), pass `--embed-metadata` on the command line or set `embed-metadata: true` on individual entries.
 
-In [batch files](/docs/guides/batch-files), pass `--embed-metadata` on the command line to apply it to every entry, or set `embed-metadata: true` (or `false`) per entry:
+JPEG and WebP don't support PNG metadata; if you request it on a non-PNG output, imagine saves the image and prints a warning.
 
-```yaml
-hero:
-  prompt: "A samurai at dusk"
-  provider: openai
-  embed-metadata: true
-```
+## Pipe metadata into scripts
 
-<Callout type="info" title="PNG only">
-`--embed-metadata` is a no-op for `.jpg`/`.jpeg` and `.webp` outputs. If you request metadata on a non-PNG output, `imagine` saves the image and prints a `[WARNING]` line noting that metadata was not embedded.
-</Callout>
-
-## Reading metadata back
-
-Run `imagine metadata` with one or more PNG paths:
+Pass `--prompt`, `--model`, `--provider`, or `--reference-image` to print raw values with no labels or color:
 
 ```bash
-# Readable key/value table for one or more files
-imagine metadata city.png
-imagine metadata renders/*.png
-```
-
-### Raw output for scripts and pipes
-
-Pass one or more field flags (`--prompt`, `--model`, `--provider`, `--reference-image`) to print raw values with no labels or ANSI color, one per line in fixed order (`prompt`, `model`, `provider`, `reference_image`):
-
-```bash
-# Re-run a generation using an existing image's prompt
+# Regenerate using the exact prompt from an older image
 imagine -p "$(imagine metadata city.png --prompt)" -f city_v2.png
 
-# Extract model and provider
-imagine metadata city.png --model --provider
-
-# Extract reference paths from an edited PNG
-imagine metadata city_winter.png --reference-image
-```
-
-When multiple files are passed with field flags, each line is prefixed with `<filename>\t` (grep-style):
-
-```bash
+# Inspect across a folder (prefixes each line with filename + tab)
 imagine metadata renders/*.png --model
 ```
 
@@ -78,4 +46,4 @@ renders/city.png	gemini-nano-banana-3
 renders/hero.png	gpt-image-2.5-flare
 ```
 
-Errors for unreadable or non-PNG files go to `stderr` so `stdout` stays clean for piping, and `imagine metadata` exits with code `1` if any file failed. See [imagine metadata command reference](/docs/commands/metadata).
+See every flag on [`imagine metadata`](/docs/commands/metadata).

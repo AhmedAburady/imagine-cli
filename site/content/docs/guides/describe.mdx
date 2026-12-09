@@ -1,84 +1,62 @@
 ---
 title: Describe images
-description: Analyze one image or a folder of style references with vision models to produce prose prompts or structured JSON.
+description: Turn an image or folder of style references into a reusable prompt or structured JSON.
 ---
 
-`imagine describe` analyzes an image (or a folder of images) using a vision model and returns a style description you can feed straight back into `imagine -p`. It works across **Gemini**, **Vertex AI**, and **OpenAI**.
+Analyze an image and print a style description you can feed straight back into `imagine -p`:
 
 ```bash
 imagine describe -i photo.jpg
 ```
 
-## Prose vs structured JSON
+It works across Gemini, Vertex AI, and OpenAI.
 
-By default, `imagine describe` prints a plain-text style description to stdout. Pass `--json` to emit a structured `StyleAnalysis` JSON object, and `-o` to write the output to a file:
+## Extract a style and reuse it
+
+Point `-i` at a folder of reference images to capture their shared style, save it to a file, and compose it with a new subject:
 
 ```bash
-# Save a style prompt to a text file for reuse
 imagine describe -i ./style-refs/ -o style.txt
-imagine -p style.txt -p "A ceramic teapot on a wooden table"
+imagine -p style.txt -p "A ceramic teapot on a wooden table" -f teapot.png
+```
 
-# Emit structured JSON
+## Output structured JSON
+
+Pass `--json` to get a structured `StyleAnalysis` object instead of prose:
+
+```bash
 imagine describe -i ./style-refs/ --json -o style.json
 ```
 
-When you pass a folder to `-i`, `imagine` sends all supported images in the folder's top level and asks the model to extract their unified visual style.
+The JSON includes `style_name`, `description`, `style_summary`, `colors`, and `medium`, plus optional `composition`, `key_elements`, and `avoid` fields.
 
-### `StyleAnalysis` JSON fields
+## Steer or replace the prompt
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `style_name` | `string` | Yes | Short name identifying the style |
-| `description` | `string` | Yes | Detailed style description |
-| `style_summary` | `string` | Yes | One-line style classification |
-| `colors` | `string[]` | Yes | Key colors (hex codes or color descriptors) |
-| `medium` | `string` | Yes | Art medium (photography, vector, watercolor, 3D render, ...) |
-| `composition` | `string` | No | Layout and framing characteristics |
-| `key_elements` | `string[]` | No | Distinctive recurring visual elements |
-| `avoid` | `string[]` | No | Elements to avoid when recreating the style |
-
-## Customizing instructions
-
-You can inspect, augment, or replace the built-in system instructions:
+Add extra focus to the built-in prompt with `-a`, or replace it completely with `-p`:
 
 ```bash
-# Print the active provider's built-in text and --json instructions and exit
+# Add focus to the built-in analysis
+imagine describe -i photo.jpg -a "Focus on lens focal length and lighting"
+
+# Ask your own question instead
+imagine describe -i photo.jpg -p "Rate this composition 1-10 and suggest three fixes"
+
+# Print the built-in prompts and exit
 imagine describe --show-instructions
-
-# Prepend extra focus instructions to the built-in prompt (-a)
-imagine describe -i photo.jpg -a "Focus on the lighting, lens focal length, and color grading"
-
-# Replace the built-in prompt completely (-p)
-imagine describe -i photo.jpg -p "Rate this composition 1-10 and explain three specific improvements"
 ```
 
-## Vision models and reasoning effort
+## Pick a provider, model, or effort
 
-Each provider ships a default vision model and supports `-e` / `--effort` (`low`, `medium`, `high`, `xhigh`; default `medium`):
-
-| Provider | Default vision model | Config override | CLI override |
-|---|---|---|---|
-| Gemini | `gemini-4-neon` | `providers.gemini.vision_model` | `-m <model-id>` |
-| Vertex AI | `gemini-4-neon` | `providers.vertex.vision_model` | `-m <model-id>` |
-| OpenAI (API key or paid ChatGPT) | `gpt-6.1-sol` | `providers.openai.vision_model` | `-m <model-id>` |
-| OpenAI (Free or Go ChatGPT) | `gpt-6-luna` | `providers.openai.vision_model` | `-m <model-id>` |
-
-Override the provider, model, or effort per invocation:
+Each provider uses its own default vision model (`gemini-4-neon` on Gemini and Vertex; `gpt-6.1-sol` on OpenAI, or `gpt-6-luna` on Free/Go ChatGPT plans). You can override the provider, model, or reasoning effort (`low`, `medium`, `high`, `xhigh`) on any call:
 
 ```bash
 imagine describe -i photo.jpg --provider openai -m gpt-6.1-sol -e high
 ```
 
-When `-m` specifies a custom model other than the provider's default vision model, `-e` is passed through without enforcing the default model's effort list or forcing a default effort.
-
-## Setting a separate describe provider
-
-You can use one provider for image generation and another for `imagine describe`:
+Want a different permanent default for `describe` than for generating images?
 
 ```bash
 imagine providers use openai --vision
-# or pick interactively
-imagine providers select --vision
 ```
 
-This sets `vision_default_provider` in `config.yaml`. See [Provider resolution](/docs/configuration/providers#vision-describe-resolution) and [imagine describe command reference](/docs/commands/describe).
+See every flag on [`imagine describe`](/docs/commands/describe).

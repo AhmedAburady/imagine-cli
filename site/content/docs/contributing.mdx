@@ -1,9 +1,9 @@
 ---
 title: Contributing
-description: Build imagine from source, run Go and web UI checks, and add new image providers.
+description: Build imagine from source, run Go and web UI tests, and add new image providers.
 ---
 
-`imagine` is written in Go with an embedded TanStack Start web UI (used for the `--mask` editor) and a modular provider framework so new image backends stay isolated in their own package.
+Clone the repo, run the Go tests, and build a local binary (requires Go 1.27.5+):
 
 ```bash
 git clone https://github.com/AhmedAburady/imagine-cli.git
@@ -12,67 +12,29 @@ go test ./...
 go build -o imagine ./cmd/imagine
 ```
 
-## Requirements
+## Common `just` recipes
 
-- **Go 1.27.5+** (see `go.mod`) to build and test the CLI.
-- **Bun** if you edit the embedded browser UI in `web/`.
-- **[just](https://just.systems)** (optional) to run the repository's `justfile` recipes.
+If you have [just](https://just.systems) installed, the repo's `justfile` wraps the usual dev commands:
 
-## Building and testing the CLI
+| Recipe | What it does |
+|---|---|
+| `just build` | Build `./imagine` in the repo root |
+| `just install` | Install `imagine` into `$GOBIN` / `$GOPATH/bin` |
+| `just web-install` | Install packages for the embedded `--mask` web UI (`web/`, Bun) |
+| `just web-dev` | Start the web UI dev server |
+| `just web-check` | Format-check, lint, typecheck, and test `web/` |
+| `just web-build` | Build `web/` into `internal/webui/dist` |
 
-Run all Go tests:
-
-```bash
-go test ./...
-```
-
-Build or install a development binary:
-
-```bash
-# Using go directly
-go build -ldflags "-X main.version=dev" -o imagine ./cmd/imagine
-
-# Or with just
-just build
-just install
-```
-
-### `justfile` recipes
-
-| Recipe | Command | Purpose |
-|---|---|---|
-| `just build` | `go build -ldflags "-X main.version=dev" -o imagine ./cmd/imagine` | Build `./imagine` in the repo root |
-| `just install` | `go install -ldflags "-X main.version=dev" ./cmd/imagine` | Install `imagine` into `$GOBIN` / `$GOPATH/bin` |
-| `just web-install` | `cd web && bun install` | Install packages for the embedded web UI |
-| `just web-dev` | `cd web && bun run dev` | Start the web UI Vite dev server |
-| `just web-check` | `cd web && bun run check && bun run test` | Format-check, lint, typecheck, and test `web/` |
-| `just web-build` | `cd web && bun run build` | Build `web/` into `internal/webui/dist` |
-
-## Embedded web UI (`web/`)
-
-The browser pages served by `--mask` live in `web/` (a TanStack Start SPA managed with Bun). Its conventions and dev-server environment variables (`IMAGINE_WEB_PORT`, `IMAGINE_WEB_DEV_URL`) are documented in `web/AGENTS.md`.
-
-<Callout type="warn" title="Rebuild internal/webui/dist after web/ changes">
-The Go binary embeds `internal/webui/dist` via `//go:embed all:dist`. Whenever you modify `web/`, run `just web-check` and `just web-build` and commit the updated `internal/webui/dist` output; the release workflow fails on a stale build.
+<Callout type="warn" title="Rebuild internal/webui/dist after editing web/">
+The Go binary embeds `internal/webui/dist`. After any change in `web/`, run `just web-check` and `just web-build` and commit the updated `dist` files so the release build doesn't fail on a stale UI bundle.
 </Callout>
 
-## Adding a new provider
+## Add a new provider
 
-`imagine` separates provider-specific logic from command plumbing so adding a new image backend requires creating one package under `providers/<name>/` and adding one blank-import line in `providers/all/all.go`.
+Providers live in their own package under `providers/<name>/` and register via a single blank import in `providers/all/all.go`. Flag binding, validation, HTTP helpers, and contract tests are already provided by the framework - you shouldn't need to edit `commands/`, `cli/`, `api/`, or `config/`.
 
-Core packages for provider authors:
-
-| Package | Purpose |
-|---|---|
-| `providers` | Core interfaces (`Provider`, `Bundle`, `Describer`, `Upscaler`, `MaskSource`, `RequestLabeler`, `ResolvedModeler`) |
-| `providers/flagspec` | Struct-tag DSL that binds Cobra flags and parses CLI and batch-file options |
-| `internal/transport` | Shared HTTP helpers (`PostJSON`, `PostMultipart`, auth injectors, `APIError`, base64 decoding) |
-| `providers/providertest` | Contract test harness (`TestContract`) that verifies provider invariants automatically |
-
-You should not need to edit `commands/`, `cli/`, `api/`, `config/`, or `cmd/imagine/main.go` to add a provider.
-
-Read the full step-by-step walkthrough in **[Docs/adding-a-provider.md](https://github.com/AhmedAburady/imagine-cli/blob/main/Docs/adding-a-provider.md)** on GitHub.
+Follow the full walkthrough in **[Docs/adding-a-provider.md](https://github.com/AhmedAburady/imagine-cli/blob/main/Docs/adding-a-provider.md)** on GitHub.
 
 ## License
 
-`imagine` is licensed under **AGPL-3.0**. See [`LICENSE`](https://github.com/AhmedAburady/imagine-cli/blob/main/LICENSE) in the repository.
+imagine is licensed under **AGPL-3.0**. See [`LICENSE`](https://github.com/AhmedAburady/imagine-cli/blob/main/LICENSE).

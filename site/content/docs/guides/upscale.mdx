@@ -1,63 +1,42 @@
 ---
 title: Upscale images
-description: Enlarge existing images to 2K, 4K, or 8K with Nano Banana 3 without altering composition or aspect ratio.
+description: Enlarge images to 2K, 4K, or 8K with Nano Banana 3 without changing their composition.
 ---
 
-`imagine upscale` enlarges existing images to `2K`, `4K`, or `8K` using Nano Banana 3 direct upsampling on **Gemini** or **Vertex AI**. There is no prompt: the model preserves composition and aspect ratio while adding detail.
+Enlarge an image with no prompt needed:
 
 ```bash
 imagine upscale -i photo.png -s 4K
-# Writes photo_4K.png
 ```
 
-## Upscaling folders and multiple inputs
+That writes `photo_4K.png` in the current folder, keeping the original composition and aspect ratio. Upscaling uses Nano Banana 3 and works on Gemini and Vertex AI (`global` location).
 
-`-i` is repeatable and accepts individual files, folders (non-recursive), or shell globs:
+## Upscale a whole folder
+
+Pass a folder or repeat `-i` to upscale several images at once:
 
 ```bash
-# Every supported image in ./shots/, upscaled to 2K (default)
+# Every image in ./shots/, upscaled to 2K (the default)
 imagine upscale -i ./shots/ -o ./big
 
-# Specific files into one folder
-imagine upscale -i hero.png -i banner.png -s 4K -o ./hd
-
-# Single input with a custom name or JPEG output
-imagine upscale -i photo.png -s 8K -f poster.png
+# Pick a custom name or JPEG output (single input only)
 imagine upscale -i photo.png -s 4K -f photo_4K.jpg
 ```
 
-Naming rules:
+Each file saves as `<name>_<size>.png` inside `-o`. Up to 14 images ride in a single API call; larger sets split across parallel calls (use `--max-parallel` to throttle them).
 
-- By default, each input `<stem>.<ext>` is written as `<stem>_<size>.png` inside `-o` (for example `photo.jpg` at `-s 4K` becomes `photo_4K.png`).
-- `-f` / `--filename` is allowed only when there is a single input image. An absolute path overrides `-o`; ending in `.jpg`/`.jpeg` requests JPEG output (`.webp` is rejected).
-- If two inputs would produce the same output filename (case-insensitively), `imagine` refuses before sending any request.
+## Reach 8K from a small image
 
-## Batching and parallelism
-
-Up to **14 images** are sent in a single Nano Banana 3 API call. Larger sets are split into chunks of 14 and run in parallel. Use `--max-parallel N` to cap concurrent API calls.
-
-## Input size rules and 8K upscaling
-
-`imagine` checks every input image's pixel dimensions locally before making any API call:
-
-- **Per-side dimensions:** each edge must be between `16` px and `16,384` px.
-- **Total pixels:** at most `8192x8192` (67 MP).
-- **Aspect ratio:** between `1:8` and `8:1`.
-- **Minimum input for `8K`:** requires at least a 2K-tier input (more than `2,048` tiles of 32x32 px, or a long side of at least `4,096` px).
-
-<Callout type="info" title="Two-step 8K upscale for smaller images">
-If your source image is below the 2K threshold (for example `1024x1024`), `imagine upscale -s 8K` refuses it locally. Upscale to `2K` first, then run `-s 8K` on the `2K` output:
+8K upscaling requires at least a 2K input (roughly 1500x1500 or larger, or a 4096 px long edge). If your photo is smaller, upscale it in two steps:
 
 ```bash
 imagine upscale -i photo.png -s 2K
 imagine upscale -i photo_2K.png -s 8K -f photo_8K.png
 ```
-</Callout>
 
-## Provider notes
+## Good to know
 
-- Supported on **Gemini** and **Vertex AI** only. Passing `--provider openai` (or having OpenAI as `default_provider` without `--provider gemini` or `--provider vertex`) returns an error naming the supported providers.
-- On **Vertex AI**, Nano Banana 3 upscaling runs in `providers.vertex.location: global` only.
-- Passing `--embed-metadata` writes `prompt: upscale to <size>`, `model: gemini-nano-banana-3`, and `provider` into PNG output.
-
-See [imagine upscale command reference](/docs/commands/upscale) for all flags.
+- Input limits are checked locally before any API call: each side 16 to 16,384 px, up to 8192x8192 total pixels, and aspect ratio between 1:8 and 8:1.
+- OpenAI doesn't support upscaling. If OpenAI is your default provider, add `--provider gemini` or `--provider vertex`.
+- Pass `--embed-metadata` to record the model, provider, and target size in PNG output.
+- See all flags on [`imagine upscale`](/docs/commands/upscale).

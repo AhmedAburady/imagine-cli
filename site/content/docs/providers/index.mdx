@@ -1,63 +1,45 @@
 ---
 title: Providers
-description: Compare Gemini, Vertex AI, and OpenAI models, authentication methods, capabilities, and how to switch between them.
+description: Compare Gemini, Vertex AI, and OpenAI models, auth options, and standout features.
 ---
 
-`imagine` ships with three built-in providers: `gemini`, `vertex`, and `openai`. All three support generation, reference-image editing (`-i`), batch files, and `imagine describe`.
+import { Layers } from "lucide-react";
+
+imagine ships with three providers: Gemini, Vertex AI, and OpenAI. Every provider supports generating, editing with `-i`, batch files, and `imagine describe`.
 
 ```bash
-# Check configured providers and capabilities
-imagine providers
-
-# Override per command
-imagine -p "a ceramic teapot" --provider openai
-
-# Change persistent default
-imagine providers use openai
+imagine providers                      # see what is configured and active
+imagine -p "a teapot" --provider openai # switch for one command
+imagine providers use openai           # switch your default
 ```
 
-## Overview
+## At a glance
 
-| Provider | Image models (default first) | Describe default | Authentication | Standout features |
-|---|---|---|---|---|
-| [Gemini](/docs/providers/gemini) | `nb3` (`gemini-nano-banana-3`), `flash` (`gemini-nano-banana-2.1`), `pro` (`gemini-3-pro-image`), `flash-lite` (`gemini-3.1-flash-lite-image`) | `gemini-4-neon` | Google AI Studio API key (`api_key`) | Up to 8K, 14 aspect ratios, `--thinking`, `-g` web & `-I` image search grounding, `--background transparent`, `--svg`, `--mask` / `--mask-file`, layer splits, `imagine upscale`, `store: false` logging opt-out |
-| [Vertex AI](/docs/providers/vertex) | Same 4 Gemini models (`nb3`, `flash`, `pro`, `flash-lite`) | `gemini-4-neon` | GCP project + ADC (`gcloud auth application-default login` or service account) | Same model features as Gemini (8K, grounding, SVG, masks, upscale) under GCP billing, IAM, and enterprise quotas |
-| [OpenAI](/docs/providers/openai) | `flare` (`gpt-image-2.5-flare`), `sunburst` (`gpt-image-2.5-sunburst`), `image2` (`gpt-image-2`) | `gpt-6.1-sol` (`gpt-6-luna` on Free/Go ChatGPT) | Platform API key (`api_key`) or ChatGPT OAuth (`subscription`) | Exact `WxH` pixel dimensions, server-side JPEG & WebP encoding with `--compression`, `--quality` up to `max`, `--moderation`, `--background transparent`, batched `MaxBatchN = 10` (API key) |
+| Provider | Models | Auth | Standout features |
+|---|---|---|---|
+| [Gemini](/docs/providers/gemini) | Nano Banana 3, 2.1, Pro, 2 Lite | Google AI Studio API key | Up to 8K, 14 aspect ratios, thinking, search grounding, transparent PNGs, layered SVG, masks, upscale |
+| [Vertex AI](/docs/providers/vertex) | Same 4 Nano Banana models | GCP project + ADC | Same features as Gemini under GCP billing, IAM, and quotas |
+| [OpenAI](/docs/providers/openai) | GPT-Image-2.5 (Flare, Sunburst), gpt-image-2 | Platform API key or ChatGPT sign-in | Exact `WxH` sizes, WebP and compressed JPEG, quality up to `max`, moderation control, 10-image batching |
 
-## Switching providers
-
-Use `--provider <name>` to target a specific provider for one command, or change your defaults persistently:
-
-```bash
-# Persistent image-generation default
-imagine providers use gemini
-
-# Separate persistent default for `imagine describe`
-imagine providers use openai --vision
-
-# Interactive pickers
-imagine providers select
-imagine providers select --vision
-```
-
-In a [batch file](/docs/guides/batch-files), each entry can set its own `provider:` key so a single run mixes providers freely.
-
-## Provider guides
+## Pick a provider
 
 <Cards>
   <Card
+    icon={<Layers />}
     title="Gemini"
     href="/docs/providers/gemini"
-    description="Nano Banana models, 1K-8K size matrix, 14 aspect ratios, grounding, thinking, SVG, masks, and layer splits."
+    description="Nano Banana models, 1K to 8K tiers, 14 aspect ratios, grounding, SVG, masks, and layer splits."
   />
   <Card
+    icon={<Layers />}
     title="Vertex AI"
     href="/docs/providers/vertex"
-    description="GCP project and ADC setup, regional vs global endpoints, and how Vertex differs from Gemini."
+    description="Google Cloud ADC setup, global location requirement, and how Vertex differs from Gemini."
   />
   <Card
+    icon={<Layers />}
     title="OpenAI"
     href="/docs/providers/openai"
-    description="GPT-Image-2.5 Flare/Sunburst and gpt-image-2, API key vs ChatGPT plan, WxH size rules, quality, and moderation."
+    description="GPT-Image-2.5 and gpt-image-2, API key vs ChatGPT plan, WxH sizes, quality, and moderation."
   />
 </Cards>

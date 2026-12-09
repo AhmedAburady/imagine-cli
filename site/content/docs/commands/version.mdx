@@ -1,9 +1,7 @@
 ---
 title: imagine version
-description: Print the installed imagine version, operating system, and CPU architecture.
+description: Print the installed imagine version, OS, and architecture.
 ---
-
-Print the version string, OS, and architecture of the `imagine` binary.
 
 ```bash
 imagine version
@@ -13,15 +11,6 @@ imagine version
 imagine v1.5.0 darwin/arm64
 ```
 
-## `imagine version` vs `imagine --version`
+Use `imagine --version` (or `-v`) if you only want `imagine v1.5.0`.
 
-| Command | Output format |
-|---|---|
-| `imagine version` | `imagine <version> <os>/<arch>` |
-| `imagine --version` or `imagine -v` | `imagine <version>` |
-
-## How the version string is resolved
-
-1. Release binaries built by GoReleaser inject the Git tag via `-ldflags "-X main.version=<tag>"` (for example `v1.5.0`).
-2. Binaries installed via `go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest` fall back to the Go module version recorded in `debug.ReadBuildInfo`.
-3. Local builds from a working tree without `-ldflags` report `dev`.
+Release binaries print their Git tag, `go install` builds print the Go module version, and local `go build` binaries without `-ldflags` print `dev`.

@@ -1,103 +1,83 @@
 ---
 title: Generate images
-description: Generate single or multiple images with control over size, aspect ratio, output folders, filenames, and file formats.
+description: Generate one or many images, pick sizes and aspect ratios, and control output folders, filenames, and formats.
 ---
 
-Pass `-p` with a prompt string or a path to a text file to generate images with your active provider.
+Start with a prompt:
 
 ```bash
 imagine -p "an isometric brass lighthouse on a rocky island at dusk"
 ```
 
-## Generate multiple variations
+That writes a timestamped PNG into your current directory using your default provider.
 
-Use `-n` / `--count` to generate between 1 and 20 images in one command:
+## Pick a filename and folder
+
+Use `-f` to name the file and `-o` to choose a folder (imagine creates the folder if it doesn't exist):
+
+```bash
+imagine -p "a quiet mountain lake at dawn" -o ./renders -f lake.png
+```
+
+Pass an absolute path like `-f /tmp/lake.png` to ignore `-o` and write directly there.
+
+## Generate several at once
+
+Use `-n` to create up to 20 variations in parallel:
 
 ```bash
 imagine -p "minimalist coffee shop logo" -n 4 -o ./logos -f logo.png
 ```
 
-`imagine` runs requests in parallel and writes `logos/logo_1.png` through `logos/logo_4.png`.
+That writes `logos/logo_1.png` through `logos/logo_4.png`. Add `--max-parallel 3` if you want to throttle concurrent requests and stay under provider rate limits.
 
-How calls are batched depends on the provider:
+## Pick a size and shape
 
-- **Gemini and Vertex:** `MaxBatchN = 1`, so `-n 4` issues 4 parallel API calls.
-- **OpenAI (API key):** `MaxBatchN = 10`, so `-n 4` issues 1 API call returning 4 images (`-n 15` issues 2 parallel calls of 10 + 5).
-- **OpenAI (ChatGPT sign-in):** `MaxBatchN = 1`, so `-n 4` issues 4 parallel calls.
-
-Use `--max-parallel N` to cap in-flight HTTP requests when you want to stay under provider rate limits.
-
-## Size and aspect ratio
-
-Size flags differ by provider because Google models use size tiers + aspect ratios while OpenAI uses explicit pixel dimensions:
+Google models use size tiers and aspect ratios; OpenAI uses pixel dimensions.
 
 <Tabs items={['Gemini / Vertex', 'OpenAI']}>
   <Tab value="Gemini / Vertex">
-Use `-s` (`1K`, `2K`, `4K`, `8K`) and `-a` (14 ratios from `1:1` to `8:1` / `1:8`):
-
 ```bash
 imagine -p "a mountain range panorama at dawn" -s 2K -a 21:9
-imagine -p "an isometric city poster with tiny readable shop signs" -s 8K -t high -a 16:9
+imagine -p "isometric city poster with tiny shop signs" -s 8K -t high -a 16:9
 ```
 
-`8K` is `nb3` only; `flash-lite` supports `1K` only. See [Gemini provider](/docs/providers/gemini#sizes-and-aspect-ratios) for the full table.
+Pick `-s` from `1K`, `2K`, `4K`, or `8K`, and `-a` from 14 ratios. See [Gemini](/docs/providers/gemini#sizes-and-aspect-ratios) for the full table.
   </Tab>
   <Tab value="OpenAI">
-Use `-s` with `auto` (default), shorthand (`1K`, `2K`, `4K`), or any valid `WxH`:
-
 ```bash
 imagine -p "hero banner for a synthwave album" --provider openai -s 3840x2160 -q high -f banner.jpg
 imagine -p "vertical movie poster" --provider openai -s 1024x1536
 ```
 
-`-a` / `--aspect-ratio` is not valid on OpenAI. See [OpenAI provider](/docs/providers/openai#size-matrix) for custom `WxH` rules.
+Pick `-s` from `auto`, `1K`, `2K`, `4K`, or any valid `WxH`. See [OpenAI](/docs/providers/openai#size-matrix) for custom dimension rules.
   </Tab>
 </Tabs>
 
-## Output folders and filenames
+## Choose an output format
 
-Control where files land with `-o` / `--output` and `-f` / `--filename`:
-
-```bash
-# Default: timestamped PNG in the current directory
-imagine -p "a sunset"
-# -> ./generated_1_20261209_201500.png
-
-# Custom directory (created automatically if missing; ~ is expanded)
-imagine -p "a sunset" -o ~/renders/sunsets -f sunset.png
-# -> ~/renders/sunsets/sunset.png
-
-# Multiple images with -f add _1, _2, ... before the extension
-imagine -p "a sunset" -n 3 -o ./renders -f sunset.png
-# -> ./renders/sunset_1.png, ./renders/sunset_2.png, ./renders/sunset_3.png
-```
-
-An absolute path passed to `-f` (such as `-f /tmp/sunset.png`) writes directly to that path and ignores `-o`.
-
-### Several files from one output
-
-Nano Banana 3 (`nb3`) can return several files for a single requested image, such as a layer split, multiple cutouts, or a layered SVG with its PNG preview (`--svg`):
-
-- The first file keeps the resolved name (`layers.png` or `poster.svg`).
-- Additional files in a different format keep the same stem (`poster.svg` and `poster.png`).
-- Additional files in the same format get `_part2`, `_part3`, and so on (`layers.png`, `layers_part2.png`, `layers_part3.png`; with `-n > 1`, `layers_1_part2.png`).
-
-## Output formats
-
-The `-f` extension selects the output format. Any unrecognized extension falls back to `.png`.
+The extension on `-f` picks the image format:
 
 | Extension | Gemini / Vertex | OpenAI (API key) | OpenAI (ChatGPT sign-in) |
 |---|---|---|---|
-| `.png` (default) | PNG (`nb3` requests PNG; older models' JPEG is converted locally) | PNG from API | PNG from API |
-| `.jpg` / `.jpeg` | JPEG (`nb3` requests JPEG; older models converted locally at quality 95) | JPEG from API (supports `--compression 0-100`) | Converted locally from PNG at quality 95 |
-| `.webp` | Rejected before API call | WebP from API (supports `--compression 0-100`) | Rejected before API call |
+| `.png` (default) | PNG | PNG | PNG |
+| `.jpg` / `.jpeg` | JPEG | JPEG (supports `--compression`) | JPEG (converted locally) |
+| `.webp` | Not supported | WebP (supports `--compression`) | Not supported |
 
-## Prompts from files
+Any unrecognized extension falls back to `.png`.
 
-Pass any non-YAML/non-JSON file path to `-p` to read the prompt from disk (leading/trailing whitespace is trimmed; `~` is expanded):
+## Read a prompt from a file
+
+Hand `-p` a text or Markdown file to keep long prompts tidy:
 
 ```bash
 imagine -p prompts/hero.md -f hero.png
 ```
 
-To combine multiple prompt files and inline instructions, see [Composable prompts](/docs/guides/composable-prompts). To run many prompts from one file, see [Batch files](/docs/guides/batch-files). For the full flag list, see [imagine command reference](/docs/commands/imagine).
+To mix multiple prompt files and inline text, see [Composable prompts](/docs/guides/composable-prompts). To run many prompts at once, see [Batch files](/docs/guides/batch-files).
+
+## Good to know
+
+- **Multi-file outputs on Nano Banana 3:** requests like layer splits or `--svg` can return several files for one image. Different formats share the same stem (`poster.svg` and `poster.png`), while extra PNGs get numbered (`layers.png`, `layers_part2.png`).
+- **Batching speed:** OpenAI with an API key returns up to 10 images per HTTP call, so `-n 10` is one request. Gemini, Vertex, and OpenAI ChatGPT sign-in send one request per image in parallel.
+- For every flag, see the [`imagine` command reference](/docs/commands/imagine).

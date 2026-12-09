@@ -3,100 +3,54 @@ title: imagine completion
 description: Generate shell autocompletion scripts for bash, zsh, fish, nushell, and PowerShell.
 ---
 
-Generate a shell autocompletion script for `imagine` subcommands and flags.
-
-```bash
-imagine completion <bash|zsh|fish|nushell|powershell> [--no-descriptions]
-```
-
-## Subcommands
-
-| Subcommand | Shell |
-|---|---|
-| `imagine completion bash` | Bash (requires the `bash-completion` package) |
-| `imagine completion zsh` | Zsh |
-| `imagine completion fish` | Fish |
-| `imagine completion nushell` | Nushell |
-| `imagine completion powershell` | PowerShell |
-
-## Flags
-
-| Flag | Type | Default | Description |
-|---|---|---|---|
-| `--no-descriptions` | `bool` | `false` | Omit completion descriptions from generated scripts. |
-| `-h`, `--help` | `bool` | `false` | Show help for `completion` or a specific shell subcommand. |
-
-## Setup per shell
+Generate tab completion for bash, zsh, fish, nushell, or PowerShell. Pass `--no-descriptions` to omit flag descriptions.
 
 <Tabs items={['bash', 'zsh', 'fish', 'nushell', 'powershell']}>
   <Tab value="bash">
-Load in the current session:
-
 ```bash
+# Current session
 source <(imagine completion bash)
-```
 
-Install permanently (start a new shell afterward):
-
-```bash
-# Linux
+# Permanent (Linux)
 imagine completion bash > /etc/bash_completion.d/imagine
 
-# macOS (Homebrew bash-completion)
+# Permanent (macOS with Homebrew bash-completion)
 imagine completion bash > $(brew --prefix)/etc/bash_completion.d/imagine
 ```
   </Tab>
   <Tab value="zsh">
-Enable completions in `~/.zshrc` if not already enabled:
-
 ```bash
-echo "autoload -U compinit; compinit" >> ~/.zshrc
-```
-
-Load in the current session:
-
-```bash
+# Current session
 source <(imagine completion zsh)
-```
 
-Install permanently (start a new shell afterward):
-
-```bash
-# Linux
+# Permanent (Linux)
 imagine completion zsh > "${fpath[1]}/_imagine"
 
-# macOS (Homebrew)
+# Permanent (macOS with Homebrew)
 imagine completion zsh > $(brew --prefix)/share/zsh/site-functions/_imagine
 ```
   </Tab>
   <Tab value="fish">
-Load in the current session:
-
 ```bash
+# Current session
 imagine completion fish | source
-```
 
-Install permanently (start a new shell afterward):
-
-```bash
+# Permanent
 imagine completion fish > ~/.config/fish/completions/imagine.fish
 ```
   </Tab>
   <Tab value="nushell">
-Install permanently (start a new shell afterward):
-
 ```bash
 mkdir ($nu.data-dir | path join "vendor/autoload")
 imagine completion nushell | save -f ($nu.data-dir | path join "vendor/autoload/imagine.nu")
 ```
   </Tab>
   <Tab value="powershell">
-Load in the current session:
-
 ```powershell
+# Current session (add to $PROFILE to keep permanently)
 imagine completion powershell | Out-String | Invoke-Expression
 ```
-
-To persist across sessions, add that line to your PowerShell profile (`$PROFILE`).
   </Tab>
 </Tabs>
+
+Start a new shell after installing permanently.

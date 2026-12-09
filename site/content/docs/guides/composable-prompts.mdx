@@ -1,57 +1,26 @@
 ---
 title: Composable prompts
-description: Combine repeatable -p prompt files and inline instructions with --separator to build reusable style libraries.
+description: Repeat -p to mix reusable style files with one-off text and control how parts join together.
 ---
 
-`-p` / `--prompt` is repeatable. Each value resolves independently - an existing file path becomes its trimmed text, anything else stays literal text - and `imagine` joins them in order.
+Repeat `-p` to build one prompt out of smaller pieces:
 
 ```bash
 imagine -p prompts/style.md -p "Make it night time." -p prompts/lighthouse.md
 ```
 
-## How parts resolve
+Each `-p` resolves on its own. If it names an existing file, imagine reads and trims the file's contents; otherwise it uses the text as-is. Then it joins every piece in order with a blank line.
 
-For each `-p` value:
+Empty values like `-p ""` are skipped automatically, so passing optional shell variables like `-p "$EXTRA"` won't leave stray gaps.
 
-1. Tilde (`~`) is expanded.
-2. If the value points to an existing regular file, `imagine` reads it and trims leading/trailing whitespace. An empty prompt file is an error.
-3. If the path does not exist or is a directory, the value is used verbatim as prompt text.
-4. Empty `-p ""` values are skipped, so `-p "$EXTRA"` is safe in shell scripts when `$EXTRA` might be unset.
+## Build a reusable style library
 
-<Callout type="warn" title="Batch files cannot be concatenated">
-A `.yaml`, `.yml`, or `.json` file describes whole batch runs and must be passed as the sole `-p` argument. Combining a batch file with another `-p` fails with `batch file <path> cannot be combined with other -p values`. Inside a batch file, each entry's `prompt:` field accepts a list for the same composition behavior.
-</Callout>
-
-## Controlling the separator (`--separator`)
-
-By default, parts are joined by a blank line (`\n\n`). Use `--separator` to change the joining text. Escape sequences `\n`, `\t`, `\r`, and `\\` are interpreted so any shell can pass control characters cleanly.
-
-```bash
-# Bare divider token -> placed on its own line (\n---\n)
-imagine -p style.md -p subject.md --separator "---"
-
-# Padded separator -> kept inline exactly as written
-imagine -p "a ceramic mug" -p "soft morning window light" --separator " | "
-
-# Explicit newlines -> exact placement
-imagine -p a.md -p b.md --separator '\n=== SUBJECT ===\n'
-```
-
-Normalization rules:
-
-- A separator containing no newline and no leading/trailing whitespace (such as `---`) is wrapped in newlines (`\n---\n`), because bare divider tokens read as block separators.
-- Add surrounding spaces (`" | "`) or explicit `\n` escapes to control exact placement.
-- An empty separator (`--separator ""`) is rejected; a single space (`" "`) is the minimum so parts never weld together silently.
-
-## Building a style library
-
-Store reusable fragments in a directory and mix them per run or across scripts:
+Keep small prompt snippets in a folder and mix them per run:
 
 <Files>
   <Folder name="prompts" defaultOpen>
     <Folder name="styles" defaultOpen>
       <File name="editorial-photo.md" />
-      <File name="isometric-vector.md" />
       <File name="watercolor.md" />
     </Folder>
     <Folder name="lighting" defaultOpen>
@@ -62,8 +31,6 @@ Store reusable fragments in a directory and mix them per run or across scripts:
   </Folder>
 </Files>
 
-Mix and match fragments from the terminal:
-
 ```bash
 imagine \
   -p prompts/styles/editorial-photo.md \
@@ -73,14 +40,24 @@ imagine \
   -s 2K -a 4:5 -f espresso.png
 ```
 
-Or reuse the exact same fragments inside a [batch file](/docs/guides/batch-files#composing-a-prompt-from-parts), where relative prompt paths resolve against the batch file's directory:
+You can reuse the exact same files inside a [batch file](/docs/guides/batch-files#compose-prompts-inside-an-entry) by giving `prompt:` a list.
 
-```yaml title="catalog.yaml"
-espresso:
-  prompt:
-    - prompts/styles/editorial-photo.md
-    - prompts/lighting/golden-hour.md
-    - "A brass espresso machine on a travertine counter."
-    - prompts/negative-rules.md
-  aspect-ratio: "4:5"
+## Change how parts are joined
+
+By default, parts join with a blank line (`\n\n`). Use `--separator` to change that (`\n`, `\t`, `\r`, and `\\` escapes work in any shell):
+
+```bash
+# Bare divider -> placed on its own line (\n---\n)
+imagine -p style.md -p subject.md --separator "---"
+
+# Padded separator -> kept inline exactly as typed
+imagine -p "a ceramic mug" -p "soft morning window light" --separator " | "
+
+# Explicit newlines -> exact placement
+imagine -p a.md -p b.md --separator '\n=== SUBJECT ===\n'
 ```
+
+## Good to know
+
+- `--separator ""` is rejected; use at least a single space (`" "`) so words don't glue together.
+- A YAML or JSON batch file describes whole runs and can't be combined with another `-p`. Pass the batch file alone and use a `prompt:` list inside entries instead.

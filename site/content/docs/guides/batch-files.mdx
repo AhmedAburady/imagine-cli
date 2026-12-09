@@ -1,11 +1,11 @@
 ---
 title: Batch files
-description: Run many image jobs across multiple providers in parallel from one YAML or JSON file with up-front validation.
+description: Run many image jobs across multiple providers in parallel from one YAML or JSON file.
 ---
 
-Pass a `.yaml`, `.yml`, or `.json` file to `-p` to run multiple `imagine` jobs in parallel - different prompts, providers, models, and sizes in one command.
+Write your image jobs in a `.yaml`, `.yml`, or `.json` file and pass it to `-p`:
 
-```yaml title="batch.yaml"
+```yaml title="scenes.yaml"
 hero_shot:
   prompt: "A samurai at dusk, cinematic"
   provider: openai
@@ -19,102 +19,79 @@ product_photo:
 ```
 
 ```bash
-imagine -p batch.yaml -o ./out
+imagine -p scenes.yaml -o ./out
 ```
 
-```text
-╭───────────────┬──────────┬──────────────────────────────┬────────┬───────┬────────╮
-│ ENTRY         │ PROVIDER │ MODEL                        │ IMAGES │ TIME  │ STATUS │
-├───────────────┼──────────┼──────────────────────────────┼────────┼───────┼────────┤
-│ hero_shot     │ openai   │ gpt-image-2.5-flare          │ 1/1    │ 14.2s │ ok     │
-│ product_photo │ gemini   │ gemini-nano-banana-3         │ 3/3    │ 18.7s │ ok     │
-╰───────────────┴──────────┴──────────────────────────────┴────────┴───────┴────────╯
+When it finishes, imagine prints a summary of every entry:
 
-Done: 4 success, 0 failed across 2 entries (18.7s)
+| Entry | Provider | Model | Images | Time | Status |
+|---|---|---|---|---|---|
+| hero_shot | openai | gpt-image-2.5-flare | 1/1 | 14.2s | ok |
+| product_photo | gemini | gemini-nano-banana-3 | 3/3 | 18.7s | ok |
 
-Output: /abs/path/out
+Every entry runs in parallel and writes named files (`out/hero_shot.png`, `out/product_photo_1.png`, `out/product_photo_2.png`, `out/product_photo_3.png`). Before sending a single HTTP request, imagine validates every entry, model rule, reference path, and filename collision at once.
+
+## How the schema works
+
+Every key inside an entry is just the long name of a CLI flag. If `--aspect-ratio` works on the command line, `aspect-ratio:` works in the file. If `--quality` works on the command line, `quality:` works in the file.
+
+### Common keys (all providers)
+
+| Key | Type | Notes |
+|---|---|---|
+| `prompt` | string or list | **Required.** Prompt text, file path (resolved relative to the batch file), or list of parts. |
+| `separator` | string | Joins list `prompt:` parts. Defaults to CLI `--separator` (`\n\n`). |
+| `provider` | string | `gemini`, `vertex`, or `openai`. Overrides CLI `--provider` and config default. |
+| `output` | string | Output folder. Defaults to CLI `-o` (`.`). |
+| `filename` | string | Custom filename and format (`.png`, `.jpg`, `.webp`). Can't be paired with `replace`. |
+| `count` | int | `1` to `20`. Defaults to CLI `-n` (`1`). |
+| `input` | string or list | Reference image file(s) or folder(s) for edit mode. Set `input: []` to clear a CLI `-i`. |
+| `replace` | bool | Name output after the single `input:` file (`.png`). Can't be paired with `filename`. |
+| `embed-metadata` | bool | Embed generation tags in PNG output. Defaults to CLI `--embed-metadata`. |
+
+### Provider keys
+
+Provider keys match the flags on [Gemini / Vertex](/docs/providers/gemini#flags) (`model`, `size`, `aspect-ratio`, `grounding`, `thinking`, `image-search`, `background`, `svg`, `mask-file`) and [OpenAI](/docs/providers/openai#flags) (`model`, `size`, `quality`, `compression`, `moderation`, `background`). Interactive `mask: true` is rejected in batch mode; use `mask-file:` instead.
+
+## Share defaults on the command line
+
+Put settings shared by every entry on the command, and only write what differs inside each entry:
+
+```bash
+imagine -p scenes.yaml -o ./out -s 2K --max-parallel 5
 ```
 
-Files written: `out/hero_shot.png`, `out/product_photo_1.png`, `out/product_photo_2.png`, `out/product_photo_3.png`.
+- CLI flags become defaults; entry keys override them.
+- In a mixed-provider batch, a provider-specific CLI flag (like `--thinking high`) applies to entries whose provider supports it and skips the rest. If no entry supports it, validation fails.
+- Top-level `-r` is rejected in batch mode; set `replace: true` on individual entries.
 
-## When to use batch files
+## Name outputs with map form or list form
 
-Use a batch file when:
-
-- You want to generate many images with different prompts in one run.
-- You want to mix providers (`openai` for one entry, `gemini` or `vertex` for another) in one run.
-- You want version-controlled, replayable asset generation in scripts or CI.
-- A single CLI invocation would otherwise require many separate flag combinations.
-
-## How `-p` detects a batch file
-
-`imagine` inspects the file extension after expanding `~`:
-
-| Input to `-p` | Treated as |
-|---|---|
-| Existing `.yaml` / `.yml` file | YAML batch file |
-| Existing `.json` file | JSON batch file |
-| Any other existing file (`.txt`, `.md`, no extension) | Plain prompt file (contents become prompt text) |
-| Not an existing file path | Literal prompt text |
-
-A batch file must be the only `-p` argument; combining it with another `-p` fails validation with `batch file <path> cannot be combined with other -p values`. Inside the file, each entry's `prompt:` field still accepts a list of parts.
-
-## The schema rule
-
-Every key inside an entry is the long name of an `imagine` CLI flag. If `--quality` works on the command line, `quality:` works in YAML/JSON. If `--aspect-ratio` works on the command line, `aspect-ratio:` works in YAML/JSON.
+**Map form (recommended)** uses each entry's key as the output filename stem:
 
 ```yaml
-hero:
-  prompt: "..."          # -p / --prompt
-  provider: openai       # --provider
-  size: 1024x1024        # -s / --size
-  quality: high          # -q / --quality
-  count: 3               # -n / --count
-  output: ./out          # -o / --output
-  filename: hero.jpg     # -f / --filename
-  input: photo.png       # -i / --input
+hero_shot:
+  prompt: "A samurai at dusk"
+castle:
+  prompt: "Stone castle on a cliff"
+  filename: castle.jpg
 ```
 
-Unknown keys produce a validation error listing the common keys and the entry provider's supported keys. Using `name:` produces a dedicated hint explaining that the entry key itself is already the filename stem.
+Map keys must be bare stems with no dots (`hero_shot:`, not `hero_shot.png:`). Set `filename:` when you want `.jpg`, `.webp`, or a different name. Spaces and punctuation in keys are sanitized to underscores.
 
-## Common entry keys
-
-These keys work for every provider:
-
-| Key | Type | Required | Notes |
-|---|---|---|---|
-| `prompt` | string or list of strings | Yes | Prompt text or file path (`~` expanded; relative paths resolve against the batch file's directory; trimmed; must be non-empty). Non-existent paths are used literally. YAML `\|` block scalars work for multi-line prompts. A list concatenates parts in order. |
-| `separator` | string | No | Text joining a list `prompt:`. Defaults to CLI `--separator` (`\n\n`). Must be non-empty; a single space is the minimum. |
-| `provider` | string | No | `openai`, `gemini`, or `vertex`. Falls back to CLI `--provider`, then config default. |
-| `output` | string | No | Output folder (`~` expanded). Defaults to CLI `-o` (or `.`). |
-| `filename` | string | No | Output filename. Extension picks format (`.png`, `.jpg`, `.webp`). Mutually exclusive with `replace`. |
-| `count` | int | No | 1 to 20. Defaults to CLI `-n` (or `1`). With `count > 1`, filenames get `_1`, `_2`, ... suffixes. |
-| `input` | string or list of strings | No | Reference image file or folder, or list of them. Flips the entry into edit mode. `~` expanded; relative paths resolve from the current working directory. Set `input: []` to clear a CLI `-i` default for this entry. |
-| `replace` | bool | No | Use the input file's stem as the output filename (`.png`). Requires a single `input:` file. Mutually exclusive with `filename`. |
-| `embed-metadata` | bool | No | Embed prompt, model, provider, and reference paths into PNG output. Defaults to CLI `--embed-metadata`. |
-
-`input` accepts a single path or a list:
+**List form** works when you don't care about names or generate files programmatically:
 
 ```yaml
-single_ref:
-  prompt: "Make it winter"
-  input: photo.png
-
-multi_ref:
-  prompt: "Combine into a studio flat-lay"
-  input:
-    - lotion.png
-    - candle.png
-    - soap.png
-
-folder_ref:
-  prompt: "Match this style"
-  input: ~/photos/
+- prompt: "frame 1 of a sequence"
+- prompt: "frame 2 of a sequence"
+  filename: frame2.png
 ```
 
-### Composing a prompt from parts
+Without `filename:`, list entries fall back to timestamped `generated_{n}_{timestamp}.png` names. JSON supports both shapes too (top-level object or array; JSON objects sort keys alphabetically).
 
-`prompt:` accepts a list of strings. Each part resolves on its own (existing file path becomes its trimmed contents, anything else stays literal text), then the parts join in order - identical to repeating `-p` on the CLI. Relative file paths resolve against the batch file's directory, so entries can share prompt fragments stored beside the batch file. A `.yaml` or `.json` path inside `prompt:` is read as plain text and never treated as a nested batch.
+## Compose prompts inside an entry
+
+Give `prompt:` a list to join prompt files and inline instructions just like repeating `-p`:
 
 ```yaml
 hero:
@@ -122,304 +99,58 @@ hero:
     - style/watercolor.md
     - "A lighthouse on a cliff."
     - style/quality.md
-  provider: gemini
-
-dawn:
-  prompt: [style/watercolor.md, "Golden hour, long shadows."]
   separator: "---"
 ```
 
-`separator:` defaults to CLI `--separator` (`\n\n`). `\n`, `\t`, `\r`, and `\\` escapes are interpreted, and a separator with no newline and no surrounding whitespace is placed on its own line (`---` becomes `\n---\n`). Pad it (`" | "`) or include explicit newlines for exact placement. An empty separator is rejected.
+Relative prompt paths resolve from the batch file's folder, while `input:` and `output:` resolve from your current working directory. Multi-line inline prompts work with YAML's `|` block scalar.
 
-## Provider-private entry keys
+## Real-world examples
 
-Setting a key that the entry's resolved provider does not claim fails validation before any API call.
-
-### Gemini and Vertex
-
-Both read the same model table, so their keys and rules are identical (see [Gemini provider](/docs/providers/gemini) for details):
-
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `model` | string | `nb3` | `nb3` (`banana3`), `flash`, `pro`, `flash-lite` (`lite`), or full canonical ID. |
-| `size` | string | `1K` | `1K`, `2K`, `4K`, or `8K`. `8K` is `nb3` only; `flash-lite` accepts `1K` only. |
-| `aspect-ratio` | string | Auto | One of `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9`. |
-| `grounding` | bool | `false` | Google Search grounding. Not on `flash-lite`. |
-| `thinking` | string | Auto | `minimal`, `medium`, or `high`. Not on `pro`; `medium` is `nb3` and `flash` only. |
-| `image-search` | bool | `false` | Image Search grounding. `nb3` and `flash` only. |
-| `background` | string | `auto` | `auto`, `opaque`, `transparent`. `nb3` only; `transparent` requires PNG output. |
-| `svg` | bool | `false` | `nb3` only. Saves an editable layered `<stem>.svg` beside its PNG preview. Not with `grounding` or `image-search`. |
-| `mask-file` | string | (none) | `nb3` only. Opaque PNG mask matching the first `input:` image's exact dimensions (white = edit, black = keep). `size: 4K`/`8K`, `aspect-ratio`, and `svg` are refused. `mask: true` (interactive browser editor) is rejected in batch mode. |
-
-### OpenAI
-
-See [OpenAI provider](/docs/providers/openai) for size constraints and auth-method limits:
-
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `model` | string | `gpt-image-2.5-flare` | `flare` (`2.5`), `sunburst`, `image2` (`2`), full canonical ID, or dated snapshot. |
-| `size` | string | `auto` | `1K`, `2K`, `4K`, `auto`, or raw `WxH` (multiples of 16, max edge 3840, ratio up to 3:1, 655,360 to 8,294,400 pixels). |
-| `quality` | string | `auto` | `auto`, `low`, `medium`, `high`; plus `xhigh` and `max` on the 2.5 models with an API key. |
-| `compression` | int | `100` | `0` to `100`. Applies to `.jpg`/`.jpeg` and `.webp` outputs on the API-key route. |
-| `moderation` | string | `auto` | `auto` or `low`. |
-| `background` | string | `auto` | `auto`, `opaque`, `transparent`. `transparent` requires PNG or WebP output. |
-
-## Map form vs list form
-
-Both YAML and JSON batch files support two top-level shapes.
-
-### Map form (recommended)
-
-```yaml
-hero_shot:
-  prompt: "A samurai at dusk"
-castle:
-  prompt: "Stone castle on a cliff"
-```
-
-- **Map keys must be bare stems** with no dots or file extensions. `image1:` is valid; `image1.png:` is rejected. Use `filename: image1.jpg` if you need a non-PNG extension.
-- YAML preserves declaration order. JSON map form sorts keys alphabetically because Go's JSON decoder does not preserve object key order.
-
-### List form
-
-```yaml
-- prompt: "first frame"
-- prompt: "second frame"
-  filename: explicit.png
-```
-
-List entries are anonymous. The summary table labels them by 1-based index (`1`, `2`, ...). Without an explicit `filename:`, list entries use the same `generated_{n}_{YYYYMMDD_HHMMSS}.png` default as single-shot mode.
-
-Use map form when you want predictable named files without repeating `filename:`. Use list form when order matters or entries are generated programmatically.
-
-## Filename resolution and collisions
-
-Per entry, filenames resolve in this order:
-
-1. Entry `filename:` if set.
-2. Otherwise CLI `-f` if set.
-3. Otherwise (map form only) the entry's key sanitized into a filename stem.
-4. Otherwise (list form) `generated_{n}_{YYYYMMDD_HHMMSS}.png`.
-
-### Key sanitization
-
-When a map key becomes the filename stem:
-
-- Path separators (`/`, `\`) and reserved characters (`: * ? " < > |`) become `_`.
-- Whitespace runs collapse to a single `_`.
-- Leading and trailing `.` and `_` are trimmed.
-- An entry key made solely of stripped characters falls back to `entry`.
-
-### Extension rules
-
-| `filename:` extension | Output format |
-|---|---|
-| `.png` (or omitted / unrecognized) | PNG |
-| `.jpg` / `.jpeg` | JPEG |
-| `.webp` | WebP (OpenAI with API key only; rejected up front otherwise) |
-
-### Several files from one output
-
-A Nano Banana 3 (`nb3`) call can produce multiple files for one requested output (layer splits, cutouts, or `--svg` plus PNG preview). The first file keeps the resolved name; later files in a different format keep the stem (`hero.svg`, `hero.png`), and later files in the same format get `_part2`, `_part3`, ... (`hero.png`, `hero_part2.png`; with `count > 1`, `hero_1_part2.png`). The summary's `IMAGES` column counts requested outputs, not individual files.
-
-### Collision detection
-
-Before any HTTP call runs, `imagine` simulates every entry's output paths (including `count > 1` numbered outputs, resolved through symlinks, case-insensitively) and rejects clashes:
-
-```text
-filename collision: entry a and entry b both produce /abs/out/cover.png
-```
-
-When an entry uses a multi-file model (`nb3`), `imagine` also reserves:
-
-- Its stem across extensions (`hero.png` and `hero.jpg` collide because an SVG from either would write `hero.svg`).
-- Its `_part<k>` names (`hero_part2.png` collides with an `nb3` entry named `hero`).
-
-At write time, a run also maintains an in-memory registry so no output can ever overwrite a file written earlier in the same run (`not saved: <path> was already written by this run`). Subsequent runs still overwrite files from previous runs.
-
-## CLI flags as batch defaults
-
-CLI flags act as defaults for every entry; entry keys override them.
-
-```bash
-imagine -p batch.yaml -o ./out -n 3 -s 2K
-```
-
-Every entry inherits `output: ./out`, `count: 3`, and `size: 2K` unless it sets its own value.
-
-### Per-entry filtering for provider flags
-
-If you pass a provider-specific CLI flag on a mixed-provider batch (for example `--thinking high`), entries whose provider supports it inherit it, and entries whose provider does not support it silently skip it.
-
-If **no entry's provider** claims a CLI-set provider flag, validation fails before any request:
-
-```text
---thinking is not supported by any provider used in this batch (supported by: [gemini vertex])
-```
-
-### Common CLI flags in batch mode
-
-| CLI flag | Effect in batch mode |
-|---|---|
-| `-p file.yaml` | Triggers batch mode |
-| `-o ./out` | Default output folder |
-| `-n 3` | Default `count` |
-| `-f hero.png` | Default `filename` (rare in batch mode; multiple entries will collide) |
-| `-i ref.png` | Default `input` (clear per entry with `input: []`) |
-| `--provider gemini` | Default `provider` |
-| `--embed-metadata` | Default `embed-metadata` |
-| `--separator` | Default `separator` for list `prompt:` values |
-| `--max-parallel N` | Shared concurrency cap across all entries and images |
-| `-r` / `--replace` | Rejected at top level (`set replace: true per entry instead`) |
-
-## Validation
-
-`imagine` validates every entry before sending any HTTP call and reports all problems together:
-
-```text
-batch validation:
-  - entry hero: prompt is required
-  - entry castle: invalid --size "16K" (valid: 1K, 2K, 4K, 8K)
-  - entry villa: --thinking is not supported by model "gemini-3-pro-image" (supported by: [flash flash-lite nb3])
-  - filename collision: entry a and entry b both produce /tmp/out/cover.png
-```
-
-Checks performed up front:
-
-- Schema: unknown keys, type mismatches (`count: "three"`), enum values, numeric ranges (`count` 1 to 20, `compression` 0 to 100).
-- Required fields: non-empty `prompt:` on every entry.
-- Provider availability, credentials/secret resolution (cached once per provider), and output format support (such as `.webp`).
-- Model-level flag and size rules (`thinking` on `pro`, `8K` on non-`nb3`, `xhigh` on `image2`).
-- Cross-field rules (`filename` vs `replace`, single-file rule for `replace`, OpenAI `WxH` envelope, mask-file dimensions/opacity/EXIF).
-- Reference existence and supported image extensions for every `input:`.
-- Filename collisions across all entries and cross-entry CLI flag ownership.
-
-## Parallelism
-
-Batch runs parallelize across two axes:
-
-1. **Per entry:** every entry starts in its own goroutine simultaneously.
-2. **Per image:** each entry's `count:` splits by the provider's `MaxBatchN` (1 for Gemini, Vertex, and OpenAI ChatGPT sign-in; 10 for OpenAI API key).
-
-A batch with two Gemini entries at `count: 5` fires 10 parallel HTTP calls. The same batch on OpenAI (API key) fires 2 parallel calls returning 5 images each.
-
-There is no concurrency cap by default. Pass `--max-parallel N` to limit total in-flight provider HTTP calls using a shared sliding-window semaphore across every entry and image.
-
-## Output and exit codes
-
-When all entries finish, `imagine` prints a rounded summary table:
-
-```text
-╭───────────────┬──────────┬──────────────────────────────┬────────┬───────┬────────╮
-│ ENTRY         │ PROVIDER │ MODEL                        │ IMAGES │ TIME  │ STATUS │
-├───────────────┼──────────┼──────────────────────────────┼────────┼───────┼────────┤
-│ hero_shot     │ openai   │ gpt-image-2.5-flare          │ 1/1    │ 14.2s │ ok     │
-│ product_photo │ gemini   │ gemini-nano-banana-3         │ 2/3    │ 18.7s │ partial│
-│ failed_one    │ openai   │ gpt-image-2.5-flare          │ 0/1    │  3.1s │ failed │
-╰───────────────┴──────────┴──────────────────────────────┴────────┴───────┴────────╯
-
-product_photo - 1 failure(s):
-  Image 3: 503 service unavailable
-
-failed_one - 1 failure(s):
-  Image 1: invalid prompt: content policy violation
-
-Done: 3 success, 2 failed across 3 entries (18.7s)
-
-Output: /abs/path/out
-```
-
-- `ok`: every requested image succeeded.
-- `partial`: some images succeeded and some failed (highlighted in amber on TTY).
-- `failed`: no images succeeded (highlighted in muted mauve on TTY).
-- When entries write to different output folders, the footer prints `Output: per-entry folders`.
-- Exit code is `0` when all images succeed, and `1` if validation fails or any image fails.
-
-## Complete examples
-
-### Homogeneous batch
-
-```yaml title="scenes.yaml"
-city:
-  prompt: "Cyberpunk city at night, neon reflections"
-  size: 2K
-  aspect-ratio: "16:9"
-
-forest:
-  prompt: "Misty forest at dawn, volumetric god rays"
-  size: 2K
-  aspect-ratio: "16:9"
-
-interior:
-  prompt: "Cozy library, warm lighting, leather chairs"
-  size: 2K
-  aspect-ratio: "4:3"
-```
-
-```bash
-imagine -p scenes.yaml --provider gemini -o ./scenes
-```
-
-### Mixed providers
-
+<Tabs items={['Mixed providers', 'Edit mode', 'JSON']}>
+  <Tab value="Mixed providers">
 ```yaml title="mixed.yaml"
-photoreal_product:
-  prompt: "Product shot of a mechanical watch on dark marble"
+watch:
+  prompt: "Studio shot of a mechanical watch on dark marble"
   provider: openai
   size: 1024x1024
   quality: high
   filename: watch.jpg
 
-logo_iterations:
-  prompt: "Minimalist logo for a coffee shop"
-  provider: openai
-  count: 3
-  size: 1024x1024
-
-hero_banner:
+banner:
   prompt: "Mountain panorama at sunset, ultra-wide"
   provider: gemini
   model: pro
   size: 4K
   aspect-ratio: "21:9"
 
-with_search:
-  prompt: "Latest model of the Tesla Cybertruck, factory white"
+cybertruck:
+  prompt: "Latest Tesla Cybertruck in factory white"
   provider: gemini
   model: flash
   grounding: true
   image-search: true
 ```
-
-```bash
-imagine -p mixed.yaml -o ./out
-```
-
-### Edit mode per entry
-
-```yaml title="edits.yaml"
-seasons_winter:
-  prompt: "Make it deep winter, heavy snow"
+  </Tab>
+  <Tab value="Edit mode">
+```yaml title="seasons.yaml"
+town_winter:
+  prompt: "Make it deep winter with heavy snow"
   input: ./source/town.png
-  filename: town_winter.png
 
-seasons_spring:
-  prompt: "Make it spring, cherry blossoms"
+town_spring:
+  prompt: "Make it spring with cherry blossoms"
   input: ./source/town.png
-  filename: town_spring.png
 
-product_set:
-  prompt: "Combine these into a single gift basket"
+gift_basket:
+  prompt: "Combine these items into a single gift basket"
   provider: openai
   input:
     - ./refs/lotion.png
     - ./refs/candle.png
     - ./refs/soap.png
-  filename: basket.png
 ```
-
-### JSON format
-
+  </Tab>
+  <Tab value="JSON">
 ```json title="scene.json"
 {
   "hero": {
@@ -435,52 +166,12 @@ product_set:
   }
 }
 ```
+  </Tab>
+</Tabs>
 
-```bash
-imagine -p scene.json -o ./out
-```
+## Good to know
 
-JSON list form (a top-level array of objects) works the same way.
-
-### Multi-line prompts
-
-```yaml title="detailed.yaml"
-detailed:
-  prompt: |
-    A studio product photo of a vintage typewriter on weathered oak.
-    Soft window light from the upper left, warm tone.
-    Shallow depth of field, focus on the keys.
-    Dust motes visible in the light beam.
-  provider: openai
-  size: 1024x1024
-  quality: high
-```
-
-YAML `|` preserves line breaks; `>` folds them into spaces.
-
-## Errors and fixes
-
-| Error | Cause | Fix |
-|---|---|---|
-| `entry "foo.png": key must be a bare stem` | Map key contains a dot | Rename the key to `foo:` and set `filename: foo.png` if needed |
-| `entry hero: unknown key "name"` | Used `name:` instead of the map key | Remove `name:` and rename the entry key (or set `filename:`) |
-| `entry hero: prompt is required` | Missing `prompt:` or list with only empty strings | Add a non-empty prompt string or file path |
-| `entry hero: prompt: must be a string or a list of strings` | Non-string scalar or nested structure in `prompt:` | Quote the value or use a flat list of strings |
-| `entry hero: separator cannot be empty` | `separator: ""` or `--separator ""` | Use at least `" "`, or omit to keep `\n\n` |
-| `batch file scenes.yaml cannot be combined with other -p values` | Passed a batch file with another `-p` | Pass the batch file alone; use a list in `prompt:` inside entries |
-| `entry hero: unknown key(s) [bogus]` | Unrecognized key for that provider | Check the common and provider key tables above |
-| `entry hero: invalid --size "16K"` | Size not accepted by the provider | Use `1K`/`2K`/`4K`/`8K` on Gemini/Vertex, or valid OpenAI sizes |
-| `entry hero: --thinking is not supported by model "gemini-3-pro-image"` | Model does not support `thinking:` | Use `model: nb3` or `flash`, or remove `thinking:` |
-| `entry hero: --background is not supported by model "gemini-nano-banana-2.1"` | `background` and `svg` are `nb3` only | Set `model: nb3` or remove the key |
-| `entry hero: --background transparent needs a png output` | Transparent background with `.jpg` `filename:` | Use a `.png` filename (or `.webp` on OpenAI API key) |
-| `entry hero: --size 4K is not supported by model "gemini-3.1-flash-lite-image"` | `flash-lite` supports `1K` only | Remove `size:` or switch to `model: flash` / `nb3` |
-| `entry hero: --grounding is not supported by model "gemini-3.1-flash-lite-image"` | `flash-lite` has no Google Search grounding | Remove `grounding:` or switch models |
-| `entry hero: invalid --aspect-ratio "9:21"` | Ratio outside the 14 supported values | Pick one of the 14 supported ratios |
-| `entry hero: mask: true opens an interactive editor` | `mask: true` inside a batch file | Paint the mask interactively once or pass `mask-file:` |
-| `--thinking is not supported by any provider used in this batch` | CLI flag unclaimed by any entry's provider | Drop the flag or add an entry using a provider that supports it |
-| `filename collision: entry a and entry b both produce ...` | Two entries target the same path | Use distinct entry keys or `filename:` values |
-| `filename collision: entry b produces .../hero_part2.png` | Clashes with a reserved multi-file `_part` name | Rename the entry or its `filename:` |
-| `filename collision: entry a (hero.png) and entry b (hero.jpg) share a name` | Same stem with a multi-file `nb3` entry | Give the entries distinct stems |
-| `--replace is not allowed in batch mode` | Top-level `-r` used with a batch file | Set `replace: true` on individual entries instead |
-| `reference path does not exist: ...` | `input:` path not found | Check the path (`~` expands; relative paths resolve from cwd) |
-| `count must be between 1 and 20 (got 25)` | `count:` out of range | Keep `count:` between 1 and 20, or split across entries |
+- **Concurrency:** every entry starts together, and `count:` fans out in parallel. Add `--max-parallel N` to cap total in-flight HTTP calls.
+- **Collisions:** duplicate output paths fail before any call. For Nano Banana 3 entries, imagine also reserves that stem across extensions and `_part` names.
+- **Exit code:** `0` when all images succeed, `1` if validation fails or any image fails.
+- Hitting a batch error? See [Troubleshooting](/docs/troubleshooting#batch-files).

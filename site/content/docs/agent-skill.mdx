@@ -1,9 +1,9 @@
 ---
 title: AI agent skill
-description: Install the bundled imagine agent skill so coding agents know every provider, flag, size matrix, and batch rule.
+description: Install the bundled imagine skill so AI coding agents know every provider, flag, and batch rule.
 ---
 
-Install the bundled `imagine-cli` skill via the [`skills`](https://skills.sh) CLI so coding agents (Claude Code, Cursor, Cline, Codex, Amp, Gemini CLI, Copilot, and others) can use `imagine` accurately without guessing flags or schemas.
+Install the bundled skill via [`skills`](https://skills.sh) so agents like Claude Code, Cursor, Codex, and Gemini CLI can run imagine without guessing flags:
 
 <Tabs items={['bunx', 'npx', 'pnpm']}>
   <Tab value="bunx">
@@ -23,38 +23,20 @@ pnpm dlx skills add AhmedAburady/imagine-cli
   </Tab>
 </Tabs>
 
-The installer asks which agents you want to configure and symlinks the skill into each agent's skills directory. Once installed, prompts like "use imagine to generate a 2K cyberpunk banner" activate the skill automatically.
+The installer asks which agents you use and links the skill into their directories. After that, asking an agent to "use imagine to generate a 2K banner" triggers the skill automatically.
 
-## What the skill gives an agent
+## What the skill teaches an agent
 
-- **Automatic setup guidance:** checks whether `imagine` is on `PATH`, installs it via Homebrew, the install script, or `go install`, and registers providers non-interactively with flags (never hanging on interactive forms or browser OAuth).
-- **Provider-accurate flags and size matrices:** knows which models, aliases, sizes, aspect ratios, and flags belong to Gemini, Vertex AI, and OpenAI (including API-key vs ChatGPT sign-in limits).
-- **Batch file conventions:** uses map keys as filename stems, puts shared settings on the CLI instead of repeating them per entry, and follows the batch schema rules.
-- **Safety rules:** asks before generating when dimensions, count, or format are ambiguous, and never runs interactive browser tools (`--mask`, `providers add openai login`) unattended.
-- **Bundled reference files:** detailed config, Gemini/Vertex, OpenAI, and troubleshooting references shipped alongside the skill.
+- Installs imagine for your OS if it isn't on `PATH`, and configures providers with non-interactive flags.
+- Picks valid models, sizes, aspect ratios, and flags for whichever provider is active.
+- Writes clean batch files (map keys as filenames, shared defaults on the command).
+- Asks once when size, count, or format is ambiguous, and never runs interactive browser tools unattended.
 
 ## Machine-readable docs
 
-Agents and tools that fetch documentation over HTTP can read:
+Agents that read docs over HTTP can fetch:
 
-- **Full index:** `https://imagine-cli.com/llms.txt` lists every documentation page with its title, URL, and description.
-- **Markdown per page:** append `.md` to any documentation URL (for example `https://imagine-cli.com/docs/installation.md` or `https://imagine-cli.com/docs/guides/batch-files.md`).
+- `https://imagine-cli.com/llms.txt` for an index of every page
+- Any docs URL with `.md` appended (for example `https://imagine-cli.com/docs/guides/batch-files.md`)
 
-## Source location
-
-The skill lives in the repository at [`skills/imagine-cli/`](https://github.com/AhmedAburady/imagine-cli/tree/main/skills/imagine-cli):
-
-<Files>
-  <Folder name="skills/imagine-cli" defaultOpen>
-    <File name="SKILL.md" />
-    <Folder name="references" defaultOpen>
-      <File name="config.md" />
-      <File name="gemini.md" />
-      <File name="openai.md" />
-      <File name="troubleshooting.md" />
-    </Folder>
-    <Folder name="assets" defaultOpen>
-      <File name="config.example.yaml" />
-    </Folder>
-  </Folder>
-</Files>
+The skill source lives in [`skills/imagine-cli/`](https://github.com/AhmedAburady/imagine-cli/tree/main/skills/imagine-cli) in the repository.

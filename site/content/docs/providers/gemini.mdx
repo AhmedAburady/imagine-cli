@@ -1,148 +1,98 @@
 ---
 title: Gemini
-description: Models, aliases, sizes, aspect ratios, thinking, search grounding, transparent backgrounds, layered SVG, masks, and layer splits for Gemini.
+description: Nano Banana models, setup, sizes, aspect ratios, thinking, grounding, SVG, and layer splits on Gemini.
 ---
 
-The `gemini` provider calls Google's Gemini API directly (`generativelanguage.googleapis.com`) using an API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+Generate with Google's Nano Banana models directly through the Gemini API:
 
 ```bash
-imagine providers add gemini --api-key AIza-your-key
 imagine -p "an isometric brass lighthouse at dusk" -s 2K -a 16:9
 ```
 
-<Callout type="info" title="Paid tier required for image models">
-Nano Banana 3 (`nb3`), Nano Banana 2.1 (`flash`), and Nano Banana Pro (`pro`) have no Gemini API free tier. A free-tier key is rejected by the API; use a billed project or [Vertex AI](/docs/providers/vertex).
+## Setup
+
+Get an API key from [Google AI Studio](https://aistudio.google.com/app/apikey), then register it:
+
+```bash
+imagine providers add gemini --api-key AIza-your-key
+```
+
+Add `--store false` to keep requests out of Gemini API Logs and Datasets.
+
+<Callout type="info" title="Paid tier required">
+Nano Banana 3, Nano Banana 2.1, and Nano Banana Pro have no Gemini API free tier. Use a billed Google AI Studio project or [Vertex AI](/docs/providers/vertex).
 </Callout>
 
-## Models and aliases
+## Models
 
-Omit `-m` to use the default (`nb3`). `-m` accepts any alias or full canonical ID.
+Omit `-m` to use Nano Banana 3 (`nb3`). You can pass any alias or full model ID.
 
-| Alias | Canonical ID | Sizes | Thinking | Grounding | Notes |
+| Alias | Model ID | Sizes | Thinking (`-t`) | Search | Best for |
 |---|---|---|---|---|---|
-| `nb3`, `banana3` | `gemini-nano-banana-3` | `1K`, `2K`, `4K`, `8K` | `minimal`, `medium`, `high` | `-g`, `-I` | **Default.** Most precise edits; supports `--background`, `--svg`, `--mask`, `--mask-file`, layer splits, and `imagine upscale`. |
-| `flash` | `gemini-nano-banana-2.1` | `1K`, `2K`, `4K` | `minimal`, `medium`, `high` | `-g`, `-I` | Fast and lower-cost generation and editing. |
-| `pro` | `gemini-3-pro-image` | `1K`, `2K`, `4K` | None | `-g` only | Studio-quality text and layouts. Rejects `-t` and `-I`. |
-| `flash-lite`, `lite` | `gemini-3.1-flash-lite-image` | `1K` only | `minimal`, `high` | None | Fastest and cheapest (Nano Banana 2 Lite). Rejects `-s 2K`/`4K`/`8K`, `-t medium`, `-g`, and `-I`. |
-
-Deprecated IDs (`gemini-3.1-flash-image`, `gemini-3-pro-image-preview`, `gemini-3.1-flash-image-preview`, `gemini-2.5-flash-image`) are rejected locally; use the models above.
+| `nb3`, `banana3` | `gemini-nano-banana-3` | `1K`, `2K`, `4K`, `8K` | `minimal`, `medium`, `high` | `-g`, `-I` | **Default.** Most precise edits, 8K, transparent PNGs, SVG, masks, upscale. |
+| `flash` | `gemini-nano-banana-2.1` | `1K`, `2K`, `4K` | `minimal`, `medium`, `high` | `-g`, `-I` | Fast, lower-cost generation and editing. |
+| `pro` | `gemini-3-pro-image` | `1K`, `2K`, `4K` | None | `-g` | Studio-quality text and layouts. |
+| `flash-lite`, `lite` | `gemini-3.1-flash-lite-image` | `1K` | `minimal`, `high` | None | Fastest and cheapest drafts. |
 
 ## Flags
 
-All Gemini flags are shared identically with [Vertex AI](/docs/providers/vertex).
+Shared identically with [Vertex AI](/docs/providers/vertex).
 
-| Flag | Long | Values | Default | Model rules |
-|---|---|---|---|---|
-| `-m` | `--model` | `nb3`, `flash`, `pro`, `flash-lite`, or full ID | `nb3` | All models |
-| `-s` | `--size` | `1K`, `2K`, `4K`, `8K` | `1K` | `8K`: `nb3` only; `flash-lite`: `1K` only |
-| `-a` | `--aspect-ratio` | 14 ratios (see below) | Auto | All models |
-| `-g` | `--grounding` | bool | `false` | `nb3`, `flash`, `pro` (not `flash-lite`) |
-| `-t` | `--thinking` | `minimal`, `medium`, `high` | Model default | Not on `pro`; `medium` is `nb3` and `flash` only |
-| `-I` | `--image-search` | bool | `false` | `nb3` and `flash` only |
-| | `--background` | `auto`, `opaque`, `transparent` | `auto` | `nb3` only; `transparent` needs PNG output |
-| | `--svg` | bool | `false` | `nb3` only; cannot combine with `-g`, `-I`, `--mask`, or `--mask-file` |
-| | `--mask` | bool | `false` | `nb3` only; interactive browser editor |
-| | `--mask-file` | path | (none) | `nb3` only; binary PNG mask |
+| Flag | Values | Default | Rules |
+|---|---|---|---|
+| `-m`, `--model` | `nb3`, `flash`, `pro`, `flash-lite`, or full ID | `nb3` | All models |
+| `-s`, `--size` | `1K`, `2K`, `4K`, `8K` | `1K` | `8K`: `nb3` only; `flash-lite`: `1K` only |
+| `-a`, `--aspect-ratio` | 14 ratios (below) | Auto | All models |
+| `-t`, `--thinking` | `minimal`, `medium`, `high` | Auto | Not on `pro`; `medium`: `nb3` and `flash` only |
+| `-g`, `--grounding` | bool | `false` | Not on `flash-lite` |
+| `-I`, `--image-search` | bool | `false` | `nb3` and `flash` only |
+| `--background` | `auto`, `opaque`, `transparent` | `auto` | `nb3` only; `transparent` needs PNG |
+| `--svg` | bool | `false` | `nb3` only; not with `-g`, `-I`, or masks |
+| `--mask` / `--mask-file` | bool / path | off | `nb3` only; see [Edit images and masks](/docs/guides/edit#paint-only-part-of-an-image) |
 
 ## Sizes and aspect ratios
 
-Gemini uses resolution tiers (`1K`, `2K`, `4K`, `8K`) rather than exact pixel dimensions. Approximate targets:
+Pick a size tier (`1K` ~1024 px, `2K` ~2048 px, `4K` ~4096 px, `8K` ~67 MP on `nb3`) and any of 14 aspect ratios:
 
-- `1K`: ~1024 px on the long edge
-- `2K`: ~2048 px
-- `4K`: ~4096 px
-- `8K` (`nb3` only): ~67 MP (for example `8192x8192` at `1:1`, `10880x6120` at `16:9`)
+| Landscape / square | `nb3` 1K | Portrait | `nb3` 1K |
+|---|---|---|---|
+| `1:1` | `1024x1024` | `2:3` | `832x1248` |
+| `3:2` | `1248x832` | `3:4` | `864x1152` |
+| `4:3` | `1152x864` | `4:5` | `895x1120` |
+| `5:4` | `1120x895` | `9:16` | `756x1344` |
+| `16:9` | `1344x756` | `1:4` | `512x2048` |
+| `21:9` | `1493x640` | `1:8` | `352x2816` |
+| `4:1` / `8:1` | `2048x512` / `2816x352` | | |
 
-All 14 aspect ratios are accepted by every Gemini model (any other value, including `9:21`, is rejected locally before any HTTP call):
+Higher tiers scale each side by about 2x, 4x, and 8x (`8K` at `16:9` is `10880x6120`). Need exact pixels? Use [OpenAI](/docs/providers/openai).
 
-| Ratio | `nb3` 1K target | Shape |
-|---|---|---|
-| `1:1` | `1024x1024` | Square |
-| `3:2` | `1248x832` | Landscape |
-| `4:3` | `1152x864` | Landscape |
-| `5:4` | `1120x895` | Landscape |
-| `16:9` | `1344x756` | Widescreen |
-| `21:9` | `1493x640` | Ultrawide |
-| `4:1` | `2048x512` | Banner |
-| `8:1` | `2816x352` | Ultra-wide banner |
-| `2:3` | `832x1248` | Portrait |
-| `3:4` | `864x1152` | Portrait |
-| `4:5` | `895x1120` | Portrait |
-| `9:16` | `756x1344` | Vertical / story |
-| `1:4` | `512x2048` | Tall |
-| `1:8` | `352x2816` | Ultra-tall |
+## What is special on Gemini
 
-`nb3` scales each side by roughly 2x, 4x, and 8x for `2K`, `4K`, and `8K`. `pro` and `flash` use slightly different 1K pixel targets (for example `1376x768` at `16:9`) and stop at `4K`. Exact output dimensions are chosen by the API; use [OpenAI](/docs/providers/openai) if you need deterministic pixel dimensions.
+### Grounding and thinking
 
-## Thinking, grounding, and image search
-
-### Thinking (`-t`)
-
-Controls reasoning depth before image rendering (`minimal`, `medium`, `high`). Higher levels improve complex compositions, dense text, and multi-object layouts at the cost of extra latency and tokens. `pro` does not accept `-t`; `flash-lite` accepts `minimal` or `high` only.
+Pull live facts (`-g`) or reference images (`-I`) from Google Search, and turn up reasoning (`-t high`) for complex posters or tiny text:
 
 ```bash
 imagine -p "an isometric city poster with tiny readable shop signs" -s 8K -t high -a 16:9
-imagine -p "futuristic city skyline" -m flash -t medium
-```
-
-### Web and image search grounding (`-g`, `-I`)
-
-- `-g` / `--grounding` enables Google Search web grounding (`nb3`, `flash`, `pro`).
-- `-I` / `--image-search` enables Google Image Search grounding (`nb3`, `flash`).
-- Combine `-g -I` to ground on both web and image search at once.
-
-```bash
-imagine -p "current architecture of the Tokyo Skytree district" -g
-imagine -p "cat wearing a red knit hoodie" -I
 imagine -p "editorial diagram of a modern espresso boiler" -g -I -s 2K
 ```
 
-## Nano Banana 3 workflows
-
-### Transparent backgrounds (`--background`)
-
-Use `--background transparent` on `nb3` to generate RGBA PNGs with true transparency. Keep words like "white background" or "checkerboard" out of the prompt, and use a `.png` output filename (`.jpg`/`.jpeg` is rejected locally because JPEG has no alpha channel).
+### Transparent assets and layered SVG (`nb3`)
 
 ```bash
+# Transparent PNG (leave words like "white background" out of the prompt)
 imagine -p "a brass compass game icon" --background transparent -s 2K -f compass.png
-imagine -p "turn the brass into verdigris copper" -i compass.png --background transparent -f compass_copper.png
-```
 
-### Layered editable SVG (`--svg`)
-
-Pass `--svg` on `nb3` to save an editable layered SVG (with live `<text>` and `<g>` groups) alongside its PNG preview (`poster.svg` and `poster.png`):
-
-```bash
+# Editable layered SVG + PNG preview (saves poster.svg and poster.png)
 imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4 -f poster.png
 ```
 
-`--svg` cannot be combined with `-g`, `-I`, `--mask`, or `--mask-file`.
+### Layer splits and cutouts (`nb3`)
 
-### Layer splits, cutouts, and perception maps
+Ask for separate layers or cutouts in your prompt with `-i` (no flag needed). imagine saves every returned image as `layers.png`, `layers_part2.png`, and so on. See [Edit images and masks](/docs/guides/edit#split-an-image-into-layers).
 
-No extra flag is needed: pass `-i` and describe the outputs in the prompt. When one response returns multiple images, `imagine` saves every file (`layers.png`, `layers_part2.png`, `layers_part3.png`):
+## Good to know
 
-```bash
-# Layer split (3 to 6 full-canvas PNGs: background first, then transparent layers)
-imagine \
-  -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" \
-  -i photo.png -a 4:3 -t high -f layers.png
-
-# Multiple transparent cutouts
-imagine -p "Extract one transparent cutout for each object on the desk" -i desk.png --background transparent -f cutout.png
-```
-
-### Binary-mask editing (`--mask` and `--mask-file`)
-
-`nb3` supports painting regions in the browser (`--mask`) or supplying a PNG mask file (`--mask-file`). See [Edit images and masks](/docs/guides/edit#targeted-mask-editing-nb3-only) for the full workflow and base/mask validation limits.
-
-### Direct upscaling
-
-`imagine upscale` uses Nano Banana 3 (`2K`, `4K`, `8K`) with up to 14 inputs per API call. See [Upscale images](/docs/guides/upscale).
-
-## Output formats, batching, and logging
-
-- **Formats:** `.png` (default) and `.jpg`/`.jpeg`. `nb3` requests the format named by `-f` directly from the API; older models convert locally (JPEG encoded at quality 95; JPEG converted to PNG when `.png` is requested). `.webp` is rejected before any API call.
-- **Batching and timeouts:** `MaxBatchN = 1` (each image in `-n` runs in its own parallel request). Request timeout is 10 minutes to accommodate `4K`/`8K` renders, high thinking, layer splits, and layered SVG.
-- **Vision describe:** defaults to `gemini-4-neon` with `-e low|medium|high|xhigh` (default `medium`). Override in `config.yaml` with `providers.gemini.vision_model` or per run with `-m`.
-- **Logs opt-out (`store`):** set `providers.gemini.store: "false"` (or `--store false` in `imagine providers add gemini`) to keep generate, upscale, and describe calls out of Gemini API Logs and Datasets.
+- Gemini returns PNG (default) and JPEG; `.webp` is rejected before calling the API.
+- 4K/8K renders, high thinking, and SVG calls can take several minutes (timeout is 10 minutes).
+- `imagine describe` defaults to `gemini-4-neon`; `imagine upscale` uses Nano Banana 3.

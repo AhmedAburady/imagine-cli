@@ -1,70 +1,63 @@
 ---
 title: imagine
-description: Complete flag reference for the root imagine command across common, Gemini/Vertex, and OpenAI options.
+description: Flag reference for the root imagine command.
 ---
 
-Generate or edit images from a prompt, prompt files, or a YAML/JSON batch file. Running bare `imagine` with no `-p` (and no `--mask`) prints provider-aware help and exits `0`.
+Generate or edit images from a prompt, prompt files, or a batch file. Running bare `imagine` prints provider-aware help.
 
 ```bash
 imagine -p "a cyberpunk city at night" -n 2 -o ./out -f city.png
 imagine -p "make it winter" -i city.png -f city_winter.png
-imagine -p jobs.yaml -o ./out
+imagine -p scenes.yaml -o ./out
 ```
 
 ## Common flags
 
-Accepted by every provider:
-
-| Flag | Long | Type | Default | Description |
-|---|---|---|---|---|
-| `-p` | `--prompt` | `string[]` | (required unless `--mask`) | Prompt text, plain prompt file path, or sole YAML/JSON [batch file](/docs/guides/batch-files). Repeatable; parts join in order. |
-| | `--separator` | `string` | `\n\n` | Text joining repeated `-p` parts (`\n`, `\t`, `\r`, `\\` escapes interpreted). Cannot be empty. |
-| `-o` | `--output` | `string` | `.` | Output folder (`~` expanded; created if missing). Ignored if `-f` is absolute. |
-| `-f` | `--filename` | `string` | auto | Output filename; extension (`.png`, `.jpg`/`.jpeg`, `.webp`) picks format. With `-n > 1`, appends `_1`, `_2`, ... Mutually exclusive with `-r`. |
-| `-n` | `--count` | `int` | `1` | Number of images to generate (`1` to `20`). |
-| `-i` | `--input` | `string[]` | (none) | Reference image file or folder (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`), repeatable. Switches to edit mode; positional args accept shell-glob residuals. |
-| `-r` | `--replace` | `bool` | `false` | Name output after the single `-i` file's stem with `.png` extension. Requires one `-i` file (not a folder). Mutually exclusive with `-f`; rejected at top level in batch mode. |
-| | `--provider` | `string` | config default | Override the active provider (`gemini`, `vertex`, `openai`) for this run. |
-| | `--max-parallel` | `int` | `0` (unlimited) | Cap concurrent in-flight provider HTTP requests across `-n` and batch runs. |
-| | `--embed-metadata` | `bool` | `false` | Embed `prompt`, `model`, `provider`, and `reference_image` into PNG `iTXt` chunks. |
-| `-v` | `--version` | `bool` | `false` | Print `imagine <version>` and exit. |
-| `-h` | `--help` | `bool` | `false` | Print provider-aware help for the active provider and exit. |
+| Flag | Default | What it does |
+|---|---|---|
+| `-p`, `--prompt` | (required unless `--mask`) | Prompt text, file path, or sole YAML/JSON [batch file](/docs/guides/batch-files). Repeatable. |
+| `--separator` | `\n\n` | Joins repeated `-p` parts (`\n`, `\t`, `\r`, `\\` supported). |
+| `-o`, `--output` | `.` | Output folder (`~` expanded; ignored if `-f` is absolute). |
+| `-f`, `--filename` | auto | Output filename; extension picks format (`.png`, `.jpg`, `.webp`). Can't be paired with `-r`. |
+| `-n`, `--count` | `1` | Number of images (`1` to `20`). |
+| `-i`, `--input` | none | Reference image file or folder, repeatable. Switches to edit mode. |
+| `-r`, `--replace` | `false` | Name output after the single `-i` file's stem (`.png`). Can't be paired with `-f` or batch mode. |
+| `--provider` | config default | Override the active provider (`gemini`, `vertex`, `openai`). |
+| `--max-parallel` | `0` (unlimited) | Cap concurrent HTTP requests across `-n` and batch runs. |
+| `--embed-metadata` | `false` | Embed prompt, model, provider, and references in PNG output. |
+| `-v`, `--version` | `false` | Print `imagine <version>` and exit. |
+| `-h`, `--help` | `false` | Show help for the active provider. |
 
 ## Gemini and Vertex flags
 
-Claimed by `gemini` and `vertex` (rejected on `openai`). See [Gemini provider](/docs/providers/gemini) and [Vertex AI provider](/docs/providers/vertex) for model-level rules.
+See [Gemini](/docs/providers/gemini) and [Vertex AI](/docs/providers/vertex) for per-model rules.
 
-| Flag | Long | Type | Default | Description |
-|---|---|---|---|---|
-| `-m` | `--model` | `string` | `nb3` | `nb3` (`banana3`), `flash`, `pro`, `flash-lite` (`lite`), or full canonical ID. |
-| `-s` | `--size` | `string` | `1K` | `1K`, `2K`, `4K`, or `8K` (`8K`: `nb3` only; `flash-lite`: `1K` only). |
-| `-a` | `--aspect-ratio` | `string` | Auto | One of 14 ratios: `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9`. |
-| `-g` | `--grounding` | `bool` | `false` | Enable Google Search grounding (not on `flash-lite`). |
-| `-t` | `--thinking` | `string` | Auto | `minimal`, `medium`, or `high` (not on `pro`; `medium`: `nb3` and `flash` only). |
-| `-I` | `--image-search` | `bool` | `false` | Enable Image Search grounding (`nb3` and `flash` only). |
-| | `--background` | `string` | `auto` | `auto`, `opaque`, or `transparent` (`nb3` only; `transparent` requires PNG output). |
-| | `--svg` | `bool` | `false` | Also save an editable layered SVG beside its PNG preview (`nb3` only; not with `-g`, `-I`, `--mask`, or `--mask-file`). |
-| | `--mask` | `bool` | `false` | Open the local browser mask editor on the first `-i` image (`nb3` only; `-p` optional). |
-| | `--mask-file` | `string` | (none) | Apply an opaque binary PNG mask matching the first `-i` image's dimensions (`nb3` only; white = edit). |
+| Flag | Default | What it does |
+|---|---|---|
+| `-m`, `--model` | `nb3` | `nb3`, `flash`, `pro`, `flash-lite`, or full model ID. |
+| `-s`, `--size` | `1K` | `1K`, `2K`, `4K`, or `8K` (`8K`: `nb3` only; `flash-lite`: `1K` only). |
+| `-a`, `--aspect-ratio` | Auto | One of 14 aspect ratios (`1:1`, `16:9`, `21:9`, `8:1`, ...). |
+| `-g`, `--grounding` | `false` | Google Search grounding (not on `flash-lite`). |
+| `-t`, `--thinking` | Auto | `minimal`, `medium`, or `high` (not on `pro`; `medium`: `nb3` and `flash`). |
+| `-I`, `--image-search` | `false` | Image Search grounding (`nb3` and `flash` only). |
+| `--background` | `auto` | `auto`, `opaque`, or `transparent` (`nb3` only; PNG required for transparent). |
+| `--svg` | `false` | Save an editable layered SVG next to its PNG preview (`nb3` only). |
+| `--mask` | `false` | Open the local browser mask editor on the first `-i` image (`nb3` only). |
+| `--mask-file` | none | Apply a binary PNG mask to the first `-i` image (`nb3` only). |
 
 ## OpenAI flags
 
-Claimed by `openai` (rejected on `gemini` and `vertex`). See [OpenAI provider](/docs/providers/openai) for size constraints and ChatGPT sign-in limits.
+See [OpenAI](/docs/providers/openai) for size constraints and ChatGPT sign-in limits.
 
-| Flag | Long | Type | Default | Description |
-|---|---|---|---|---|
-| `-m` | `--model` | `string` | `flare` | `flare` (`2.5`), `sunburst`, `image2` (`2`), full canonical ID, or dated snapshot. |
-| `-s` | `--size` | `string` | `auto` | `auto`, `1K`, `2K`, `4K`, or raw `WxH` within OpenAI's envelope. |
-| `-q` | `--quality` | `string` | `auto` | `auto`, `low`, `medium`, `high`; `xhigh` and `max` on 2.5 models with an API key only. |
-| | `--compression` | `int` | `100` | `0` to `100` for `.jpg`/`.jpeg` and `.webp` outputs (API key only). |
-| | `--moderation` | `string` | `auto` | Content moderation level: `auto` or `low` (API key generate). |
-| | `--background` | `string` | `auto` | `auto`, `opaque`, or `transparent` (`transparent` requires `.png` or `.webp` output). |
+| Flag | Default | What it does |
+|---|---|---|
+| `-m`, `--model` | `flare` | `flare`, `sunburst`, `image2`, full ID, or dated snapshot. |
+| `-s`, `--size` | `auto` | `auto`, `1K`, `2K`, `4K`, or custom `WxH`. |
+| `-q`, `--quality` | `auto` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` (`xhigh`/`max`: 2.5 + API key). |
+| `--compression` | `100` | `0` to `100` for JPEG/WebP (API key only). |
+| `--moderation` | `auto` | `auto` or `low` (API key generate). |
+| `--background` | `auto` | `auto`, `opaque`, or `transparent` (PNG/WebP for transparent). |
 
 ## Subcommands
 
-- [`imagine providers`](/docs/commands/providers): inspect and configure providers
-- [`imagine describe`](/docs/commands/describe): analyze images with a vision model
-- [`imagine upscale`](/docs/commands/upscale): upscale images to 2K, 4K, or 8K
-- [`imagine metadata`](/docs/commands/metadata): read embedded PNG metadata
-- [`imagine version`](/docs/commands/version): print version, OS, and architecture
-- [`imagine completion`](/docs/commands/completion): generate shell autocompletion scripts
+[`providers`](/docs/commands/providers), [`describe`](/docs/commands/describe), [`upscale`](/docs/commands/upscale), [`metadata`](/docs/commands/metadata), [`version`](/docs/commands/version), [`completion`](/docs/commands/completion).
