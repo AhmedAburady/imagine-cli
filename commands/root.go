@@ -20,7 +20,7 @@
 //	upscale.go       — upscale subcommand
 //	describe.go      — describe subcommand shim
 //	metadata.go      — metadata subcommand (reads embedded PNG details)
-//	providers.go     — providers subcommand (list, use)
+//	providers.go     — providers subcommand (list, show, use)
 //	providers_add.go — providers add, from each provider's ConfigSchema
 //	version.go       — version subcommand
 package commands
