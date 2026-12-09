@@ -6,14 +6,46 @@
  */
 @import "@fontsource-variable/schibsted-grotesk";
 @import "@fontsource-variable/instrument-sans";
-@import "@fontsource-variable/jetbrains-mono";
+
+/* JetBrains Mono from its official release (public/fonts, OFL), not the
+   Fontsource package: Fontsource ships Latin, Cyrillic, Greek and Vietnamese
+   subsets only, and the site shows what imagine prints, box-drawing tables
+   and all. This is the one place the site differs from web/src/brand.css. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme inline {
   /* Schibsted Grotesk for display and every label; Instrument Sans for
      running text; JetBrains Mono for commands and sizes. */
   --font-heading: "Schibsted Grotesk Variable", system-ui, sans-serif;
   --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* The palette by name: fills for chips, regions and status, the same in
      both themes, always with ink (or white on violet) on top. */

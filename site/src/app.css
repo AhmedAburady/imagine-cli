@@ -14,3 +14,14 @@
 html {
   scrollbar-gutter: stable;
 }
+
+/* The landing page terminal's caret, blinking as a terminal's does. */
+@theme {
+  --animate-caret: caret 1.06s step-end infinite;
+
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+}

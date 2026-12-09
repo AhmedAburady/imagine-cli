@@ -1,18 +1,25 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { site } from "@/lib/shared";
+import { Agent } from "@/components/landing/agent";
+import { Batch } from "@/components/landing/batch";
+import { Edit } from "@/components/landing/edit";
+import { Finale } from "@/components/landing/finale";
+import { Footer } from "@/components/landing/footer";
+import { Hero } from "@/components/landing/hero";
+import { Providers } from "@/components/landing/providers";
 
 export const Route = createFileRoute("/")({ component: Home });
 
-/** Placeholder until the landing page design is approved in Paper. */
 function Home() {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-6 text-center">
-      <h1 className="font-heading text-5xl font-semibold">{site.name}</h1>
-      <p className="max-w-xl text-soft">{site.description}</p>
-      <Link to="/docs/$" params={{ _splat: "" }} className="underline">
-        Read the docs
-      </Link>
+    <main className="flex flex-col">
+      <Hero />
+      <Edit />
+      <Batch />
+      <Providers />
+      <Agent />
+      <Finale />
+      <Footer />
     </main>
   );
 }

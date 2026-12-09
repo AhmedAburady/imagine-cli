@@ -3,6 +3,7 @@ import {
   ErrorComponent,
   HeadContent,
   Scripts,
+  useLocation,
 } from "@tanstack/react-router";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 
@@ -27,6 +28,11 @@ export const Route = createRootRoute({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  // The landing page is drawn on the brand's dark palette, so it keeps the
+  // dark theme whatever the docs are set to (next-themes' forcedTheme).
+  const landing = useLocation({
+    select: (location) => location.pathname === "/",
+  });
   return (
     // Fumadocs' theme script sets the class on <html> before hydration, so
     // the server markup and the client's first render differ on purpose.
@@ -35,7 +41,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="flex min-h-svh flex-col">
-        <RootProvider theme={{ defaultTheme: "dark" }}>{children}</RootProvider>
+        <RootProvider
+          theme={{
+            defaultTheme: "dark",
+            forcedTheme: landing ? "dark" : undefined,
+          }}
+        >
+          {children}
+        </RootProvider>
         <Scripts />
       </body>
     </html>
