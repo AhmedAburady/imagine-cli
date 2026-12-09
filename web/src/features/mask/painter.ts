@@ -93,16 +93,19 @@ export class RegionLayer {
   }
 
   clear() {
+    this.settle();
     this.record({ x: 0, y: 0, data: this.read() });
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   undo() {
+    this.settle();
     const p = this.undoStack.pop();
     if (p) this.redoStack.push(this.swap(p));
   }
 
   redo() {
+    this.settle();
     const p = this.redoStack.pop();
     if (p) this.undoStack.push(this.swap(p));
   }
@@ -169,6 +172,13 @@ export class RegionLayer {
       y1: Math.max(b?.y1 ?? -Infinity, from.y + pad, y + pad),
     };
     this.last = { x, y };
+  }
+
+  // settle finishes a stroke still being drawn, so history changes (undo,
+  // redo, clear) apply after it rather than under it. The pointer then
+  // draws nothing more until it is lifted.
+  private settle() {
+    if (this.before) this.end();
   }
 
   // record adds a change to the history, dropping the oldest ones past the

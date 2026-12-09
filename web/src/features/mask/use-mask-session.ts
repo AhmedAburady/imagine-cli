@@ -70,7 +70,9 @@ export function useMaskSession({
       !q.state.data || q.state.data.state === "running" ? 1000 : false,
     refetchOnWindowFocus: false,
   });
-  const st = status.data;
+  // Read only while a run is followed: a reset submit leaves the query's
+  // last answer behind, and it says nothing about the next one.
+  const st = sent ? status.data : undefined;
   const results = useQuery({
     queryKey: ["mask", "results", round],
     enabled: st?.state === "ready",
@@ -165,8 +167,10 @@ export function useMaskSession({
     // files that failed to load load again. A run that failed in the CLI
     // starts a new round on the same image.
     tryAgain: () => {
-      if (refused || notTaken) submit.reset();
-      else if (results.error) void results.refetch();
+      if (refused || notTaken) {
+        queryClient.removeQueries({ queryKey: ["mask", "run", round] });
+        submit.reset();
+      } else if (results.error) void results.refetch();
       else next.mutate({ from: "same" });
     },
     startRound: (source: RoundSource) => next.mutate(source),
