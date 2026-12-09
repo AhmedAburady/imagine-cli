@@ -25,7 +25,7 @@ Load the `at3ch-app` skill (`.agents/skills/at3ch-app/SKILL.md`) before changing
 
 ## Commands
 
-`bun run dev` · `bun run check` · `bun run fix` · `bun run test` · `bun run build` · `bun run preview` · `just` lists every recipe. Bun is the package manager; `cf` and the Vite build run on Node, and the config loader refuses Bun. Load the `cf-cli` skill before running Cloudflare commands, and add no Wrangler file.
+`bun run dev` · `bun run check` · `bun run fix` · `bun run test` · `bun run build` · `bun run preview` (also `just site <recipe>` from the repo root; `just site` lists every recipe, in `site.just`). Bun is the package manager; `cf` and the Vite build run on Node, and the config loader refuses Bun. Load the `cf-cli` skill before running Cloudflare commands, and add no Wrangler file.
 
 ## Deploys
 
