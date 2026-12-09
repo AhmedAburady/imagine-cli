@@ -1,0 +1,37 @@
+name: Site
+
+# Checks imagine-cli.com on every pull request that touches it: format, lint,
+# types, the Worker's HTTP tests, and a deploy dry run. Deploys happen in
+# release.yml.
+
+on:
+  pull_request:
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: site/package.json
+      # cf and the Vite build run on Node; Bun only installs.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run test
+      - run: bun run build
+      - run: node_modules/.bin/cf deploy --prebuilt --dry-run
