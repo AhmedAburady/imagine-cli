@@ -66,7 +66,7 @@ Complex layer splits, 4K and 8K at `-t high`, and SVG can take several minutes; 
 
 Binary-mask edits change only the white area of a mask and keep the rest of the image (verified: pixels outside a mask change by about 0.3 of 255).
 
-- **For a person:** `imagine -i photo.png --mask`. The browser editor paints the regions and sends them, shows the result with a before/after slider, and can **Edit again** on it (round 2 saves `<name>_v2.png`, and so on) until **Done** or the tab is closed. Set `IMAGINE_NO_BROWSER=1` to print the URL instead of opening a browser.
+- **For a person:** `imagine -i photo.png --mask`. The browser editor paints the regions and sends them, shows the result with a before/after slider, and offers **Edit** on each saved file (round 2 saves `<name>_v2.png`, and so on) or **Edit the original** until **Done** or the tab is closed. Set `IMAGINE_NO_BROWSER=1` to print the URL instead of opening a browser.
 - **For scripts or an agent:** make a PNG mask the image's size (white = edit) and run `imagine -p "what to paint there" -i photo.png --mask-file mask.png`.
 - The output keeps the base image's exact size: `-s 4K`/`8K` and `-a` are refused. Upscale after with `imagine upscale`.
 - The base must be fully opaque and hold 256 to 4096 tiles of 32x32 px (about 512x512 to 2048x2048) at up to 8:1. A camera JPEG its EXIF data rotates is refused with `--mask-file`; re-save it upright, or use `--mask`, which handles the rotation.

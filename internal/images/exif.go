@@ -43,10 +43,13 @@ func tiffOrientation(t []byte) int {
 	default:
 		return 1
 	}
-	ifd := int(bo.Uint32(t[4:8]))
-	if ifd+2 > len(t) {
+	// Compared as uint64: on a 32-bit build a large offset would turn
+	// negative as an int and slip past the bound.
+	off32 := uint64(bo.Uint32(t[4:8]))
+	if off32+2 > uint64(len(t)) {
 		return 1
 	}
+	ifd := int(off32)
 	n := int(bo.Uint16(t[ifd : ifd+2]))
 	for e := 0; e < n; e++ {
 		off := ifd + 2 + e*12

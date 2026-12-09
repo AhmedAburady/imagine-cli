@@ -22,7 +22,6 @@ const (
 	// 8K takes a 2K-tier input: more than 2048 tiles of 32x32 px (partial
 	// tiles count), or a long side of at least 4096 px. 2048x1024 (exactly
 	// 2048 tiles) is refused; 2049x1024, 1500x1500 and 4096x512 pass.
-	tile           = 32
 	tiles8KMin     = 2048
 	longSide8KMin  = 4096
 	upscaleTaskAPI = "UPSCALE"
@@ -55,8 +54,7 @@ func CheckUpscale(w, h int, size string) error {
 }
 
 func reaches8K(w, h int) bool {
-	tiles := ((w + tile - 1) / tile) * ((h + tile - 1) / tile)
-	return tiles > tiles8KMin || max(w, h) >= longSide8KMin
+	return providers.Tiles(w, h) > tiles8KMin || max(w, h) >= longSide8KMin
 }
 
 // Upscale implements providers.Upscaler on the Gemini API.

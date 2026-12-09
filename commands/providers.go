@@ -164,6 +164,12 @@ func capabilityBadges(b providers.Bundle, registered bool) string {
 	if b.Vision != nil {
 		caps = append(caps, "describe")
 	}
+	if b.Upscale != nil {
+		caps = append(caps, "upscale")
+	}
+	if b.Mask != nil {
+		caps = append(caps, "mask")
+	}
 	return strings.Join(caps, "  ")
 }
 

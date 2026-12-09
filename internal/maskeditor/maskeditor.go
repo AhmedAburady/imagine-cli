@@ -35,10 +35,16 @@ var (
 const (
 	maxRegions    = 8
 	maxUploadSize = 256 << 20 // a 4.2 MP PNG base plus its masks, with room
+	maxMemory     = 32 << 20  // of an upload, held in memory; the rest spills to disk
+	maxJSONSize   = 4 << 10
 
-	// The page checks in every few seconds; this long without a request
-	// means its tab was closed.
-	pageTimeout = 15 * time.Second
+	// The page checks in every few seconds, but a browser slows the timers
+	// of a hidden tab to about once a minute; this long without a request
+	// means the tab is gone.
+	pageTimeout = 90 * time.Second
+	// A page that is unloading says so; unless it comes back within this
+	// (a reload does), it is gone.
+	leaveGrace = 5 * time.Second
 )
 
 // Config describes one editing session.
@@ -47,7 +53,6 @@ type Config struct {
 	Prompt   string           // -p, prefilled into the first region
 	Spec     *providers.MaskSpec
 	Provider string // gemini or vertex
-	Outputs  int    // -n
 }
 
 // Session is one open editor page.
@@ -62,13 +67,15 @@ type Session struct {
 	closeOnce sync.Once
 
 	mu       sync.Mutex
-	state    string // editing, running, done, failed, cancelled
+	state    string // editing, running, done, failed, cancelled, closed
 	errText  string
+	prompts  []string // the regions' prompts of the edit sent last
 	results  []string // absolute paths of the saved files
 	round    int      // 1 for the first edit, +1 per round after it
 	source   Source   // what this round edits
 	original images.Reference
 	lastSeen time.Time
+	leaving  time.Time // when the page said it was unloading
 }
 
 // Start opens the session's server; URL is the page to show.
@@ -147,7 +154,13 @@ func (s *Session) Wait(ctx context.Context) (*providers.MaskedEdit, error) {
 func (s *Session) gone() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.lastSeen.IsZero() && time.Since(s.lastSeen) > pageTimeout
+	if s.lastSeen.IsZero() {
+		return false
+	}
+	if !s.leaving.IsZero() && !s.lastSeen.After(s.leaving) && time.Since(s.leaving) > leaveGrace {
+		return true
+	}
+	return time.Since(s.lastSeen) > pageTimeout
 }
 
 // Finish reports the run to the page: the saved files, or what went wrong.
@@ -174,6 +187,7 @@ func (s *Session) routes() http.Handler {
 	mux.HandleFunc("GET /mask/status", s.handleStatus)
 	mux.HandleFunc("GET /mask/result/{i}", s.handleResult)
 	mux.HandleFunc("POST /mask/close", s.handleClose)
+	mux.HandleFunc("POST /mask/leave", s.handleLeave)
 	// Every request counts as the page checking in.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -190,7 +204,6 @@ type sessionInfo struct {
 	Model      string `json:"model"`
 	ModelName  string `json:"modelName"`
 	Provider   string `json:"provider"`
-	Outputs    int    `json:"outputs"`
 	MinTiles   int    `json:"minTiles"`
 	MaxTiles   int    `json:"maxTiles"`
 	MaxRatio   int    `json:"maxRatio"`
@@ -212,7 +225,6 @@ func (s *Session) handleSession(w http.ResponseWriter, _ *http.Request) {
 		Model:      s.cfg.Spec.Model,
 		ModelName:  s.cfg.Spec.ModelName,
 		Provider:   s.cfg.Provider,
-		Outputs:    max(s.cfg.Outputs, 1),
 		MinTiles:   s.cfg.Spec.MinTiles,
 		MaxTiles:   s.cfg.Spec.MaxTiles,
 		MaxRatio:   s.cfg.Spec.MaxRatio,
@@ -236,37 +248,58 @@ func (s *Session) handleAgain(w http.ResponseWriter, r *http.Request) {
 		From  Source `json:"from"`
 		Index int    `json:"index"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONSize)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("read the request: %w", err))
 		return
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.state != "done" && s.state != "failed" {
+	round, finished := s.round, s.state == "done" || s.state == "failed"
+	results := s.results
+	s.mu.Unlock()
+	if !finished {
 		writeError(w, http.StatusConflict, errors.New("the edit is not finished"))
 		return
 	}
+
+	var next images.Reference
 	switch body.From {
 	case SourceResult:
-		if body.Index < 0 || body.Index >= len(s.results) {
+		if body.Index < 0 || body.Index >= len(results) {
 			writeError(w, http.StatusBadRequest, fmt.Errorf("no result %d", body.Index))
 			return
 		}
-		loaded, err := images.Load(s.results[body.Index])
-		if err != nil || len(loaded) != 1 {
-			writeError(w, http.StatusInternalServerError, fmt.Errorf("read %s: %v", s.results[body.Index], err))
+		// Read outside the lock: the page's other requests keep flowing.
+		path := results[body.Index]
+		loaded, err := images.Load(path)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, fmt.Errorf("read %s: %w", path, err))
 			return
 		}
-		s.cfg.Image = loaded[0]
+		if len(loaded) != 1 {
+			writeError(w, http.StatusInternalServerError, fmt.Errorf("read %s: found %d images, want 1", path, len(loaded)))
+			return
+		}
+		next = loaded[0]
 	case SourceOriginal:
-		s.cfg.Image = s.original
+		next = s.original
 	case SourceSame:
 	default:
 		writeError(w, http.StatusBadRequest, fmt.Errorf("unknown source %q", body.From))
 		return
 	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.round != round || (s.state != "done" && s.state != "failed") {
+		writeError(w, http.StatusConflict, errors.New("the session moved on"))
+		return
+	}
+	if body.From != SourceSame {
+		s.cfg.Image = next
+	}
 	s.source = body.From
-	s.state, s.errText, s.results = "editing", "", nil
+	s.state, s.errText, s.prompts, s.results = "editing", "", nil, nil
 	s.round++
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -276,10 +309,12 @@ func (s *Session) handleAgain(w http.ResponseWriter, r *http.Request) {
 // base, mask0..maskN and prompt0..promptN, and checks them as a mask file
 // would be checked.
 func (s *Session) handleSubmit(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
+	if err := r.ParseMultipartForm(maxMemory); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("read the edit: %w", err))
 		return
 	}
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	base, err := formFile(r, "base")
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -327,9 +362,21 @@ func (s *Session) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.state = "running"
+	s.prompts = nil
+	for _, rg := range edit.Regions {
+		s.prompts = append(s.prompts, rg.Prompt)
+	}
 	s.mu.Unlock()
-	s.submitted <- edit
-	writeJSON(w, http.StatusAccepted, map[string]int{"regions": len(edit.Regions)})
+	// Wait takes it; if the CLI stopped waiting, the page hears why.
+	select {
+	case s.submitted <- edit:
+		writeJSON(w, http.StatusAccepted, map[string]int{"regions": len(edit.Regions)})
+	case <-s.closed:
+		writeError(w, http.StatusGone, ErrDone)
+	case <-s.cancelled:
+		writeError(w, http.StatusGone, ErrCancelled)
+	case <-r.Context().Done():
+	}
 }
 
 func (s *Session) handleCancel(w http.ResponseWriter, _ *http.Request) {
@@ -345,6 +392,7 @@ func (s *Session) handleCancel(w http.ResponseWriter, _ *http.Request) {
 type status struct {
 	State   string   `json:"state"`
 	Error   string   `json:"error,omitempty"`
+	Prompts []string `json:"prompts,omitempty"` // of the edit sent last, for a reloaded page
 	Results []result `json:"results,omitempty"`
 }
 
@@ -357,9 +405,9 @@ type result struct {
 
 func (s *Session) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
-	st := status{State: s.state, Error: s.errText}
+	st := status{State: s.state, Error: s.errText, Prompts: s.prompts}
 	for i, p := range s.results {
-		st.Results = append(st.Results, result{Name: filepath.Base(p), Path: p, Folder: displayDir(p), URL: fmt.Sprintf("/api/mask/result/%d", i)})
+		st.Results = append(st.Results, result{Name: filepath.Base(p), Path: p, Folder: displayDir(p), URL: fmt.Sprintf("/mask/result/%d", i)})
 	}
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, st)
@@ -388,7 +436,19 @@ func (s *Session) handleResult(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Session) handleClose(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	s.state = "closed"
+	s.mu.Unlock()
 	s.closeOnce.Do(func() { close(s.closed) })
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleLeave is the page unloading: a closed tab, or a reload that comes
+// straight back.
+func (s *Session) handleLeave(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	s.leaving = s.lastSeen
+	s.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
 }
 

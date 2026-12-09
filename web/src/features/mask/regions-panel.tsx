@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/brand/button";
-import { Button as IconButton } from "@/components/ui/button";
 import {
   Item,
   ItemActions,
@@ -46,6 +45,7 @@ interface RegionsPanelProps {
   maxRegions: number;
   phase: Phase;
   busy: boolean;
+  error?: string; // a Cancel or Try again that failed
   onSelect: (id: number) => void;
   onPrompt: (id: number, prompt: string) => void;
   onClear: (region: Region) => void;
@@ -106,8 +106,8 @@ export function RegionsPanel(p: RegionsPanelProps) {
             <SidebarGroupContent className="flex flex-col gap-2">
               {p.regions.length > 1 && (
                 <Note>
-                  Google takes one mask per edit, so the regions run in order,
-                  each on the last result: {p.regions.length} calls.
+                  The model takes one mask per edit, so the regions run in
+                  order, each on the last result: {p.regions.length} calls.
                 </Note>
               )}
               {p.base.scaled && (
@@ -127,6 +127,7 @@ export function RegionsPanel(p: RegionsPanelProps) {
       </SidebarContent>
 
       <SidebarFooter className="gap-2 p-4">
+        {p.error && <ActionError message={p.error} />}
         {p.phase.kind === "failed" && (
           <Item
             variant="outline"
@@ -187,7 +188,7 @@ export function RegionsPanel(p: RegionsPanelProps) {
                 variant="subtle"
                 size="lg"
                 className="flex-1"
-                disabled={!editing}
+                disabled={!editing || p.busy}
                 onClick={p.onCancel}
               >
                 Cancel
@@ -195,7 +196,7 @@ export function RegionsPanel(p: RegionsPanelProps) {
               <Button
                 size="lg"
                 className="flex-2"
-                disabled={!editing || !!missing}
+                disabled={!editing || !!missing || p.busy}
                 onClick={p.onGenerate}
               >
                 Generate
@@ -205,6 +206,23 @@ export function RegionsPanel(p: RegionsPanelProps) {
         )}
       </SidebarFooter>
     </>
+  );
+}
+
+export function ActionError({ message }: { message: string }) {
+  return (
+    <Item
+      variant="outline"
+      size="xs"
+      className="rounded-lg border-destructive/40"
+    >
+      <ItemMedia variant="icon" className="text-destructive">
+        <CircleAlert />
+      </ItemMedia>
+      <ItemContent>
+        <ItemDescription className="line-clamp-3">{message}</ItemDescription>
+      </ItemContent>
+    </Item>
   );
 }
 
@@ -317,7 +335,7 @@ function CardAction({
     <Tooltip>
       <TooltipTrigger
         render={
-          <IconButton
+          <Button
             variant="ghost"
             size="icon-sm"
             aria-label={label}

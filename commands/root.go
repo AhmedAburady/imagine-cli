@@ -61,7 +61,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			// exits 0. Short-circuit here to skip provider resolution
 			// and flag reads that would otherwise populate nil options.
 			// --mask asks for the prompt in the browser instead.
-			opts.PromptFromEditor = cmd.Flags().Changed("mask")
+			opts.PromptFromEditor = maskEditorRequested(cmd)
 			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
 				return nil
 			}

@@ -9,11 +9,13 @@ import (
 	_ "image/gif" // decoders CheckBase needs
 	_ "image/jpeg"
 	"image/png"
+	"math"
 	"os"
 
 	_ "golang.org/x/image/webp"
 
 	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/internal/paths"
 )
 
 // MaskedEdit is a binary-mask edit: each region's white pixels are redrawn
@@ -52,25 +54,33 @@ type MaskSpec struct {
 // Tiles counts the 32x32-px tiles of a w x h image, partial tiles included.
 func Tiles(w, h int) int { return ((w + 31) / 32) * ((h + 31) / 32) }
 
+// squareSide is the side of a square image of about this many tiles.
+func squareSide(tiles int) int { return int(math.Sqrt(float64(tiles))) * 32 }
+
 // CheckBase rejects a base image the API refuses: outside the size window,
-// too wide, or with transparent pixels.
+// too wide, or with transparent pixels. The size is read from the header
+// first, so an image too large to edit is never decoded.
 func (s *MaskSpec) CheckBase(base images.Reference) error {
 	if o := images.JPEGOrientation(base.Data); o > 1 {
 		return fmt.Errorf("its EXIF data rotates it (orientation %d), so a mask drawn on the file would not line up: re-save it upright, or paint the mask with --mask, which handles the rotation", o)
 	}
+	w, h, err := images.Dimensions(base)
+	if err != nil {
+		return err
+	}
+	switch tiles := Tiles(w, h); {
+	case tiles < s.MinTiles:
+		side := squareSide(s.MinTiles)
+		return fmt.Errorf("%dx%d is too small for a mask edit (at least about %dx%d)", w, h, side, side)
+	case tiles > s.MaxTiles:
+		side := squareSide(s.MaxTiles)
+		return fmt.Errorf("%dx%d is too large for a mask edit (at most about %dx%d, %.1f MP): scale it down, then upscale the result with imagine upscale", w, h, side, side, float64(s.MaxTiles)*1024/1e6)
+	case max(w, h) > min(w, h)*s.MaxRatio:
+		return fmt.Errorf("%dx%d is wider than the 1:%d to %d:1 a mask edit accepts", w, h, s.MaxRatio, s.MaxRatio)
+	}
 	img, _, err := image.Decode(bytes.NewReader(base.Data))
 	if err != nil {
 		return fmt.Errorf("read image: %w", err)
-	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	switch tiles := Tiles(w, h); {
-	case tiles < s.MinTiles:
-		return fmt.Errorf("%dx%d is too small for a mask edit (at least about 512x512)", w, h)
-	case tiles > s.MaxTiles:
-		return fmt.Errorf("%dx%d is too large for a mask edit (at most about 2048x2048, 4.2 MP): scale it down, then upscale the result with imagine upscale", w, h)
-	case max(w, h) > min(w, h)*s.MaxRatio:
-		return fmt.Errorf("%dx%d is wider than the 1:%d to %d:1 a mask edit accepts", w, h, s.MaxRatio, s.MaxRatio)
 	}
 	if !opaque(img) {
 		return errors.New("it has transparent pixels; a mask edit needs a fully opaque image")
@@ -84,7 +94,7 @@ func (s *MaskSpec) CheckMask(base, mask images.Reference) error {
 	if !bytes.HasPrefix(mask.Data, []byte("\x89PNG\r\n\x1a\n")) {
 		return errors.New("the mask must be a PNG")
 	}
-	m, err := png.Decode(bytes.NewReader(mask.Data))
+	cfg, err := png.DecodeConfig(bytes.NewReader(mask.Data))
 	if err != nil {
 		return fmt.Errorf("read mask: %w", err)
 	}
@@ -92,10 +102,15 @@ func (s *MaskSpec) CheckMask(base, mask images.Reference) error {
 	if err != nil {
 		return err
 	}
-	mb := m.Bounds()
-	if mb.Dx() != bw || mb.Dy() != bh {
-		return fmt.Errorf("the mask is %dx%d but the image is %dx%d; they must match", mb.Dx(), mb.Dy(), bw, bh)
+	// Sizes first: a mask of another size is never decoded.
+	if cfg.Width != bw || cfg.Height != bh {
+		return fmt.Errorf("the mask is %dx%d but the image is %dx%d; they must match", cfg.Width, cfg.Height, bw, bh)
 	}
+	m, err := png.Decode(bytes.NewReader(mask.Data))
+	if err != nil {
+		return fmt.Errorf("read mask: %w", err)
+	}
+	mb := m.Bounds()
 	if !opaque(m) {
 		return errors.New("the mask has transparent pixels; use black (keep) and white (edit) only")
 	}
@@ -130,6 +145,7 @@ func (s *MaskSpec) FileEdit(baseInput string, refs []images.Reference, maskPath,
 	if err := s.CheckBase(base); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", base.Path, err)
 	}
+	maskPath = paths.ExpandTilde(maskPath) // batch files are not shell-expanded
 	loaded, err := images.Load(maskPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("--mask-file: %w", err)

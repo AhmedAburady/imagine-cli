@@ -18,16 +18,19 @@ export type ChipTone = keyof typeof tones;
 export function Chip({
   tone = "neutral",
   tag,
+  title,
   className,
   children,
 }: {
   tone?: ChipTone;
   tag?: React.ReactNode;
+  title?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <span
+      title={title}
       className={cn(
         "inline-flex h-8 min-w-0 items-center gap-2 rounded-full pl-3 font-heading text-sm font-bold whitespace-nowrap",
         tag ? "pr-1" : "pr-3",

@@ -19,18 +19,20 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
+import { ActionError } from "./regions-panel";
 import type { Region, SavedFile } from "./types";
 
 interface ResultPanelProps {
   round: number;
   results: SavedFile[];
-  seconds: number;
+  seconds?: number;
   regions: Region[];
   history: SavedFile[];
   shown: number;
   onShow: (i: number) => void;
   finished: boolean;
   busy: boolean;
+  error?: string; // an Edit or Done that failed
   onEdit: (i: number) => void;
   onEditOriginal: () => void;
   onDone: () => void;
@@ -57,7 +59,8 @@ export function ResultPanel(p: ResultPanelProps) {
                   {p.round > 1 ? `Edit ${p.round} ready` : "Edit ready"}
                 </ItemTitle>
                 <ItemDescription>
-                  {changed} changed in {p.seconds} s
+                  {changed} changed
+                  {p.seconds !== undefined && ` in ${p.seconds} s`}
                 </ItemDescription>
               </ItemContent>
             </Item>
@@ -128,7 +131,8 @@ export function ResultPanel(p: ResultPanelProps) {
         )}
       </SidebarContent>
 
-      <SidebarFooter className="p-4">
+      <SidebarFooter className="gap-2 p-4">
+        {p.error && <ActionError message={p.error} />}
         {p.finished ? (
           <Item className="rounded-lg" variant="muted" size="sm">
             <ItemMedia variant="icon" className="text-signal">

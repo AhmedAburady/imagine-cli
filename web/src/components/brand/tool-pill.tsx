@@ -10,7 +10,7 @@ export function ToolPill({
   return (
     <div
       className={cn(
-        "bg-raised text-raised-foreground ring-raised-line flex items-center gap-1 rounded-xl p-1 ring-1",
+        "bg-raised text-raised-foreground ring-raised-line flex w-max items-center gap-1 rounded-xl p-1 ring-1",
         className,
       )}
       {...props}

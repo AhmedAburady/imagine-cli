@@ -38,13 +38,25 @@ func RunUpscale(ctx context.Context, up providers.Upscaler, inputs []images.Refe
 		defer close(params.Progress)
 	}
 
+	failAll := func(err error) GenerationOutput {
+		return GenerationOutput{
+			Results:      []GenerationResult{{Error: err}},
+			OutputFolder: params.OutputFolder,
+			Elapsed:      time.Since(start),
+		}
+	}
+	if len(params.Filenames) != len(inputs) {
+		return failAll(fmt.Errorf("%d output names for %d inputs", len(params.Filenames), len(inputs)))
+	}
+	// One absolute -f names its own folder; split it so the results table
+	// shows the file name and the folder line shows where it went.
+	if len(params.Filenames) == 1 && filepath.IsAbs(params.Filenames[0]) {
+		params.OutputFolder = filepath.Dir(params.Filenames[0])
+		params.Filenames = []string{filepath.Base(params.Filenames[0])}
+	}
 	for _, name := range params.Filenames {
 		if err := os.MkdirAll(filepath.Dir(images.OutputPath(params.OutputFolder, name)), 0755); err != nil {
-			return GenerationOutput{
-				Results:      []GenerationResult{{Error: fmt.Errorf("failed to create output folder: %v", err)}},
-				OutputFolder: params.OutputFolder,
-				Elapsed:      time.Since(start),
-			}
+			return failAll(fmt.Errorf("failed to create output folder: %w", err))
 		}
 	}
 
@@ -75,6 +87,10 @@ func RunUpscale(ctx context.Context, up providers.Upscaler, inputs []images.Refe
 			dur := time.Since(t0)
 			if err != nil {
 				fail(err, dur)
+				return
+			}
+			if len(resp.Images) != len(chunk) {
+				fail(fmt.Errorf("the provider returned %d images for %d inputs", len(resp.Images), len(chunk)), dur)
 				return
 			}
 			for i, img := range resp.Images {

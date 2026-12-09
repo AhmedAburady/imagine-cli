@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/AhmedAburady/imagine-cli/api"
 	"github.com/AhmedAburady/imagine-cli/cli"
 	"github.com/AhmedAburady/imagine-cli/internal/images"
@@ -38,7 +40,6 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 		Prompt:   req.Prompt,
 		Spec:     bundle.Mask,
 		Provider: bundle.Info.Name,
-		Outputs:  params.NumImages,
 	})
 	if err != nil {
 		return err
@@ -135,4 +136,13 @@ func runError(out api.GenerationOutput) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// maskEditorRequested reports whether --mask is on: the one provider flag
+// that changes what the root command needs, since the editor asks for the
+// prompt in the browser instead of -p. Its value counts, not its presence,
+// so --mask=false still needs -p.
+func maskEditorRequested(cmd *cobra.Command) bool {
+	f := cmd.Flags().Lookup("mask")
+	return f != nil && f.Value.String() == "true"
 }

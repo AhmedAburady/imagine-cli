@@ -29,6 +29,9 @@ type Upscale struct {
 // NormalizeSize canonicalises -s against Sizes ("4k" -> "4K"); empty picks
 // the default.
 func (u *Upscale) NormalizeSize(size string) (string, error) {
+	if len(u.Sizes) == 0 {
+		return "", fmt.Errorf("upscaling with %s declares no sizes", u.Model)
+	}
 	if size == "" {
 		return u.Sizes[0], nil
 	}
@@ -37,6 +40,14 @@ func (u *Upscale) NormalizeSize(size string) (string, error) {
 		return "", fmt.Errorf("invalid --size %q for upscale (valid: %s)", size, strings.Join(u.Sizes, ", "))
 	}
 	return u.Sizes[i], nil
+}
+
+// CheckInput runs Check, when the provider declares one.
+func (u *Upscale) CheckInput(width, height int, size string) error {
+	if u.Check == nil {
+		return nil
+	}
+	return u.Check(width, height, size)
 }
 
 // Upscaler is implemented by providers that enlarge existing images without

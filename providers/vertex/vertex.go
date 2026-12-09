@@ -57,7 +57,7 @@ func (p *Provider) ConfigSchema() []providers.ConfigField {
 		{
 			Key:         "vision_model",
 			Title:       "Vision Model",
-			Description: "Model for `imagine describe` (multimodal Gemini 3 variants)",
+			Description: "Model for `imagine describe` (a multimodal Gemini model; default gemini-4-neon)",
 			Default:     DefaultVisionModel,
 		},
 	}

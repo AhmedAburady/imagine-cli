@@ -44,10 +44,11 @@ User set a flag that belongs to a different provider. Two fixes:
 
 Common cases:
 - `--grounding` / `-g` → Gemini / Vertex only.
-- `--image-search` / `-I` → Gemini / Vertex, `flash` only.
+- `--image-search` / `-I` → Gemini / Vertex, `nb3` and `flash` only.
 - `--thinking` / `-t` → Gemini / Vertex only.
 - `--quality` / `-q` → OpenAI only.
-- `--compression` / `--moderation` / `--background` → OpenAI only.
+- `--compression` / `--moderation` → OpenAI only.
+- `--background` → OpenAI, and Gemini / Vertex on `nb3` only.
 - `--aspect-ratio` / `-a` → Gemini / Vertex only. OpenAI takes raw `-s WxH` instead.
 
 ## `Number of images must be between 1 and 20`

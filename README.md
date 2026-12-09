@@ -4,7 +4,7 @@
 
 # Imagine-cli
 
-[![Go Version](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat&logo=go)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat&logo=go)](https://go.dev/)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/AhmedAburady/imagine-cli?include_prereleases)](https://github.com/AhmedAburady/imagine-cli/releases)
 
@@ -68,7 +68,7 @@ I built [banana-cli](https://github.com/AhmedAburady/banana-cli) first — a foc
 
 ### go install
 
-Requires Go 1.26 or later.
+Requires Go 1.27.5 or later.
 
 ```bash
 go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
@@ -285,7 +285,7 @@ Output:
 │ ENTRY             │ PROVIDER │ MODEL                      │ IMAGES │ TIME  │ STATUS │
 ├───────────────────┼──────────┼────────────────────────────┼────────┼───────┼────────┤
 │ hero              │ openai   │ gpt-image-2                │ 1/1    │ 14.2s │ ok     │
-│ panorama          │ gemini   │ gemini-nano-banana-3       │ 1/1    │ 18.7s │ ok     │
+│ panorama          │ gemini   │ gemini-3-pro-image         │ 1/1    │ 18.7s │ ok     │
 │ product_iterations│ openai   │ gpt-image-2                │ 3/3    │ 12.1s │ ok     │
 ╰───────────────────┴──────────┴────────────────────────────┴────────┴───────┴────────╯
 
@@ -439,7 +439,7 @@ imagine -p "cat wearing a hoodie" -I
 
 `--mask` opens a small editor in your browser on the `-i` image: paint the area to change, describe it, add more regions with their own prompts, and press Generate. The result shows in the page with a before/after slider (or the Before and After tabs) and is saved like any other output. Everything outside the painted area is kept.
 
-**Edit again** keeps going on the result: paint new regions on it and generate again. Each round saves its own file (`edited.png`, then `edited_v2.png`, `edited_v3.png`, ...), and the page lists the earlier ones. Press **Done** to finish; closing the tab ends the session too.
+Each saved file has **Copy path** and **Edit**: Edit keeps going on that result, so you paint new regions on it and generate again. **Edit the original** starts over on the image you opened. Each round saves its own file (`edited.png`, then `edited_v2.png`, `edited_v3.png`, ...), and the page lists the earlier ones. Press **Done** to finish; closing the tab ends the session too, and reloading it picks up where it was.
 
 ```bash
 imagine -i photo.png --mask                       # paint and describe in the browser
@@ -710,7 +710,7 @@ Key packages for provider authors:
 |---|---|
 | [`providers/flagspec`](providers/flagspec/) | Reflection-based flag DSL — declare flags as struct tags |
 | [`internal/transport`](internal/transport/) | Shared HTTP primitives: `PostJSON[R]`, auth injectors, `APIError`, base64 decode |
-| [`providers/providertest`](providers/providertest/) | Contract test harness — one-line `TestContract` runs 12 invariants |
+| [`providers/providertest`](providers/providertest/) | Contract test harness — one-line `TestContract` runs 14 invariants |
 | [`providers`](providers/) | Core interfaces: `Provider`, `Bundle`, `RequestLabeler`, `ResolvedModeler` |
 
 Files you **don't** edit when adding a provider: `commands/`, `cli/`, `api/`, `config/`, `cmd/imagine/main.go`. If a change there seems necessary, that's a framework gap worth an issue.

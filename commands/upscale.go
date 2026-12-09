@@ -33,7 +33,7 @@ func newUpscaleCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "upscale -i <image-or-folder> [flags]",
 		Short: "Upscale images to 2K, 4K or 8K without changing them",
-		Long: `Upscale existing images with Nano Banana 3, keeping their composition and aspect ratio.
+		Long: `Upscale existing images, keeping their composition and aspect ratio.
 There is no prompt: the model adds detail on its own.
 
 photo.png upscaled to 4K is saved as photo_4K.png in -o; -f picks the name when there
@@ -124,7 +124,7 @@ is one input. A folder upscales every image in it. 8K needs at least a 2K input.
 	f.StringVarP(&size, "size", "s", "", "Target size: 2K, 4K or 8K (default 2K; 8K needs at least a 2K input)")
 	f.StringVarP(&output, "output", "o", ".", "Output folder")
 	f.StringVarP(&filename, "filename", "f", "", "Output filename, one input only (.jpg gives JPEG; default <name>_<size>.png)")
-	f.StringVar(&providerName, "provider", "", "Override the active provider (gemini or vertex)")
+	f.StringVar(&providerName, "provider", "", fmt.Sprintf("Override the active provider (%s)", strings.Join(providers.ProvidersSupportingUpscale(), " or ")))
 	f.BoolVar(&embedMetadata, "embed-metadata", false, "Store the model and provider in the PNG")
 	f.IntVar(&maxParallel, "max-parallel", 0, "Cap concurrent provider calls (0 = unlimited)")
 	return cmd
@@ -161,7 +161,7 @@ func checkUpscaleInputs(refs []images.Reference, size string, spec *providers.Up
 	for _, ref := range refs {
 		w, h, err := images.Dimensions(ref)
 		if err == nil {
-			err = spec.Check(w, h, size)
+			err = spec.CheckInput(w, h, size)
 		}
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", ref.Path, err))

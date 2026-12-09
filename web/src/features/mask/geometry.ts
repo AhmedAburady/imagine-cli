@@ -11,6 +11,11 @@ export type Fit =
   | { ok: true; width: number; height: number; scaled: boolean }
   | { ok: false; reason: string };
 
+// squareSide is the side of a square image of about this many tiles.
+function squareSide(n: number): number {
+  return Math.floor(Math.sqrt(n)) * 32;
+}
+
 export function tiles(w: number, h: number): number {
   return Math.ceil(w / 32) * Math.ceil(h / 32);
 }
@@ -27,7 +32,7 @@ export function fitToLimits(w: number, h: number, limits: Limits): Fit {
   if (tiles(w, h) < limits.minTiles) {
     return {
       ok: false,
-      reason: `${w}x${h} is too small for a mask edit (at least about 512x512).`,
+      reason: `${w}x${h} is too small for a mask edit (at least about ${squareSide(limits.minTiles)}x${squareSide(limits.minTiles)}).`,
     };
   }
   if (tiles(w, h) <= limits.maxTiles) {
@@ -41,5 +46,9 @@ export function fitToLimits(w: number, h: number, limits: Limits): Fit {
     width = Math.floor(w * scale);
     height = Math.floor(h * scale);
   }
+  // Rounding both sides down can tip a shape at the ratio limit just past
+  // it; trim the long side back.
+  if (width > height * limits.maxRatio) width = height * limits.maxRatio;
+  if (height > width * limits.maxRatio) height = width * limits.maxRatio;
   return { ok: true, width, height, scaled: true };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { drawTinted, type RegionLayer, type Tool } from "./painter";
 
@@ -70,8 +70,20 @@ export function MaskStage({
     });
   };
 
-  useEffect(paint);
+  // Repaint when what is drawn changes, not on every render: the brush
+  // cursor re-renders on each pointer move.
+  const repaint = useEffectEvent(paint);
+  useEffect(() => repaint(), [base, regions, activeId, showMasks, revision]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  // A stroke ends on pointer up, and also when the browser takes the
+  // pointer away (a touch gesture, an OS dialog), so none stays armed.
+  const endStroke = () => {
+    if (!drawing.current || !active) return;
+    drawing.current = false;
+    active.layer.end();
+    onStrokeEnd();
+  };
 
   const toImage = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -127,11 +139,10 @@ export function MaskStage({
             active.layer.extend(p.x, p.y, size, tool);
             paint();
           }}
-          onPointerUp={() => {
-            if (!drawing.current || !active) return;
-            drawing.current = false;
-            active.layer.end();
-            onStrokeEnd();
+          onPointerUp={endStroke}
+          onPointerCancel={() => {
+            endStroke();
+            setCursor(null);
           }}
           onPointerLeave={() => setCursor(null)}
         />

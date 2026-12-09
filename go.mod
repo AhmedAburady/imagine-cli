@@ -2,6 +2,9 @@ module github.com/AhmedAburady/imagine-cli
 
 go 1.27.5
 
+// web/ is the browser UI (Bun); its node_modules ship stray .go files.
+ignore ./web
+
 require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.2.0

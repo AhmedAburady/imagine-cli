@@ -20,6 +20,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -49,7 +50,6 @@ const (
 // Server is one page's local server.
 type Server struct {
 	srv    *http.Server
-	ln     net.Listener
 	token  string
 	origin string // what the browser opens
 	hosts  []string
@@ -72,14 +72,18 @@ func Start(api http.Handler) (*Server, error) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	s := &Server{
-		ln:     ln,
 		token:  token,
 		origin: fmt.Sprintf("http://127.0.0.1:%d", port),
 		hosts:  []string{fmt.Sprintf("127.0.0.1:%d", port), fmt.Sprintf("localhost:%d", port)},
 	}
 	if dev := os.Getenv(EnvDevURL); dev != "" {
-		s.origin = strings.TrimSuffix(dev, "/")
-		s.hosts = append(s.hosts, strings.TrimPrefix(strings.TrimPrefix(s.origin, "http://"), "https://"))
+		u, err := url.Parse(dev)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			_ = ln.Close()
+			return nil, fmt.Errorf("%s must be an http(s) origin such as http://localhost:3000, not %q", EnvDevURL, dev)
+		}
+		s.origin = u.Scheme + "://" + u.Host
+		s.hosts = append(s.hosts, u.Host)
 	}
 
 	static, err := fs.Sub(dist, "dist")
@@ -103,11 +107,16 @@ func (s *Server) URL(route string) string {
 	return s.origin + route + "#token=" + s.token
 }
 
-// Close stops the server, letting in-flight requests finish briefly.
+// Close stops the server, letting in-flight requests finish briefly, then
+// dropping any still open.
 func (s *Server) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	return s.srv.Shutdown(ctx)
+	if err := s.srv.Shutdown(ctx); err != nil {
+		_ = s.srv.Close()
+		return err
+	}
+	return nil
 }
 
 // sameHost refuses requests addressed to any other host name: a page on
@@ -174,23 +183,32 @@ func newToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// OpenBrowser opens url in the default browser. It fails where there is no
-// browser to open (an SSH session, say); the caller prints the URL anyway.
-func OpenBrowser(url string) error {
+// OpenBrowser opens target, an http(s) URL, in the default browser. It
+// fails where there is no browser to open (an SSH session, say); the caller
+// prints the URL anyway.
+func OpenBrowser(target string) error {
 	if os.Getenv(EnvNoBrowser) != "" {
 		return fmt.Errorf("%s is set", EnvNoBrowser)
+	}
+	// Only a web page: the system opener would launch a file or an app too.
+	if u, err := url.Parse(target); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return fmt.Errorf("not a web address: %q", target)
 	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.Command("open", target)
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
 	default:
 		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 			return errors.New("no display to open a browser on")
 		}
-		cmd = exec.Command("xdg-open", url)
+		cmd = exec.Command("xdg-open", target)
 	}
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }() // the opener exits at once; reap it
+	return nil
 }

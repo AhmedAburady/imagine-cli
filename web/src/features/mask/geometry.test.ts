@@ -26,6 +26,16 @@ describe("fitToLimits", () => {
     expect(fit.width / fit.height).toBeCloseTo(4032 / 3024, 2);
   });
 
+  it("keeps a scaled shape at the ratio limit inside it", () => {
+    // Flooring both sides of 8000x1000 gives 5677x709, just past 8:1.
+    const fit = fitToLimits(8000, 1000, limits);
+    if (!fit.ok) throw new Error(fit.reason);
+    expect(Math.max(fit.width, fit.height)).toBeLessThanOrEqual(
+      Math.min(fit.width, fit.height) * limits.maxRatio,
+    );
+    expect(tiles(fit.width, fit.height)).toBeLessThanOrEqual(4096);
+  });
+
   it("refuses what no scaling fixes", () => {
     expect(fitToLimits(500, 400, limits)).toMatchObject({ ok: false });
     expect(fitToLimits(3000, 300, limits)).toMatchObject({ ok: false });

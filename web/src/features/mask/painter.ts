@@ -7,13 +7,12 @@ export type Tool = "brush" | "eraser";
 
 const HISTORY_LIMIT = 40;
 
-// Region fills, in the order regions are added: the brand palette, each
-// with the ink that reads on it.
+// Region tints, in the order regions are added: the brand palette.
 export const REGION_TONES = [
-  { color: "#ff7ad9", ink: "#0a0a0a" }, // pink
-  { color: "#3ee86b", ink: "#0a0a0a" }, // green
-  { color: "#dfff2e", ink: "#0a0a0a" }, // lime
-  { color: "#8b2cff", ink: "#ffffff" }, // violet
+  "#ff7ad9", // pink
+  "#3ee86b", // green
+  "#dfff2e", // lime
+  "#8b2cff", // violet
 ] as const;
 
 export class RegionLayer {

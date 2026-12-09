@@ -1,7 +1,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 
+import { Button } from "@/components/brand/button";
 import { type Theme, useTheme } from "@/components/theme-provider";
-import { Button } from "@/components/ui/button";
 
 const order: Theme[] = ["light", "dark", "system"];
 

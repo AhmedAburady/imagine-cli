@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Mark } from "@/components/brand/mark";
 import { StatusPill } from "@/components/brand/status";
@@ -25,9 +25,14 @@ import {
   fetchResult,
   fetchSession,
   fetchStatus,
+  leaveSession,
   type MaskSession,
+  type MaskStatus,
+  objectURL,
+  revokeObjectURLs,
   type RoundSource,
   startRound,
+  SubmitError,
   submitEdit,
 } from "./api";
 import { EditTools } from "./edit-tools";
@@ -54,60 +59,91 @@ import type {
   SavedFile,
 } from "./types";
 
+// What the page loads once per round. Nothing here changes behind the
+// page's back, so none of it refetches on focus: after Done the server is
+// gone, and a refetch would only turn the result into an error.
+const once = { staleTime: Infinity, refetchOnWindowFocus: false } as const;
+
 // MaskEditor is the page `imagine -i image.png --mask` opens.
 export function MaskEditor() {
   const session = useQuery({
     queryKey: ["mask", "session"],
     queryFn: fetchSession,
+    ...once,
   });
+  const round = session.data?.round;
   const base = useQuery({
-    queryKey: ["mask", "base", session.data],
+    queryKey: ["mask", "base", round],
     enabled: !!session.data,
+    ...once,
     queryFn: async (): Promise<Base> => {
       const s = session.data!;
       const { bitmap, width, height } = await loadBase(await fetchImage());
-      const fit = fitToLimits(width, height, s);
-      if (!fit.ok) throw new Error(fit.reason);
-      const { canvas, opaque } = renderBase(bitmap, fit.width, fit.height);
-      if (!opaque) {
-        throw new Error(
-          "The image has transparent pixels; a mask edit needs a fully opaque image.",
-        );
+      try {
+        const fit = fitToLimits(width, height, s);
+        if (!fit.ok) throw new Error(fit.reason);
+        const { canvas, opaque } = renderBase(bitmap, fit.width, fit.height);
+        if (!opaque) {
+          throw new Error(
+            "The image has transparent pixels; a mask edit needs a fully opaque image.",
+          );
+        }
+        return {
+          canvas,
+          src: objectURL(await toPNG(canvas)),
+          width: fit.width,
+          height: fit.height,
+          original: { width, height },
+          scaled: fit.scaled,
+        };
+      } finally {
+        bitmap.close();
       }
-      return {
-        canvas,
-        width: fit.width,
-        height: fit.height,
-        original: { width, height },
-        scaled: fit.scaled,
-      };
     },
+  });
+  // Where the round stands: a reloaded page picks up a run in flight, or
+  // its result, instead of starting over.
+  const initial = useQuery({
+    queryKey: ["mask", "status", round],
+    queryFn: fetchStatus,
+    enabled: !!session.data,
+    ...once,
   });
 
   // Files from earlier rounds; the editor remounts each round, this does not.
   const [history, setHistory] = useState<SavedFile[]>([]);
 
-  // Checking in tells the CLI the tab is still open; it stops waiting for
-  // another edit once the page goes quiet.
-  useQuery({
-    queryKey: ["mask", "heartbeat"],
-    queryFn: fetchStatus,
-    refetchInterval: 4000,
-    enabled: !!session.data,
-  });
+  // The editor owns its queries and object URLs: both go when it does, so
+  // a remount loads afresh instead of reading revoked URLs from the cache.
+  const queryClient = useQueryClient();
+  useEffect(
+    () => () => {
+      queryClient.removeQueries({ queryKey: ["mask"] });
+      revokeObjectURLs();
+    },
+    [queryClient],
+  );
 
-  if (session.isError || base.isError) {
+  // Unloading says so, so the CLI stops waiting for a closed tab at once;
+  // a reload checks in again straight away and carries on.
+  useEffect(() => {
+    window.addEventListener("pagehide", leaveSession);
+    return () => window.removeEventListener("pagehide", leaveSession);
+  }, []);
+
+  const error = session.error ?? base.error ?? initial.error;
+  if (error) {
     return (
       <Page>
         <div className="bg-stage flex flex-1 items-center justify-center p-6">
-          <Item variant="outline" className="rounded-lg max-w-md bg-background">
+          <Item variant="outline" className="max-w-md rounded-lg bg-background">
             <ItemMedia variant="icon" className="text-destructive">
               <CircleAlert />
             </ItemMedia>
             <ItemContent>
               <ItemTitle>The editor could not open</ItemTitle>
               <ItemDescription className="line-clamp-none">
-                {(session.error ?? base.error)?.message}
+                {error.message}
               </ItemDescription>
             </ItemContent>
           </Item>
@@ -115,7 +151,7 @@ export function MaskEditor() {
       </Page>
     );
   }
-  if (!session.data || !base.data) {
+  if (!session.data || !base.data || !initial.data) {
     return (
       <Page>
         <div className="bg-stage flex flex-1 items-center justify-center">
@@ -129,6 +165,7 @@ export function MaskEditor() {
       key={session.data.round}
       session={session.data}
       base={base.data}
+      initial={initial.data}
       history={history}
       onNextRound={(files) => setHistory((h) => [...files, ...h])}
     />
@@ -138,17 +175,22 @@ export function MaskEditor() {
 function Editor({
   session,
   base,
+  initial,
   history,
   onNextRound,
 }: {
   session: MaskSession;
   base: Base;
+  initial: MaskStatus;
   history: SavedFile[];
   onNextRound: (files: SavedFile[]) => void;
 }) {
-  const [regions, setRegions] = useState<Region[]>(() => [
-    makeRegion(1, base, session.prompt),
-  ]);
+  // A reloaded page knows the prompts it sent, not the strokes.
+  const [regions, setRegions] = useState<Region[]>(() =>
+    initial.prompts?.length
+      ? initial.prompts.map((p, i) => makeRegion(i + 1, base, p))
+      : [makeRegion(1, base, session.prompt)],
+  );
   const [activeId, setActiveId] = useState(1);
   const [tool, setTool] = useState<Tool>("brush");
   const [size, setSize] = useState(() =>
@@ -160,20 +202,19 @@ function Editor({
   // Layers are mutable canvases React can't see into, so what the history
   // buttons need is copied into state whenever a layer changes.
   const [can, setCan] = useState({ undo: false, redo: false });
-  const [cancelled, setCancelled] = useState(false);
   const [shown, setShown] = useState(0);
   const [view, setView] = useState<ResultView>("compare");
-  const [finished, setFinished] = useState(false);
   const queryClient = useQueryClient();
 
   const active = regions.find((r) => r.id === activeId) ?? regions[0];
   const maxBrush = Math.round(Math.max(base.width, base.height) * 0.25);
-  const touch = (layer = active.layer) => {
+  // The toolbar's history is always the active region's.
+  const touch = () => {
     setRevision((n) => n + 1);
     setPainted(
       Object.fromEntries(regions.map((r) => [r.id, !r.layer.isEmpty()])),
     );
-    setCan({ undo: layer.canUndo, redo: layer.canRedo });
+    setCan({ undo: active.layer.canUndo, redo: active.layer.canRedo });
   };
   const select = (id: number) => {
     setActiveId(id);
@@ -181,40 +222,67 @@ function Editor({
     if (layer) setCan({ undo: layer.canUndo, redo: layer.canRedo });
   };
 
-  // One flow from Generate to the results: send the masks, follow the CLI
-  // while it runs the edit, and fetch the saved files.
+  // The run's polling stops when the editor unmounts.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  // One flow from Generate to the results: send the masks (unless a
+  // reloaded page is picking up a run already sent), follow the CLI while
+  // it runs the edit, and fetch the saved files.
   const run = useMutation({
-    mutationFn: async (): Promise<RunResult> => {
+    mutationFn: async (resume: boolean): Promise<RunResult> => {
       const started = performance.now();
-      const masks = await Promise.all(
-        regions.map(async (r) => ({
-          mask: await r.layer.exportMask(),
-          prompt: r.prompt.trim(),
-        })),
-      );
-      // Measured now, while the strokes are what was sent.
-      const focus = changedAt(regions, base.width);
-      await submitEdit(await toPNG(base.canvas), masks);
+      let focus = 50;
+      if (!resume) {
+        const masks = await Promise.all(
+          regions.map(async (r) => ({
+            mask: await r.layer.exportMask(),
+            prompt: r.prompt.trim(),
+          })),
+        );
+        // Measured now, while the strokes are what was sent.
+        focus = changedAt(regions, base.width);
+        await submitEdit(await toPNG(base.canvas), masks);
+      }
       for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
         const st = await fetchStatus();
+        if (!alive.current) throw new Error("The editor closed.");
+        if (st.state === "running") {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          continue;
+        }
         if (st.state === "failed") {
           throw new Error(st.error ?? "The edit failed.");
         }
-        if (st.state !== "done") continue;
+        if (st.state !== "done") {
+          throw new Error(`The edit stopped: the session is ${st.state}.`);
+        }
         const results = await Promise.all(
           (st.results ?? []).map(async (r) => ({
             name: r.name,
             path: r.path,
             folder: r.folder,
-            src: URL.createObjectURL(await fetchResult(r.url)),
+            src: objectURL(await fetchResult(r.url)),
           })),
         );
-        const seconds = Math.round((performance.now() - started) / 1000);
+        const seconds = resume
+          ? undefined
+          : Math.round((performance.now() - started) / 1000);
         return { results, focus, seconds };
       }
     },
   });
+
+  // A reloaded page carries on from where the round is.
+  const resume = useEffectEvent(() => {
+    if (["running", "done", "failed"].includes(initial.state)) run.mutate(true);
+  });
+  useEffect(() => resume(), []);
 
   // Another round: the CLI swaps in the new image, and the page reloads the
   // session, which remounts the editor on it.
@@ -222,8 +290,30 @@ function Editor({
     mutationFn: async (source: RoundSource) => {
       await startRound(source);
       if (run.data) onNextRound(run.data.results);
-      await queryClient.invalidateQueries({ queryKey: ["mask"] });
+      await queryClient.invalidateQueries({ queryKey: ["mask", "session"] });
     },
+  });
+  const cancel = useMutation({ mutationFn: cancelEdit });
+  const done = useMutation({ mutationFn: closeSession });
+
+  const cancelled = cancel.isSuccess || initial.state === "cancelled";
+  const finished = done.isSuccess;
+  // An action that failed shows until the session ends.
+  const actionError =
+    cancelled || finished
+      ? undefined
+      : (cancel.error ?? done.error ?? again.error)?.message;
+
+  // Checking in tells the CLI the tab is still open. It keeps going in a
+  // hidden tab (the CLI would think it closed), and stops once the session
+  // has ended.
+  useQuery({
+    queryKey: ["mask", "heartbeat"],
+    queryFn: fetchStatus,
+    refetchInterval: 4000,
+    refetchIntervalInBackground: true,
+    enabled: !cancelled && !finished,
+    retry: false,
   });
 
   const phase: Phase = cancelled
@@ -238,24 +328,24 @@ function Editor({
   const editing = phase.kind === "editing";
 
   // Brush and eraser keys, brush size and history, as in image editors.
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.target instanceof HTMLTextAreaElement) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (e.shiftKey) active.layer.redo();
+      else active.layer.undo();
+      touch();
+    } else if (!mod && e.key === "b") setTool("brush");
+    else if (!mod && e.key === "e") setTool("eraser");
+    else if (!mod && e.key === "[") setSize((s) => Math.max(2, s - 4));
+    else if (!mod && e.key === "]") setSize((s) => Math.min(maxBrush, s + 4));
+  });
   useEffect(() => {
     if (!editing) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLTextAreaElement) return;
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) active.layer.redo();
-        else active.layer.undo();
-        touch();
-      } else if (!mod && e.key === "b") setTool("brush");
-      else if (!mod && e.key === "e") setTool("eraser");
-      else if (!mod && e.key === "[") setSize((s) => Math.max(2, s - 4));
-      else if (!mod && e.key === "]") setSize((s) => Math.min(maxBrush, s + 4));
-    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [editing]);
 
   const addRegion = () => {
     const r = makeRegion(Math.max(...regions.map((x) => x.id)) + 1, base);
@@ -276,7 +366,7 @@ function Editor({
         view={view}
         focus={phase.focus}
         result={phase.results[shown]}
-        original={originalSrc(base.canvas)}
+        original={base.src}
         width={base.width}
         height={base.height}
       />
@@ -290,7 +380,7 @@ function Editor({
         showMasks={showMasks}
         disabled={!editing}
         revision={revision}
-        onStrokeEnd={() => touch()}
+        onStrokeEnd={touch}
       />
     );
 
@@ -320,6 +410,7 @@ function Editor({
       />
     );
 
+  const busy = again.isPending || cancel.isPending || done.isPending;
   const sidebar =
     phase.kind === "done" ? (
       <ResultPanel
@@ -331,10 +422,11 @@ function Editor({
         shown={shown}
         onShow={setShown}
         finished={finished}
-        busy={again.isPending}
+        busy={busy}
+        error={actionError}
         onEdit={(index) => again.mutate({ from: "result", index })}
         onEditOriginal={() => again.mutate({ from: "original" })}
-        onDone={() => void closeSession().then(() => setFinished(true))}
+        onDone={() => done.mutate()}
       />
     ) : (
       <RegionsPanel
@@ -344,7 +436,8 @@ function Editor({
         painted={painted}
         maxRegions={session.maxRegions}
         phase={phase}
-        busy={again.isPending}
+        busy={busy}
+        error={actionError}
         onSelect={select}
         onPrompt={(id, prompt) =>
           setRegions((rs) =>
@@ -353,13 +446,19 @@ function Editor({
         }
         onClear={(r) => {
           r.layer.clear();
-          touch(r.layer);
+          touch();
         }}
         onRemove={removeRegion}
         onAdd={addRegion}
-        onCancel={() => void cancelEdit().then(() => setCancelled(true))}
-        onGenerate={() => run.mutate()}
-        onTryAgain={() => again.mutate({ from: "same" })}
+        onCancel={() => cancel.mutate()}
+        onGenerate={() => run.mutate(false)}
+        // A refused edit never left the editor: back to the strokes. A run
+        // that failed in the CLI starts a new round on the same image.
+        onTryAgain={() =>
+          run.error instanceof SubmitError
+            ? run.reset()
+            : again.mutate({ from: "same" })
+        }
       />
     );
 
@@ -376,7 +475,7 @@ function Editor({
     >
       <section className="bg-stage relative flex min-h-0 min-w-0 flex-1 flex-col p-6 pb-24">
         {stage}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2">
+        <div className="absolute bottom-6 left-1/2 no-scrollbar max-w-[calc(100%-2rem)] -translate-x-1/2 overflow-x-auto p-0.5">
           {toolbar}
         </div>
         {phase.kind === "running" && (
@@ -425,12 +524,10 @@ function Page({
 }
 
 function makeRegion(id: number, base: Base, prompt = ""): Region {
-  const tone = REGION_TONES[(id - 1) % REGION_TONES.length];
   return {
     id,
     prompt,
-    color: tone.color,
-    ink: tone.ink,
+    color: REGION_TONES[(id - 1) % REGION_TONES.length],
     layer: new RegionLayer(base.width, base.height),
   };
 }
@@ -447,15 +544,4 @@ function changedAt(regions: Region[], width: number): number {
     right = Math.max(right, span.right);
   }
   return right < 0 ? 50 : Math.round(((left + right) / 2 / width) * 100);
-}
-
-// originalSrc encodes the base once per canvas, for comparing.
-const originals = new WeakMap<HTMLCanvasElement, string>();
-function originalSrc(canvas: HTMLCanvasElement): string {
-  let src = originals.get(canvas);
-  if (!src) {
-    src = canvas.toDataURL("image/png");
-    originals.set(canvas, src);
-  }
-  return src;
 }

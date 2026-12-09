@@ -200,3 +200,42 @@ func TestWaitEnds(t *testing.T) {
 		t.Errorf("quiet page: %v, want ErrGone", err)
 	}
 }
+
+// A page that says it is leaving is gone after leaveGrace, unless it comes
+// back first, as a reload does.
+func TestLeave(t *testing.T) {
+	s := testSession(t)
+	post(t, s, "/mask/leave", "")
+	if s.gone() {
+		t.Fatal("gone at once after leaving")
+	}
+	s.mu.Lock()
+	s.leaving = s.leaving.Add(-leaveGrace - time.Second)
+	s.lastSeen = s.leaving
+	s.mu.Unlock()
+	if !s.gone() {
+		t.Error("not gone after the grace period")
+	}
+
+	s = testSession(t)
+	post(t, s, "/mask/leave", "")
+	s.mu.Lock()
+	s.leaving = s.leaving.Add(-leaveGrace - time.Second)
+	s.mu.Unlock()
+	post(t, s, "/mask/status", "") // the reloaded page checks in
+	if s.gone() {
+		t.Error("gone although the page came back")
+	}
+}
+
+// After Done, an edit is refused rather than queued for a Wait that has
+// returned.
+func TestSubmitAfterClose(t *testing.T) {
+	s := testSession(t)
+	post(t, s, "/mask/close", "")
+	base := pngBytes(t, 600, 500, image.Rectangle{})
+	spot := pngBytes(t, 600, 500, image.Rect(10, 10, 50, 50))
+	if rec := submit(t, s, base, [][]byte{spot}, []string{"x"}); rec.Code != http.StatusConflict {
+		t.Errorf("submit after close: %d, want 409", rec.Code)
+	}
+}

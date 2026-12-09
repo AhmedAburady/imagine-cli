@@ -30,10 +30,6 @@ export class ApiError extends Error {
   }
 }
 
-export function hasSession(): boolean {
-  return token !== "";
-}
-
 async function call(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -61,4 +57,14 @@ export async function getBlob(path: string): Promise<Blob> {
 
 export async function post(path: string, body?: BodyInit): Promise<Response> {
   return call(path, { method: "POST", body });
+}
+
+// beacon posts while the page unloads: keepalive lets the request outlive
+// the page, and unlike sendBeacon it can carry the bearer header.
+export function beacon(path: string): void {
+  void fetch(`/api${path}`, {
+    method: "POST",
+    keepalive: true,
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => {});
 }

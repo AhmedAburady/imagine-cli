@@ -45,10 +45,10 @@ export function SessionChips({
 }) {
   return (
     <>
-      <Chip tone="violet" tag={capitalize(provider)}>
+      <Chip tone="violet" tag={capitalize(provider)} className="shrink-0">
         {modelName}
       </Chip>
-      <Chip tone="pink" className="hidden sm:inline-flex">
+      <Chip tone="pink" title={file} className="hidden sm:inline-flex">
         {file}
       </Chip>
     </>

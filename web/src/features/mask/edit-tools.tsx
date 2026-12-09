@@ -37,7 +37,7 @@ interface EditToolsProps {
 // eraser, history, brush size and mask visibility.
 export function EditTools(p: EditToolsProps) {
   const key =
-    "h-5 min-w-5 rounded-sm bg-raised-key px-1 font-mono text-xs text-current group-aria-pressed:bg-white/20";
+    "h-5 min-w-5 rounded-sm bg-raised-key px-1 font-mono text-xs text-current max-sm:hidden group-aria-pressed:bg-white/20";
   return (
     <ToolPill data-brand="tool-pill">
       <ToggleGroup
@@ -88,7 +88,7 @@ export function EditTools(p: EditToolsProps) {
             aria-labelledby="brush-size"
             min={2}
             max={p.maxSize}
-            value={p.size}
+            value={[p.size]}
             disabled={p.disabled}
             onValueChange={(v) => p.onSize(Array.isArray(v) ? v[0] : v)}
           />
