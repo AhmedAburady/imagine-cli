@@ -1,0 +1,84 @@
+---
+title: Provider resolution
+description: How imagine selects the active provider for generation, editing, upscaling, and vision describe.
+---
+
+Every command resolves its active provider from the CLI flag first, then `config.yaml`, then configured providers in alphabetical order.
+
+```bash
+# Uses default_provider from config.yaml
+imagine -p "a lighthouse in fog"
+
+# Overrides the active provider for this run only
+imagine -p "a lighthouse in fog" --provider openai
+```
+
+## Generation, edit, and upscale resolution
+
+`imagine` and `imagine upscale` resolve the active provider in this order:
+
+1. `--provider <name>` on the command line (highest priority).
+2. `default_provider` in `config.yaml`.
+3. The first configured built-in provider under `providers:` in alphabetical order (`gemini`, then `openai`, then `vertex`).
+4. Error: `no provider configured`.
+
+In [batch files](/docs/guides/batch-files), each entry can also set `provider: <name>`, which overrides `--provider` and `default_provider` for that entry alone.
+
+## Vision describe resolution
+
+`imagine describe` can use a different default provider than image generation. It resolves in this order:
+
+1. `--provider <name>` on the command line (must be a configured, describe-capable provider).
+2. `vision_default_provider` in `config.yaml` (if configured and describe-capable).
+3. `default_provider` in `config.yaml` (if configured and describe-capable).
+4. The first configured describe-capable provider in alphabetical order.
+5. Error: `no describe-capable providers configured`.
+
+Set a separate describe default with `--vision`:
+
+```bash
+imagine providers use openai --vision
+# or pick interactively
+imagine providers select --vision
+```
+
+## Switching defaults
+
+Inspect which providers are configured and active at any time:
+
+```bash
+imagine providers
+```
+
+```text
+  PROVIDERS
+
+  ●  gemini   ACTIVE   DEFAULT    generate  describe  upscale  mask
+  ·  openai            VISION     generate  describe
+  ·  vertex                       generate  describe  upscale  mask
+
+  3 configured  ·  /Users/you/.config/imagine/config.yaml
+```
+
+Switch the persistent image default without editing YAML:
+
+```bash
+imagine providers use openai
+# or open the interactive picker
+imagine providers select
+```
+
+See [imagine providers](/docs/commands/providers) for every subcommand and badge meaning.
+
+## Provider-aware help
+
+`imagine --help` inspects `--provider` (or your configured default) before rendering usage text. It displays only the active provider's models, examples, and flags so help output stays focused.
+
+To inspect another provider's flags without changing your default:
+
+```bash
+imagine --provider openai --help
+imagine --provider gemini --help
+```
+
+Passing a flag that belongs to another provider (for example `--grounding` while `openai` is active) fails locally before any HTTP call and lists the providers that do support it.

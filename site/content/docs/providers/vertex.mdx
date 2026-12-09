@@ -1,0 +1,92 @@
+---
+title: Vertex AI
+description: Set up Google Vertex AI with Application Default Credentials, GCP project, and global location for Gemini image models.
+---
+
+The `vertex` provider runs the exact same Google image models, flags, upscaling, mask editing, and describe features as [Gemini](/docs/providers/gemini), routed through Google Cloud Vertex AI with GCP billing and Application Default Credentials (ADC).
+
+```bash
+gcloud auth application-default login
+imagine providers add vertex --gcp-project your-gcp-project-id --location global
+imagine -p "a sunset over mountains" --provider vertex -n 3
+```
+
+## Setup
+
+Vertex AI does not use an API key in `config.yaml`. Complete three steps once per machine:
+
+<Steps>
+<Step>
+### Enable the Vertex AI API
+
+Enable `aiplatform.googleapis.com` on your Google Cloud project:
+
+```bash
+gcloud services enable aiplatform.googleapis.com --project=your-gcp-project-id
+```
+</Step>
+
+<Step>
+### Authenticate with Application Default Credentials
+
+For local development:
+
+```bash
+gcloud auth application-default login
+```
+
+For CI or servers using a service account key file:
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account.json"
+```
+</Step>
+
+<Step>
+### Register the provider in imagine
+
+```bash
+imagine providers add vertex --gcp-project your-gcp-project-id --location global
+```
+
+This writes:
+
+```yaml title="~/.config/imagine/config.yaml"
+providers:
+  vertex:
+    gcp_project: your-gcp-project-id
+    location: global
+```
+
+`location` defaults to `global` when omitted.
+</Step>
+</Steps>
+
+## What differs from Gemini
+
+All image model aliases (`nb3`, `flash`, `pro`, `flash-lite`), flags (`-s`, `-a`, `-g`, `-t`, `-I`, `--background`, `--svg`, `--mask`, `--mask-file`), output formats, `MaxBatchN = 1`, 10-minute timeout, `imagine upscale`, and `imagine describe` (default `gemini-4-neon`) behave identically to [Gemini](/docs/providers/gemini).
+
+Only three things differ on Vertex AI:
+
+1. **Authentication and billing:** uses GCP IAM and ADC instead of a Google AI Studio API key.
+2. **Location requirement (`global`):** Vertex serves `nb3` (`gemini-nano-banana-3`), `flash` (`gemini-nano-banana-2.1`), and `imagine upscale` from the **`global`** location only. If `providers.vertex.location` is set to a regional endpoint (such as `us-central1`), `imagine` fails locally with a clear error instead of returning an opaque 404. The describe default `gemini-4-neon` runs in `global`, `us`, and `eu`.
+3. **No `store` config key:** the Gemini API's `providers.gemini.store` logging opt-out does not apply to Vertex AI.
+
+<Callout type="warn" title="Keep location set to global">
+Leave `providers.vertex.location` unset or set to `global` unless you only use `pro` or `flash-lite` in a specific region. Both `nb3` (the default model) and `imagine upscale` require `global`.
+</Callout>
+
+## Usage examples
+
+```bash
+# Default nb3 at 2K
+imagine -p "an editorial architectural photo of a concrete museum" --provider vertex -s 2K -a 3:2
+
+# Upscale on Vertex
+imagine upscale -i photo.png -s 4K --provider vertex
+
+# Describe on Vertex
+imagine describe -i ./refs/ --provider vertex --json
+```
+
+For the full model table, size tiers, aspect ratios, grounding, SVG, layer splits, and mask rules, see [Gemini provider](/docs/providers/gemini).

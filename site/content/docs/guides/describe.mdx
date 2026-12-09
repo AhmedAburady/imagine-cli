@@ -1,0 +1,84 @@
+---
+title: Describe images
+description: Analyze one image or a folder of style references with vision models to produce prose prompts or structured JSON.
+---
+
+`imagine describe` analyzes an image (or a folder of images) using a vision model and returns a style description you can feed straight back into `imagine -p`. It works across **Gemini**, **Vertex AI**, and **OpenAI**.
+
+```bash
+imagine describe -i photo.jpg
+```
+
+## Prose vs structured JSON
+
+By default, `imagine describe` prints a plain-text style description to stdout. Pass `--json` to emit a structured `StyleAnalysis` JSON object, and `-o` to write the output to a file:
+
+```bash
+# Save a style prompt to a text file for reuse
+imagine describe -i ./style-refs/ -o style.txt
+imagine -p style.txt -p "A ceramic teapot on a wooden table"
+
+# Emit structured JSON
+imagine describe -i ./style-refs/ --json -o style.json
+```
+
+When you pass a folder to `-i`, `imagine` sends all supported images in the folder's top level and asks the model to extract their unified visual style.
+
+### `StyleAnalysis` JSON fields
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `style_name` | `string` | Yes | Short name identifying the style |
+| `description` | `string` | Yes | Detailed style description |
+| `style_summary` | `string` | Yes | One-line style classification |
+| `colors` | `string[]` | Yes | Key colors (hex codes or color descriptors) |
+| `medium` | `string` | Yes | Art medium (photography, vector, watercolor, 3D render, ...) |
+| `composition` | `string` | No | Layout and framing characteristics |
+| `key_elements` | `string[]` | No | Distinctive recurring visual elements |
+| `avoid` | `string[]` | No | Elements to avoid when recreating the style |
+
+## Customizing instructions
+
+You can inspect, augment, or replace the built-in system instructions:
+
+```bash
+# Print the active provider's built-in text and --json instructions and exit
+imagine describe --show-instructions
+
+# Prepend extra focus instructions to the built-in prompt (-a)
+imagine describe -i photo.jpg -a "Focus on the lighting, lens focal length, and color grading"
+
+# Replace the built-in prompt completely (-p)
+imagine describe -i photo.jpg -p "Rate this composition 1-10 and explain three specific improvements"
+```
+
+## Vision models and reasoning effort
+
+Each provider ships a default vision model and supports `-e` / `--effort` (`low`, `medium`, `high`, `xhigh`; default `medium`):
+
+| Provider | Default vision model | Config override | CLI override |
+|---|---|---|---|
+| Gemini | `gemini-4-neon` | `providers.gemini.vision_model` | `-m <model-id>` |
+| Vertex AI | `gemini-4-neon` | `providers.vertex.vision_model` | `-m <model-id>` |
+| OpenAI (API key or paid ChatGPT) | `gpt-6.1-sol` | `providers.openai.vision_model` | `-m <model-id>` |
+| OpenAI (Free or Go ChatGPT) | `gpt-6-luna` | `providers.openai.vision_model` | `-m <model-id>` |
+
+Override the provider, model, or effort per invocation:
+
+```bash
+imagine describe -i photo.jpg --provider openai -m gpt-6.1-sol -e high
+```
+
+When `-m` specifies a custom model other than the provider's default vision model, `-e` is passed through without enforcing the default model's effort list or forcing a default effort.
+
+## Setting a separate describe provider
+
+You can use one provider for image generation and another for `imagine describe`:
+
+```bash
+imagine providers use openai --vision
+# or pick interactively
+imagine providers select --vision
+```
+
+This sets `vision_default_provider` in `config.yaml`. See [Provider resolution](/docs/configuration/providers#vision-describe-resolution) and [imagine describe command reference](/docs/commands/describe).

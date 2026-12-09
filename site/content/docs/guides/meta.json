@@ -1,0 +1,13 @@
+{
+  "title": "Guides",
+  "pages": [
+    "generate",
+    "edit",
+    "composable-prompts",
+    "batch-files",
+    "upscale",
+    "describe",
+    "metadata",
+    "scripting"
+  ]
+}

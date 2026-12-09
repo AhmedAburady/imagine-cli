@@ -1,0 +1,39 @@
+---
+title: imagine metadata
+description: Flag reference for imagine metadata to inspect or pipe embedded PNG iTXt metadata fields.
+---
+
+Read uncompressed `iTXt` text chunks from one or more PNG files, including the `prompt`, `model`, `provider`, and `reference_image` fields written by `--embed-metadata`.
+
+```bash
+imagine metadata city.png
+imagine metadata city.png --prompt
+imagine metadata renders/*.png --model --provider
+```
+
+## Usage
+
+```text
+imagine metadata <image.png>... [flags]
+```
+
+Requires at least one PNG file path argument.
+
+## Flags
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--prompt` | `bool` | `false` | Print only the embedded `prompt` value (raw, uncolored). |
+| `--model` | `bool` | `false` | Print only the embedded `model` value (raw, uncolored). |
+| `--provider` | `bool` | `false` | Print only the embedded `provider` value (raw, uncolored). |
+| `--reference-image` | `bool` | `false` | Print only the embedded `reference_image` value (raw, uncolored). |
+| `-h`, `--help` | `bool` | `false` | Show help for `metadata`. |
+
+## Output behavior
+
+- **No field flags:** prints all uncompressed `iTXt` chunks in a readable key/value table (or `no embedded metadata` if none are present).
+- **One or more field flags:** prints raw values with no labels or ANSI codes, one per line in fixed order (`prompt`, `model`, `provider`, `reference_image`). Missing fields print an empty line.
+- **Multiple files with field flags:** prefixes each output line with `<filename>\t` (grep-style).
+- **Errors:** unreadable, malformed, or non-PNG files print to `stderr` so `stdout` stays pipeable; exits `1` if any file failed.
+
+See the [PNG metadata guide](/docs/guides/metadata) for embedding and scripting examples.

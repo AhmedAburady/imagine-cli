@@ -1,0 +1,38 @@
+---
+title: imagine describe
+description: Flag reference for imagine describe to analyze images into style prose or structured StyleAnalysis JSON.
+---
+
+Analyze an image or a folder of images with a vision model and output a style description usable as a generation prompt. Running bare `imagine describe` with no `-i` (and no `--show-instructions`) prints help and exits `0`.
+
+```bash
+imagine describe -i photo.jpg
+imagine describe -i ./style-refs/ --json -o style.json
+imagine describe --show-instructions
+```
+
+## Flags
+
+| Flag | Long | Type | Default | Description |
+|---|---|---|---|---|
+| `-i` | `--input` | `string` | (required unless `--show-instructions`) | Input image file or folder (non-recursive). Single flag (not repeatable). |
+| `-o` | `--output` | `string` | stdout | Write output to a file path instead of stdout. |
+| `-p` | `--prompt` | `string` | (built-in) | Custom instruction; replaces the provider's default instruction completely. |
+| `-a` | `--additional` | `string` | (none) | Additional context prepended to the instruction. |
+| `-m` | `--model` | `string` | config / provider default | Override the provider's vision model for this invocation. |
+| `-e` | `--effort` | `string` | `medium` | Reasoning effort: `low`, `medium`, `high`, `xhigh` for default models; passed through verbatim when `-m` names a custom model. |
+| | `--provider` | `string` | vision default | Override the describer provider (`gemini`, `vertex`, `openai`). |
+| | `--json` | `bool` | `false` | Emit structured `StyleAnalysis` JSON instead of prose. |
+| | `--show-instructions` | `bool` | `false` | Print the active provider's built-in text and `--json` prompts and exit. |
+| `-h` | `--help` | `bool` | `false` | Show help for `describe`. |
+
+## Default vision models
+
+| Provider | Default model | Config key |
+|---|---|---|
+| `gemini` | `gemini-4-neon` | `providers.gemini.vision_model` |
+| `vertex` | `gemini-4-neon` | `providers.vertex.vision_model` |
+| `openai` (`api_key` or paid ChatGPT) | `gpt-6.1-sol` | `providers.openai.vision_model` |
+| `openai` (Free or Go ChatGPT) | `gpt-6-luna` | `providers.openai.vision_model` |
+
+See the [Describe images guide](/docs/guides/describe) for the `StyleAnalysis` JSON schema and workflows.

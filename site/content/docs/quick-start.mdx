@@ -1,0 +1,123 @@
+---
+title: Quick start
+description: Install imagine, add your first provider, generate an image, and run your first edit.
+---
+
+Go from a fresh machine to generated and edited images in four steps.
+
+<Steps>
+<Step>
+### Install imagine
+
+Install the binary using Homebrew or the install script (see [Installation](/docs/installation) for Windows, `go install`, and manual downloads):
+
+```bash
+# macOS (Homebrew)
+brew install AhmedAburady/tap/imagine
+
+# Linux / macOS (install script)
+curl -fsSL https://imagine-cli.com/install.sh | sh
+```
+</Step>
+
+<Step>
+### Add a provider
+
+Register credentials for one of the three built-in providers. Running `imagine providers add <name>` without flags opens an interactive form in your terminal; passing flags writes `~/.config/imagine/config.yaml` directly.
+
+<Tabs items={['Gemini', 'OpenAI (API key)', 'OpenAI (ChatGPT)', 'Vertex AI']}>
+  <Tab value="Gemini">
+Get an API key from [Google AI Studio](https://aistudio.google.com/app/apikey), then run:
+
+```bash
+imagine providers add gemini --api-key AIza-your-key
+```
+  </Tab>
+  <Tab value="OpenAI (API key)">
+Get an API key from [OpenAI Platform](https://platform.openai.com), then run:
+
+```bash
+imagine providers add openai --api-key sk-your-key
+```
+  </Tab>
+  <Tab value="OpenAI (ChatGPT)">
+Sign in with your ChatGPT account in your browser (no API key required):
+
+```bash
+imagine providers add openai login
+```
+  </Tab>
+  <Tab value="Vertex AI">
+Enable the Vertex AI API on a GCP project and sign in with Application Default Credentials first:
+
+```bash
+gcloud auth application-default login
+imagine providers add vertex --gcp-project your-gcp-project-id
+```
+  </Tab>
+</Tabs>
+
+Confirm the provider is registered and active:
+
+```bash
+imagine providers
+```
+</Step>
+
+<Step>
+### Generate your first image
+
+Run `imagine` with `-p` to generate a PNG in the current directory:
+
+```bash
+imagine -p "a cyberpunk city at night with neon lights"
+```
+
+`imagine` uses your configured default provider (`default_provider`) and saves a timestamped file such as `generated_1_20261209_201500.png`. Pass `-f` to pick the filename and format:
+
+```bash
+imagine -p "a cyberpunk city at night with neon lights" -f city.png
+```
+</Step>
+
+<Step>
+### Edit the image
+
+Add `-i` with one or more reference images (or folders) and the same command switches to edit mode:
+
+```bash
+imagine -p "make it winter with heavy snow" -i city.png -f city_winter.png
+```
+
+To switch providers for a single run, pass `--provider`:
+
+```bash
+imagine -p "make it winter with heavy snow" -i city.png --provider openai -f city_winter.png
+```
+</Step>
+</Steps>
+
+## Next steps
+
+<Cards>
+  <Card
+    title="Configuration"
+    href="/docs/configuration"
+    description="Understand config.yaml, secret references, and provider precedence."
+  />
+  <Card
+    title="Generate images"
+    href="/docs/guides/generate"
+    description="Counts, sizes, aspect ratios, output folders, and file formats."
+  />
+  <Card
+    title="Edit images and masks"
+    href="/docs/guides/edit"
+    description="Multi-reference edits, -r replacement, --mask-file, and the --mask browser editor."
+  />
+  <Card
+    title="Batch files"
+    href="/docs/guides/batch-files"
+    description="Run many jobs across multiple providers in parallel from one YAML or JSON file."
+  />
+</Cards>

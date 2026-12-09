@@ -1,0 +1,188 @@
+---
+title: Installation
+description: Install imagine on macOS, Linux, or Windows using Homebrew, the install script, go install, or pre-built release binaries.
+---
+
+Install `imagine` with Homebrew on macOS (or Linux with Homebrew) or the install script on Linux and macOS.
+
+<Tabs items={['macOS', 'Linux', 'Windows']}>
+  <Tab value="macOS">
+```bash
+brew install AhmedAburady/tap/imagine
+```
+  </Tab>
+  <Tab value="Linux">
+```bash
+curl -fsSL https://imagine-cli.com/install.sh | sh
+```
+  </Tab>
+  <Tab value="Windows">
+Download `imagine_<version>_windows_amd64.zip` (or `arm64`) from [GitHub Releases](https://github.com/AhmedAburady/imagine-cli/releases/latest), extract `imagine.exe`, and place it in a directory on your `PATH`. Or install with Go:
+
+```powershell
+go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
+```
+  </Tab>
+</Tabs>
+
+## Homebrew (macOS and Linux)
+
+`imagine` is distributed as a Homebrew cask from the `AhmedAburady/homebrew-tap` tap repository.
+
+```bash
+brew install AhmedAburady/tap/imagine
+```
+
+To upgrade:
+
+```bash
+brew upgrade imagine
+```
+
+To uninstall:
+
+```bash
+brew uninstall imagine
+```
+
+<Callout type="warn" title="Using --zap removes your config">
+Running `brew uninstall --zap imagine` also deletes `~/.config/imagine`, including `config.yaml` and any stored API keys or OpenAI sign-in tokens. Back up your config first if you want to keep it.
+</Callout>
+
+<Callout type="info" title="macOS Gatekeeper and quarantine">
+Release binaries are not notarized by Apple. The Homebrew cask clears the `com.apple.quarantine` attribute on `imagine` after installation so macOS runs it without a Gatekeeper prompt.
+</Callout>
+
+## Install script (Linux and macOS)
+
+The install script at `https://imagine-cli.com/install.sh` works on Linux and macOS (`amd64` and `arm64`).
+
+```bash
+curl -fsSL https://imagine-cli.com/install.sh | sh
+```
+
+If you prefer to inspect scripts before running them, download and read it first:
+
+```bash
+curl -fsSL https://imagine-cli.com/install.sh -o install.sh
+less install.sh
+sh install.sh
+```
+
+What the script does:
+
+1. Detects your OS and architecture, including Apple Silicon Macs running inside an Intel shell under Rosetta (installs native `arm64`).
+2. Resolves the latest GitHub release tag (or uses `IMAGINE_VERSION`).
+3. Downloads the platform archive (`imagine_<version>_<os>_<arch>.tar.gz`) and `checksums.txt`.
+4. Verifies the SHA-256 digest with `sha256sum` or `shasum -a 256` and refuses to install on mismatch.
+5. Extracts `imagine` and installs it atomically to `/usr/local/bin` when run as root, or `~/.local/bin` otherwise.
+6. Prints a `PATH` export hint if the install directory is not already on your `PATH`.
+
+Optional environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `IMAGINE_VERSION` | latest release | Pin a specific release tag, such as `v1.5.0` (leading `v` optional). |
+| `IMAGINE_INSTALL_DIR` | `/usr/local/bin` (root) or `~/.local/bin` | Override the destination directory. |
+
+Example pinning a version and install path:
+
+```bash
+curl -fsSL https://imagine-cli.com/install.sh | IMAGINE_VERSION=v1.5.0 IMAGINE_INSTALL_DIR="$HOME/bin" sh
+```
+
+To upgrade, run the script again. To uninstall, delete the `imagine` binary from your install directory.
+
+## go install
+
+Requires Go 1.27.5 or later (matching `go.mod`).
+
+```bash
+go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
+```
+
+This installs `imagine` into `$GOBIN` (or `$GOPATH/bin`). Make sure that directory is on your `PATH`.
+
+## Pre-built binaries
+
+Every [GitHub Release](https://github.com/AhmedAburady/imagine-cli/releases) ships:
+
+- **Archives** (`imagine_<version>_<os>_<arch>.tar.gz`, or `.zip` on Windows) containing the binary, `LICENSE`, and `README.md`. `<version>` omits the leading `v` (tag `v1.5.0` produces `imagine_1.5.0_linux_amd64.tar.gz`).
+- **Bare binaries** for direct download without unpacking.
+- **`checksums.txt`** containing SHA-256 hashes for every archive and bare binary.
+
+| Platform | Architecture | Archive | Bare binary |
+|---|---|---|---|
+| macOS | Apple Silicon (`arm64`) | `imagine_<version>_darwin_arm64.tar.gz` | `imagine-darwin-arm64` |
+| macOS | Intel (`amd64`) | `imagine_<version>_darwin_amd64.tar.gz` | `imagine-darwin-amd64` |
+| Linux | x64 (`amd64`) | `imagine_<version>_linux_amd64.tar.gz` | `imagine-linux-amd64` |
+| Linux | ARM64 (`arm64`) | `imagine_<version>_linux_arm64.tar.gz` | `imagine-linux-arm64` |
+| Windows | x64 (`amd64`) | `imagine_<version>_windows_amd64.zip` | `imagine-windows-amd64.exe` |
+| Windows | ARM64 (`arm64`) | `imagine_<version>_windows_arm64.zip` | `imagine-windows-arm64.exe` |
+
+### Verify a download with checksums.txt
+
+Download the asset and `checksums.txt` from the same release, then check the digest before running the binary:
+
+<Tabs items={['macOS', 'Linux', 'Windows']}>
+  <Tab value="macOS">
+```bash
+shasum -a 256 --ignore-missing -c checksums.txt
+```
+
+If you downloaded the binary manually in a browser, macOS may attach a quarantine attribute. Clear it after verifying the checksum:
+
+```bash
+xattr -dr com.apple.quarantine ./imagine
+chmod +x ./imagine
+mv ./imagine /usr/local/bin/imagine
+```
+  </Tab>
+  <Tab value="Linux">
+```bash
+sha256sum --ignore-missing -c checksums.txt
+chmod +x ./imagine
+mv ./imagine ~/.local/bin/imagine
+```
+  </Tab>
+  <Tab value="Windows">
+```powershell
+Get-FileHash .\imagine_1.5.0_windows_amd64.zip -Algorithm SHA256
+# Compare the Hash output with the matching line in checksums.txt
+```
+  </Tab>
+</Tabs>
+
+## From source
+
+Requires Go 1.27.5 or later.
+
+```bash
+git clone https://github.com/AhmedAburady/imagine-cli.git
+cd imagine-cli
+go build -o imagine ./cmd/imagine
+./imagine --help
+```
+
+Move the built `imagine` binary onto your `PATH` (or run `go install ./cmd/imagine`).
+
+## Verify the install
+
+Run `imagine version` and `imagine --help`:
+
+```bash
+imagine version
+imagine --help
+```
+
+```text
+imagine v1.5.0 darwin/arm64
+```
+
+<Cards>
+  <Card
+    title="Quick start"
+    href="/docs/quick-start"
+    description="Configure a provider and generate your first image."
+  />
+</Cards>

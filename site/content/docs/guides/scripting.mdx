@@ -1,0 +1,99 @@
+---
+title: Scripting and CI
+description: Run imagine reliably in shell scripts and CI pipelines with exit codes, concurrency caps, non-interactive setup, and parseable outputs.
+---
+
+`imagine` is designed for unattended execution in shell scripts, Makefiles, and CI runners: progress animations turn off automatically when `stdout` is not a TTY, credentials can be configured via flags or environment references, and validation runs before any paid HTTP call.
+
+```bash
+imagine providers add gemini --api-key '${GEMINI_API_KEY}'
+imagine -p assets.yaml -o ./dist/images --max-parallel 4
+```
+
+## Non-interactive provider setup
+
+Never run bare `imagine providers add <name>` or `imagine providers add openai login` in a script or CI job: bare `add` opens an interactive form on a TTY (and errors with the missing flag list when stdin is not a TTY), while `login` blocks waiting for a browser OAuth callback.
+
+Pass every required flag explicitly:
+
+```bash
+# Gemini (writes literal key or an env-var reference)
+imagine providers add gemini --api-key '${GEMINI_API_KEY}'
+
+# OpenAI (API key route only for headless CI)
+imagine providers add openai --api-key '${OPENAI_API_KEY}'
+
+# Vertex AI (paired with GOOGLE_APPLICATION_CREDENTIALS in CI)
+imagine providers add vertex --gcp-project "$GCP_PROJECT_ID" --location global
+
+# Select defaults non-interactively
+imagine providers use gemini
+imagine providers use openai --vision
+```
+
+Note the single quotes around `'${GEMINI_API_KEY}'`: they write the literal `${GEMINI_API_KEY}` reference into `config.yaml` so `imagine` resolves the environment variable lazily at runtime instead of storing the secret on disk.
+
+If a required flag is omitted in a non-TTY context, `imagine providers add` exits with code `1` and lists every missing `--flag` deterministically.
+
+For 1Password (`op://`) references, `imagine` automatically shortens the `op read` timeout from 120 seconds (interactive TTY) to **15 seconds** when stdin is not a TTY so a locked vault fails fast instead of hanging CI.
+
+## Exit codes
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Command succeeded (every requested image saved, or help printed on bare invocation). |
+| `1` | Validation error, missing config/credentials, provider error, or one or more images failed (including partial failures in `-n` runs, `upscale`, or batch files). |
+| `130` | Single-shot generation, edit, or `imagine upscale` aborted mid-run via `Ctrl+C` (`SIGINT`) or `SIGTERM`. |
+
+### `Ctrl+C` and `SIGTERM` behavior
+
+`imagine` hooks `SIGINT` and `SIGTERM` into Go context cancellation so in-flight HTTP requests abort immediately instead of hanging:
+
+- **Single-shot generate, edit, and upscale:** prints `[Aborted] X/Y generated before cancel` (plus the output folder if at least one image already saved) and exits with code **`130`**. On a TTY, pressing `q` or `esc` during the live progress bar cancels the same way.
+- **Batch runs (`-p batch.yaml`):** cancels remaining in-flight and queued requests, prints the summary table showing which entries succeeded before cancellation, and exits with code **`1`** if any image did not complete.
+- **1Password lookups:** cancels the `op read` subprocess immediately.
+
+## Controlling concurrency (`--max-parallel`)
+
+By default, `imagine` runs all requests in parallel (`--max-parallel 0` = unlimited). In CI or large batches, cap total in-flight provider HTTP requests with `--max-parallel`:
+
+```bash
+imagine -p catalog.yaml -o ./out --max-parallel 5
+imagine upscale -i ./raw/ -s 4K --max-parallel 3
+```
+
+`--max-parallel` uses a single sliding-window semaphore shared across all entries and images in a batch: as soon as one HTTP request completes, the next queued request starts immediately. This helps avoid provider rate limits (for example OpenAI's Build-tier 20 images/minute limit).
+
+## Output to parse
+
+When `stdout` is piped or redirected (non-TTY):
+
+- `imagine`, `imagine upscale`: skips the animated Bubble Tea progress bar and disables ANSI colors on the results table. For predictable filenames without parsing table output, pass `-f` (single-shot) or use map-form keys in a batch file so you already know every output path on disk.
+- `imagine describe`: prints raw prose (or indented JSON with `--json`) directly to `stdout` when `-o` is omitted:
+
+```bash
+STYLE_NAME=$(imagine describe -i ref.png --json | jq -r '.style_name')
+PROMPT=$(imagine describe -i ref.png)
+imagine -p "$PROMPT" -p "A brass compass on linen" -f compass.png
+```
+
+- `imagine metadata`: with field flags (`--prompt`, `--model`, `--provider`, `--reference-image`), outputs raw uncolored values one per line (or `<filename>\t<value>` for multiple files), with file read errors on `stderr`:
+
+```bash
+ORIG_PROMPT=$(imagine metadata hero.png --prompt)
+```
+
+## Safe shell composition with `-p`
+
+Because empty `-p ""` parts are silently dropped, optional script modifiers work without conditional flag assembly:
+
+```bash
+EXTRA=""
+[ "$DARK_MODE" = "1" ] && EXTRA="dark background, moody rim light"
+
+imagine -p prompts/base.md -p "$EXTRA" -p "app icon of a compass" -f icon.png
+```
+
+## Headless browser guard
+
+If a script ever touches `--mask` in an environment without a GUI (such as SSH), set `IMAGINE_NO_BROWSER=1` so `imagine` prints the local editor URL instead of trying to spawn `open` / `xdg-open`. For fully automated pipelines, always use `--mask-file` rather than `--mask`.

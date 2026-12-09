@@ -1,0 +1,136 @@
+---
+title: OpenAI
+description: Models, API key vs ChatGPT sign-in differences, WxH size matrix, quality, moderation, compression, and batching for OpenAI.
+---
+
+The `openai` provider runs OpenAI's GPT Image models (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, and `gpt-image-2`), authenticated with either an OpenAI Platform API key or your ChatGPT plan.
+
+```bash
+imagine providers add openai --api-key sk-your-key
+imagine -p "hero banner for a coffee roaster" --provider openai -s 3840x2160 -q high -f hero.jpg
+```
+
+## Models and aliases
+
+Omit `-m` to use the default (`flare`). `-m` accepts any alias, canonical ID, or dated snapshot.
+
+| Alias | Canonical ID | Qualities (`-q`) | Dated snapshot | Notes |
+|---|---|---|---|---|
+| `flare`, `2.5` | `gpt-image-2.5-flare` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | `gpt-image-2.5-flare-2026-09-08` | **Default.** Fast, high-quality everyday generation and editing. |
+| `sunburst` | `gpt-image-2.5-sunburst` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | `gpt-image-2.5-sunburst-2026-09-08` | Most capable; tighter editing precision, longer generation times. |
+| `image2`, `2` | `gpt-image-2` | `auto`, `low`, `medium`, `high` | `gpt-image-2-2026-04-21` | Previous flagship. Rejects `xhigh` and `max`. |
+
+Dated snapshots are sent verbatim so runs stay pinned to that release while inheriting their base model's validation rules.
+
+## API key vs ChatGPT plan
+
+`openai` supports two mutually exclusive auth methods (`auth_method: api_key` or `auth_method: subscription`). See [Credentials and secrets](/docs/configuration/credentials#openai-api-key-vs-chatgpt-sign-in) for setup steps.
+
+| Capability | `api_key` (OpenAI Platform) | `subscription` (ChatGPT sign-in) |
+|---|---|---|
+| Billing | Pay-as-you-go Platform account (requires org verification) | Your ChatGPT plan (Free, Go, Plus, Pro, Business, Enterprise, Edu) |
+| Image endpoint | `api.openai.com/v1/images/generations` & `/edits` | ChatGPT Codex backend (`chatgpt.com/backend-api/codex/images/...`) |
+| Model & size control | Exact `-m` and `-s` respected by API | Backend picks image model and pixel dimensions (prompt steers aspect) |
+| Quality (`-q`) | `low`, `medium`, `high`, `xhigh`, `max`, `auto` (per model) | `low`, `medium`, `high`, `auto` only (`xhigh`/`max` rejected locally) |
+| Output formats | `.png`, `.jpg`/`.jpeg` (API-encoded), `.webp` (API-encoded) | `.png` (from API), `.jpg`/`.jpeg` (converted locally at quality 95); `.webp` rejected |
+| `--compression` & `--moderation` | Sent to API | Not sent by the subscription route |
+| Batching (`MaxBatchN`) | `10` images per API call (`-n 15` = 2 parallel calls) | `1` image per API call (`-n 5` = 5 parallel calls) |
+| Request timeout | 180 seconds | 10 minutes (images); 180-second idle stall timeout (describe SSE) |
+| Describe default model | `gpt-6.1-sol` | `gpt-6.1-sol` (Plus/Pro/Business/Enterprise/Edu), `gpt-6-luna` (Free/Go) |
+
+<Callout type="warn" title="When to prefer an API key">
+The ChatGPT sign-in route uses unpublished Codex backend endpoints and should be treated as best-effort. Switch to `api_key` when you need exact model selection, deterministic `WxH` dimensions, `xhigh`/`max` quality, `.webp` output, or batched `MaxBatchN = 10` throughput.
+</Callout>
+
+## Flags
+
+| Flag | Long | Values | Default | Notes |
+|---|---|---|---|---|
+| `-m` | `--model` | `flare`, `sunburst`, `image2`, full ID, or snapshot | `flare` | Default `gpt-image-2.5-flare` |
+| `-s` | `--size` | `auto`, `1K`, `2K`, `4K`, or `WxH` | `auto` | Checked locally against the `WxH` envelope |
+| `-q` | `--quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | `auto` | `xhigh` and `max`: 2.5 models with API key only |
+| | `--compression` | `0` to `100` | `100` | Sent for `.jpg`/`.jpeg` and `.webp` outputs when `1` to `99` (API key) |
+| | `--moderation` | `auto`, `low` | `auto` | `low` relaxes moderation for legitimate prompts (API key generate) |
+| | `--background` | `auto`, `opaque`, `transparent` | `auto` | `transparent` requires `.png` or `.webp` output (rejects `.jpg`/`.jpeg`) |
+
+Gemini/Vertex flags (`-a` / `--aspect-ratio`, `-g`, `-t`, `-I`, `--svg`, `--mask`, `--mask-file`) are rejected locally on OpenAI. Use `-s WxH` instead of `-a`.
+
+## Size matrix
+
+### Shorthand
+
+| `-s` value | Maps to |
+|---|---|
+| `auto` | Model picks (default) |
+| `1K` | `1024x1024` |
+| `2K` | `2048x2048` |
+| `4K` | `3840x2160` |
+
+### Popular raw dimensions
+
+| Dimensions | Shape |
+|---|---|
+| `1024x1024` | Square |
+| `1536x1024` | Landscape |
+| `1024x1536` | Portrait |
+| `2048x2048` | 2K square |
+| `2048x1152` | 2K landscape |
+| `3840x2160` | 4K landscape |
+| `2160x3840` | 4K portrait |
+
+### Custom `WxH` constraints
+
+`imagine` accepts any `WxH` that satisfies all four constraints (validated locally before any API call, in both generate and edit modes):
+
+- Both width and height are multiples of `16`.
+- Longest edge is at most `3840` px.
+- Aspect ratio (long edge / short edge) is at most `3:1`.
+- Total pixel count (`W * H`) is between `655,360` and `8,294,400`.
+
+## Quality and moderation
+
+### Quality (`-q`)
+
+- `low`: fastest and lowest token cost; best for drafts and thumbnails.
+- `medium`: balanced quality and speed.
+- `high`: detailed final assets.
+- `xhigh` / `max`: highest fidelity on `gpt-image-2.5-flare` and `gpt-image-2.5-sunburst` (API key only).
+- `auto`: lets the model choose (default).
+
+### Moderation (`--moderation`)
+
+Set `--moderation low` if the default moderation rejects legitimate prompts (for example medical or anatomical illustrations). When OpenAI blocks a request with `moderation_blocked`, `imagine` surfaces the `moderation_stage` (`input` for prompt, `output` for generated image) and `categories` directly in the error message.
+
+## Output formats and compression
+
+Driven by `-f`:
+
+- `.png` (default): PNG returned directly from the API.
+- `.jpg` / `.jpeg`: encoded as JPEG server-side on the API-key route (avoiding local re-encoding). Combine with `--compression 70` to reduce file size.
+- `.webp`: encoded as WebP server-side on the API-key route (supports `--compression`). Rejected up front on the ChatGPT sign-in route.
+
+## Examples
+
+```bash
+# Fast draft
+imagine -p "a red apple on slate" --provider openai -q low
+
+# Batched: 1 API call returns 3 images (API key)
+imagine -p "minimalist coffee shop logo" --provider openai -n 3 -s 1024x1024
+
+# Maximum quality on Sunburst
+imagine -p "campaign key visual of a mechanical watch" --provider openai -m sunburst -q max -s 2048x2048
+
+# Transparent WebP sticker
+imagine -p "die-cut sticker of a brass compass" --provider openai --background transparent -f compass.webp
+
+# Compressed JPEG thumbnail
+imagine -p "blog hero thumbnail" --provider openai -s 1536x1024 -f thumb.jpg --compression 75
+
+# Multi-reference edit
+imagine -p "arrange these items in a gift basket" --provider openai \
+  -i lotion.png -i candle.png -i soap.png -f basket.png
+
+# Relaxed moderation
+imagine -p "medical cross-section diagram of a human heart" --provider openai --moderation low
+```

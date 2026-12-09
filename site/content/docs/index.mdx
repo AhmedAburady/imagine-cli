@@ -1,0 +1,53 @@
+---
+title: Introduction
+description: Generate, edit, upscale, and describe images from your terminal with Gemini, Vertex AI, and OpenAI.
+---
+
+`imagine` is a Go CLI that connects your terminal directly to Google Gemini (Nano Banana 3, Nano Banana 2.1, Nano Banana Pro, Nano Banana 2 Lite), Vertex AI, and OpenAI (GPT-Image-2.5 Flare, GPT-Image-2.5 Sunburst, gpt-image-2).
+
+```bash
+imagine -p "a cyberpunk city at night with neon lights"
+```
+
+Add `-i` and the same command switches to edit mode:
+
+```bash
+imagine -p "make it winter" -i city.png
+```
+
+## Why imagine
+
+The best image models live behind web UIs with no official terminal client. `imagine` started as the successor to [banana-cli](https://github.com/AhmedAburady/banana-cli), redesigned from the ground up around a pluggable provider layer so one tool can keep up as new image models ship.
+
+- **Direct API access to current models:** Nano Banana 3 (`gemini-nano-banana-3`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), Nano Banana Pro (`gemini-3-pro-image`), Nano Banana 2 Lite (`gemini-3.1-flash-lite-image`), GPT-Image-2.5 Flare and Sunburst (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`), and `gpt-image-2`.
+- **Generate and edit in one command:** `-p` generates; adding `-i` switches to editing with single images, multiple references, or folders.
+- **Concurrent generation and batch runs:** `-n 10` fires off 10 variations in one command. Pass a YAML or JSON batch file to `-p` to run many jobs across multiple providers in parallel, with full validation before any HTTP call.
+- **Composable prompts:** `-p` is repeatable, so `-p style.md -p "at night" -p subject.md` joins reusable prompt files and one-off text in order.
+- **Upscaling, mask editing, and vision describe:** enlarge images up to 8K with `imagine upscale`, paint targeted regions in a local browser editor with `--mask`, and turn reference images into reusable style prompts with `imagine describe`.
+- **API keys or ChatGPT sign-in:** authenticate OpenAI with a platform API key or your ChatGPT plan (`imagine providers add openai login`). Keep plaintext secrets out of config with `${VAR}` or `op://` references.
+- **One config file:** credentials and defaults live in `~/.config/imagine/config.yaml` (or `%AppData%\imagine\config.yaml` on Windows).
+
+## Where to start
+
+<Cards>
+  <Card
+    title="Installation"
+    href="/docs/installation"
+    description="Install with Homebrew, the install script, go install, or pre-built binaries."
+  />
+  <Card
+    title="Quick start"
+    href="/docs/quick-start"
+    description="Add a provider, generate your first image, and run your first edit in under two minutes."
+  />
+  <Card
+    title="Guides"
+    href="/docs/guides/generate"
+    description="Task-focused walkthroughs for generation, editing, masks, batch files, upscaling, and scripting."
+  />
+  <Card
+    title="Providers"
+    href="/docs/providers"
+    description="Model aliases, size matrices, auth methods, and flags for Gemini, Vertex AI, and OpenAI."
+  />
+</Cards>

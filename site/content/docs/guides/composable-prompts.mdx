@@ -1,0 +1,86 @@
+---
+title: Composable prompts
+description: Combine repeatable -p prompt files and inline instructions with --separator to build reusable style libraries.
+---
+
+`-p` / `--prompt` is repeatable. Each value resolves independently - an existing file path becomes its trimmed text, anything else stays literal text - and `imagine` joins them in order.
+
+```bash
+imagine -p prompts/style.md -p "Make it night time." -p prompts/lighthouse.md
+```
+
+## How parts resolve
+
+For each `-p` value:
+
+1. Tilde (`~`) is expanded.
+2. If the value points to an existing regular file, `imagine` reads it and trims leading/trailing whitespace. An empty prompt file is an error.
+3. If the path does not exist or is a directory, the value is used verbatim as prompt text.
+4. Empty `-p ""` values are skipped, so `-p "$EXTRA"` is safe in shell scripts when `$EXTRA` might be unset.
+
+<Callout type="warn" title="Batch files cannot be concatenated">
+A `.yaml`, `.yml`, or `.json` file describes whole batch runs and must be passed as the sole `-p` argument. Combining a batch file with another `-p` fails with `batch file <path> cannot be combined with other -p values`. Inside a batch file, each entry's `prompt:` field accepts a list for the same composition behavior.
+</Callout>
+
+## Controlling the separator (`--separator`)
+
+By default, parts are joined by a blank line (`\n\n`). Use `--separator` to change the joining text. Escape sequences `\n`, `\t`, `\r`, and `\\` are interpreted so any shell can pass control characters cleanly.
+
+```bash
+# Bare divider token -> placed on its own line (\n---\n)
+imagine -p style.md -p subject.md --separator "---"
+
+# Padded separator -> kept inline exactly as written
+imagine -p "a ceramic mug" -p "soft morning window light" --separator " | "
+
+# Explicit newlines -> exact placement
+imagine -p a.md -p b.md --separator '\n=== SUBJECT ===\n'
+```
+
+Normalization rules:
+
+- A separator containing no newline and no leading/trailing whitespace (such as `---`) is wrapped in newlines (`\n---\n`), because bare divider tokens read as block separators.
+- Add surrounding spaces (`" | "`) or explicit `\n` escapes to control exact placement.
+- An empty separator (`--separator ""`) is rejected; a single space (`" "`) is the minimum so parts never weld together silently.
+
+## Building a style library
+
+Store reusable fragments in a directory and mix them per run or across scripts:
+
+<Files>
+  <Folder name="prompts" defaultOpen>
+    <Folder name="styles" defaultOpen>
+      <File name="editorial-photo.md" />
+      <File name="isometric-vector.md" />
+      <File name="watercolor.md" />
+    </Folder>
+    <Folder name="lighting" defaultOpen>
+      <File name="golden-hour.md" />
+      <File name="overcast-studio.md" />
+    </Folder>
+    <File name="negative-rules.md" />
+  </Folder>
+</Files>
+
+Mix and match fragments from the terminal:
+
+```bash
+imagine \
+  -p prompts/styles/editorial-photo.md \
+  -p prompts/lighting/golden-hour.md \
+  -p "A brass espresso machine on a travertine counter." \
+  -p prompts/negative-rules.md \
+  -s 2K -a 4:5 -f espresso.png
+```
+
+Or reuse the exact same fragments inside a [batch file](/docs/guides/batch-files#composing-a-prompt-from-parts), where relative prompt paths resolve against the batch file's directory:
+
+```yaml title="catalog.yaml"
+espresso:
+  prompt:
+    - prompts/styles/editorial-photo.md
+    - prompts/lighting/golden-hour.md
+    - "A brass espresso machine on a travertine counter."
+    - prompts/negative-rules.md
+  aspect-ratio: "4:5"
+```

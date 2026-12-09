@@ -1,0 +1,117 @@
+---
+title: Edit images and masks
+description: Edit images with -i reference files or folders, replace filenames with -r, and run targeted binary-mask edits with --mask and --mask-file.
+---
+
+Adding `-i` / `--input` switches `imagine` from generation into edit mode across all three providers.
+
+```bash
+imagine -p "add falling snow and warm streetlamp glow" -i street.png -f street_winter.png
+```
+
+## Reference images (`-i`)
+
+`-i` is repeatable and accepts individual files, folders, or shell globs (tilde `~` is expanded):
+
+```bash
+# Single reference image
+imagine -p "convert to watercolor illustration" -i photo.png -f watercolor.png
+
+# Multiple reference images
+imagine -p "combine these items into a single studio flat-lay" \
+  -i lotion.png -i candle.png -i soap.png -f flatlay.png
+
+# Entire folder of reference images (non-recursive)
+imagine -p "match this visual style for a ceramic teapot" -i ./style-refs/ -f teapot.png
+
+# Shell glob
+imagine -p "blend these textures" -i refs/*.png -f blended.png
+```
+
+Supported reference image formats: `.jpg`, `.jpeg`, `.png`, `.gif`, and `.webp`. Folders scan only their top level (subdirectories are ignored) and fail before any API call if no supported images are found.
+
+## Keep the input stem (`-r`)
+
+Pass `-r` / `--replace` to name the output after the single `-i` file instead of generating a timestamped filename:
+
+```bash
+imagine -p "remove the power lines from the sky" -i ./photos/coast.jpg -o ./edited -r
+# Writes ./edited/coast.png
+```
+
+Rules for `-r`:
+
+- Requires exactly one `-i` pointing at a single file (not multiple files and not a folder).
+- Mutually exclusive with `-f` / `--filename`.
+- Outputs `.png` using the input file's base stem (`coast.jpg` becomes `coast.png`; with `-n 3`, `coast_1.png`, `coast_2.png`, `coast_3.png`).
+- In [batch files](/docs/guides/batch-files), top-level `-r` is rejected; set `replace: true` per entry instead.
+
+## Targeted mask editing (`nb3` only)
+
+Binary-mask edits redraw only the white pixels of a mask while keeping every pixel outside the mask intact. Mask editing is supported on **Gemini** and **Vertex AI** with Nano Banana 3 (`nb3`).
+
+`imagine` provides two ways to supply a mask:
+
+- `--mask` opens an interactive browser editor on your machine where you paint regions and type a prompt for each region.
+- `--mask-file <mask.png>` takes a pre-built PNG mask for scripts, agents, and batch files.
+
+### Interactive browser editor (`--mask`)
+
+```bash
+# Open the browser editor on photo.png
+imagine -i photo.png --mask
+
+# Prefill the first region's prompt
+imagine -i photo.png --mask -p "a terracotta mug"
+```
+
+How a `--mask` session works:
+
+1. `imagine` starts a temporary local web server on `127.0.0.1` protected by a one-time bearer token in the URL fragment, and opens your browser.
+2. Paint one or more regions (up to 8 regions per round), give each region its own prompt, and click **Generate**.
+3. Results appear in the browser with a before/after slider (and **Before** / **After** tabs) and are saved to disk like any other run.
+4. On each saved result you can click **Copy path**, click **Edit** to paint another round on top of that result, or click **Edit the original** to start over from the original `-i` image.
+5. Each round saves its own file so nothing is overwritten (`edited.png`, then `edited_v2.png`, `edited_v3.png`, ... with `-f` or `-r`; timestamped names are already unique).
+6. Click **Done** or close the browser tab to end the session. Reloading the tab reconnects to the running session; closing the tab mid-generation cancels remaining API calls.
+
+Set `IMAGINE_NO_BROWSER=1` to print the local URL instead of launching a browser (useful over SSH or port forwarding).
+
+### Scripted mask edits (`--mask-file`)
+
+For scripts, CI, or batch files, pass a binary PNG mask with `--mask-file`:
+
+```bash
+imagine -i photo.png --mask-file mask.png -p "a terracotta mug on the coaster" -f photo_mug.png
+```
+
+You can also pass extra `-i` images after the first one as references (for example, a product photo to place inside the masked region):
+
+```bash
+imagine -i desk.png -i mug_ref.png --mask-file mask.png \
+  -p "place this mug inside the masked area" -f desk_with_mug.png
+```
+
+### Mask requirements and limits
+
+<Callout type="warn" title="Base image and mask rules">
+`imagine` validates these rules locally before sending any API request:
+
+- **Base image size:** must hold 256 to 4,096 tiles of 32x32 px (roughly `512x512` to `2048x2048`, up to 4.2 MP) with an aspect ratio of at most `8:1`. The `--mask` browser editor scales larger images down automatically; with `--mask-file`, resize the base image first.
+- **Opaque base and mask:** neither the base image nor the mask PNG may contain transparent pixels.
+- **Mask format:** must be an opaque PNG matching the base image's exact pixel dimensions, using white (edit) and black (keep). An all-black mask is rejected.
+- **EXIF rotation:** a camera JPEG with EXIF rotation (`orientation > 1`) is rejected by `--mask-file` so the mask cannot misalign; re-save it upright or use `--mask`, which handles rotation.
+- **Output size and flags:** mask edits preserve the base image's exact dimensions, so `-s 4K`, `-s 8K`, `-a` / `--aspect-ratio`, and `--svg` are refused. Run [`imagine upscale`](/docs/guides/upscale) afterward if you need 4K or 8K output.
+- **Multiple regions:** Google accepts one mask per API call, so multiple painted regions in `--mask` run sequentially, each building on the previous region's output (one API call per region).
+</Callout>
+
+## Layer splits and cutouts (`nb3`)
+
+On Gemini and Vertex with Nano Banana 3, layer decomposition and object cutouts require no special flag: pass the source image with `-i` and describe the layers in `-p`:
+
+```bash
+imagine \
+  -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" \
+  -i photo.png -a 4:3 -t high -f layers.png
+```
+
+`imagine` saves every returned image (`layers.png`, `layers_part2.png`, `layers_part3.png`). See [Gemini provider](/docs/providers/gemini#nano-banana-3-workflows) for more examples.

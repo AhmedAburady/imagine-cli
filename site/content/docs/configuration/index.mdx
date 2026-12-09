@@ -1,0 +1,88 @@
+---
+title: Configuration
+description: Config file locations per OS, complete YAML schema, and how imagine edits config files safely.
+---
+
+`imagine` reads a single YAML configuration file. Create it automatically with `imagine providers add <name>` or write it by hand.
+
+```yaml title="~/.config/imagine/config.yaml"
+default_provider: gemini
+vision_default_provider: openai
+
+providers:
+  gemini:
+    api_key: AIza-your-key-here
+    vision_model: gemini-4-neon
+    store: "false"
+
+  openai:
+    auth_method: api_key
+    api_key: sk-your-openai-key-here
+    vision_model: gpt-6.1-sol
+
+  vertex:
+    gcp_project: your-gcp-project-id
+    location: global
+    vision_model: gemini-4-neon
+```
+
+Include only the providers you use. When `imagine` runs without a config file, it exits with an error naming the exact path it expects on your OS.
+
+## File location
+
+| OS | Path |
+|---|---|
+| Linux, macOS, *BSD | `~/.config/imagine/config.yaml` |
+| Windows | `%AppData%\imagine\config.yaml` (typically `C:\Users\<you>\AppData\Roaming\imagine\config.yaml`) |
+
+Both `config.yaml` and `config.yml` are accepted. `imagine` checks `config.yaml` first, then `config.yml`.
+
+<Callout type="info" title="Why ~/.config on macOS">
+`imagine` uses `~/.config/imagine/` rather than `~/Library/Application Support/imagine/` on macOS. The XDG-style path has no spaces and integrates cleanly with dotfiles repositories.
+</Callout>
+
+## Schema reference
+
+Per-provider settings are flat key-value pairs directly under `providers.<name>`.
+
+| Field | Required | Notes |
+|---|---|---|
+| `default_provider` | No | Default provider for image generation and upscaling when `--provider` is omitted. Falls back to the first configured built-in provider alphabetically. |
+| `vision_default_provider` | No | Default provider for `imagine describe` when `--provider` is omitted. Falls back to `default_provider`, then the first configured describe-capable provider. |
+| `providers.gemini.api_key` | Yes (Gemini) | Google AI Studio API key. Supports [secret references](/docs/configuration/credentials#secret-references). |
+| `providers.gemini.store` | No | `false` keeps generate, upscale, and describe requests out of Gemini API Logs and Datasets. Leave unset to follow your project setting (new paid projects log requests by default since 2026-10-26). Accepts `true` or `false`. |
+| `providers.openai.auth_method` | No | `api_key` or `subscription`. When omitted, inferred from `api_key` being present, then from an existing subscription token file, else `api_key`. |
+| `providers.openai.api_key` | For `api_key` | OpenAI Platform API key. Not read when `auth_method: subscription`. |
+| `providers.openai.auth_file` | No | Override path for the ChatGPT subscription token store (default: `~/.config/imagine/openai-subscription-auth.json`). |
+| `providers.vertex.gcp_project` | Yes (Vertex) | GCP project ID with the Vertex AI API enabled. |
+| `providers.vertex.location` | No | Vertex AI region. Defaults to `global`. `nb3` (Nano Banana 3), `flash` (Nano Banana 2.1), and `imagine upscale` run in `global` only; the describe default `gemini-4-neon` runs in `global`, `us`, and `eu`. |
+| `providers.<name>.vision_model` | No | Vision model used by `imagine describe`. Defaults: `gemini-4-neon` (Gemini and Vertex), `gpt-6.1-sol` (OpenAI API key and paid ChatGPT plans; `gpt-6-luna` on Free/Go ChatGPT sign-in). |
+
+<Callout type="info" title="Legacy provider_options migration">
+Older configs that nested Vertex fields under `providers.vertex.provider_options:` still load cleanly. The next `imagine providers add` write migrates that provider block to the flat shape automatically.
+</Callout>
+
+## Editing by hand vs CLI commands
+
+You can edit `config.yaml` in any text editor or manage it with `imagine providers add`, `imagine providers use`, and `imagine providers select`.
+
+CLI writes use a YAML AST round-trip and atomic file replacement (temp file + rename with `0600` permissions):
+
+- Comments, blank lines, and unrelated keys are preserved.
+- Optional fields left at their provider default are omitted from `config.yaml` unless explicitly passed as flags, so future default model upgrades take effect automatically.
+- `imagine providers add` creates `config.yaml` on first run and sets `default_provider` to that first provider.
+
+## Next
+
+<Cards>
+  <Card
+    title="Provider resolution"
+    href="/docs/configuration/providers"
+    description="How imagine picks the active provider for generate, edit, upscale, and describe."
+  />
+  <Card
+    title="Credentials and secrets"
+    href="/docs/configuration/credentials"
+    description="Set up API keys, ChatGPT sign-in, Vertex ADC, env vars, and 1Password references."
+  />
+</Cards>

@@ -1,0 +1,12 @@
+{
+  "title": "Commands",
+  "pages": [
+    "imagine",
+    "providers",
+    "describe",
+    "upscale",
+    "metadata",
+    "version",
+    "completion"
+  ]
+}

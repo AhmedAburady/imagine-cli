@@ -16,12 +16,26 @@ description: imagine is a command-line tool that generates and edits images with
 
 ## Setup
 
+If `imagine` is not installed (`command -v imagine`), install it for the platform:
+
 ```bash
-command -v imagine || go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
+# macOS (Homebrew)
+brew install AhmedAburady/tap/imagine
+
+# Linux (and macOS without Homebrew)
+curl -fsSL https://imagine-cli.com/install.sh | sh
+
+# Fallback (Go 1.27.5+)
+go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
+```
+
+Then check what is configured and active:
+
+```bash
 imagine providers                      # what is configured, and which is active
 ```
 
-Without Go, download the binary for the platform from https://github.com/AhmedAburady/imagine-cli/releases/latest and put it on `PATH`.
+On Windows (or without Go/Homebrew/curl), download a release archive or binary from https://github.com/AhmedAburady/imagine-cli/releases/latest and put it on `PATH`.
 
 Register a provider with flags (never the bare form):
 
@@ -103,7 +117,7 @@ imagine -p jobs.yaml -o renders/ -s 2K    # -o, -s and other flags apply to ever
 - `-r` is not allowed on a batch command; use `replace: true` in the entry.
 - A relative prompt file path resolves from the batch file's folder; `input:` and `output:` paths resolve from the current directory.
 
-Full schema: https://github.com/AhmedAburady/imagine-cli/blob/main/Docs/batch-files.md
+Full schema: https://imagine-cli.com/docs/guides/batch-files
 
 ## Describe
 
@@ -120,3 +134,5 @@ imagine describe -i photo.jpg -a "focus on lighting"
 ## When something fails
 
 Error messages name the fix. The full list is in [references/troubleshooting.md](references/troubleshooting.md); config details in [references/config.md](references/config.md).
+
+Full documentation lives at https://imagine-cli.com/docs (agents can read https://imagine-cli.com/llms.txt or append `.md` to any docs page URL).
