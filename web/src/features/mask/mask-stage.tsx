@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { drawTinted, type RegionLayer, type Tool } from "./painter";
+import { drawTinted, type Tool } from "./painter";
+import type { Region } from "./types";
 import { stageFrame, useFit } from "./use-fit";
 
-export interface StageRegion {
-  id: number;
-  color: string;
-  layer: RegionLayer;
-}
+// What the stage needs of a region.
+type StageRegion = Pick<Region, "id" | "color" | "layer">;
 
 interface MaskStageProps {
   base: HTMLCanvasElement;

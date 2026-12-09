@@ -32,12 +32,12 @@ func UpscaleSpec() *providers.Upscale {
 		Model:     ModelNB3,
 		Sizes:     []string{"2K", "4K", "8K"},
 		MaxInputs: upscaleMaxInputs,
-		Check:     CheckUpscale,
+		Check:     checkUpscale,
 	}
 }
 
-// CheckUpscale rejects an input the API refuses at this size, naming the fix.
-func CheckUpscale(w, h int, size string) error {
+// checkUpscale rejects an input the API refuses at this size, naming the fix.
+func checkUpscale(w, h int, size string) error {
 	long, short := max(w, h), min(w, h)
 	switch {
 	case short < upscaleMinSide || long > upscaleMaxSide:

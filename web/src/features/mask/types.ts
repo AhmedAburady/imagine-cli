@@ -11,7 +11,7 @@ export interface Region {
 // at. In round 1 it is the -i image; later it is a result or that image.
 export interface Base {
   canvas: HTMLCanvasElement;
-  src: string; // the canvas as an image: "before" in the result view
+  png: Blob; // the canvas as a PNG: "before" in the result view
   width: number;
   height: number;
   unscaled: { width: number; height: number }; // the file's own size
@@ -22,7 +22,7 @@ export interface SavedFile {
   name: string;
   path: string;
   folder: string; // for display, home as ~
-  src: string; // an object URL of the saved file
+  blob: Blob; // the saved file
 }
 
 export interface RunResult {

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -30,8 +30,8 @@ import { EditTools } from "./edit-tools";
 import { EditorBrand, EditorHeader, SessionChips } from "./editor-header";
 import { fitToLimits } from "./geometry";
 import { MaskStage } from "./mask-stage";
-import { ObjectURLs } from "./object-urls";
 import { loadBase, renderBase, toPNG } from "./painter";
+import { once } from "./queries";
 import { RegionsPanel } from "./regions-panel";
 import { ResultPanel } from "./result-panel";
 import { ResultStage, ViewTabs } from "./result-stage";
@@ -39,18 +39,10 @@ import type { Base, ResultView, SavedFile } from "./types";
 import { useMaskSession } from "./use-mask-session";
 import { useRegions, useShortcuts } from "./use-regions";
 
-// What the page loads once per round. Nothing here changes behind the
-// page's back, so none of it refetches on focus: after Done the server is
-// gone, and a refetch would only turn the result into an error.
-const once = { staleTime: Infinity, refetchOnWindowFocus: false } as const;
-
 // MaskEditor is the page `imagine -i image.png --mask` opens. It loads each
-// round (the session, its image, where it stands) and owns what outlives a
-// round: the files of earlier rounds and every object URL.
+// round (the session, its image, where it stands) and keeps what outlives
+// a round: the files of earlier rounds.
 export function MaskEditor() {
-  const queryClient = useQueryClient();
-  const [urls] = useState(() => new ObjectURLs());
-
   const session = useQuery({
     queryKey: ["mask", "session"],
     queryFn: fetchSession,
@@ -75,7 +67,7 @@ export function MaskEditor() {
         }
         return {
           canvas,
-          src: urls.create(await toPNG(canvas)),
+          png: await toPNG(canvas),
           width: fit.width,
           height: fit.height,
           unscaled: { width, height },
@@ -97,24 +89,6 @@ export function MaskEditor() {
 
   // Files from earlier rounds; the editor remounts each round, this does not.
   const [history, setHistory] = useState<SavedFile[]>([]);
-
-  // A round's base image goes with the round.
-  const baseSrc = base.data?.src;
-  useEffect(
-    () => () => {
-      if (baseSrc) urls.revoke(baseSrc);
-    },
-    [baseSrc, urls],
-  );
-  // The rest, and the queries, go with the page, so a remount loads afresh
-  // instead of reading revoked URLs from the cache.
-  useEffect(
-    () => () => {
-      queryClient.removeQueries({ queryKey: ["mask"] });
-      urls.revokeAll();
-    },
-    [queryClient, urls],
-  );
 
   // Unloading says so, so the CLI stops waiting for a closed tab at once;
   // a reload checks in again straight away and carries on.
@@ -159,7 +133,6 @@ export function MaskEditor() {
       base={base.data}
       initial={initial.data}
       history={history}
-      urls={urls}
       onNextRound={(files) => setHistory((h) => [...files, ...h])}
     />
   );
@@ -171,14 +144,12 @@ function Editor({
   base,
   initial,
   history,
-  urls,
   onNextRound,
 }: {
   session: MaskSession;
   base: Base;
   initial: MaskStatus;
   history: SavedFile[];
-  urls: ObjectURLs;
   onNextRound: (files: SavedFile[]) => void;
 }) {
   // A reloaded page knows the prompts it sent, not the strokes.
@@ -191,7 +162,6 @@ function Editor({
     base,
     regions: r.regions,
     initial,
-    urls,
     onNextRound,
   });
   const editing = s.phase.kind === "editing";
@@ -256,7 +226,7 @@ function Editor({
             view={view}
             focus={ready.focus}
             result={ready.results[shown]}
-            before={base.src}
+            before={base.png}
             width={base.width}
             height={base.height}
           />

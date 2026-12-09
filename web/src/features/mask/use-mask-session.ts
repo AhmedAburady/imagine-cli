@@ -11,8 +11,8 @@ import {
   SubmitError,
   submitEdit,
 } from "./api";
-import type { ObjectURLs } from "./object-urls";
 import { toPNG } from "./painter";
+import { once } from "./queries";
 import type { Base, Phase, Region, SavedFile } from "./types";
 import { changedAt } from "./use-regions";
 
@@ -27,14 +27,12 @@ export function useMaskSession({
   base,
   regions,
   initial,
-  urls,
   onNextRound,
 }: {
   round: number;
   base: Base;
   regions: Region[];
   initial: MaskStatus; // where the round stood when the page loaded it
-  urls: ObjectURLs; // owns the results' object URLs
   onNextRound: (files: SavedFile[]) => void;
 }) {
   const queryClient = useQueryClient();
@@ -69,15 +67,14 @@ export function useMaskSession({
   const results = useQuery({
     queryKey: ["mask", "results", round],
     enabled: st?.state === "ready",
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
+    ...once,
     queryFn: () =>
       Promise.all(
         (st?.results ?? []).map(async (r): Promise<SavedFile> => ({
           name: r.name,
           path: r.path,
           folder: r.folder,
-          src: urls.create(await fetchResult(r.url)),
+          blob: await fetchResult(r.url),
         })),
       ),
   });

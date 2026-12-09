@@ -134,16 +134,16 @@ func TakesOutputFormat(model string) bool {
 	return ok && s.OutputFormat
 }
 
-// ThinkingLevels lists the --thinking values a model documents; nil means the
+// thinkingLevels lists the --thinking values a model documents; nil means the
 // model takes no thinking level at all (CheckModel reports that case).
-func ThinkingLevels(model string) []string {
+func thinkingLevels(model string) []string {
 	s, _ := spec(model)
 	return s.Thinking
 }
 
-// CheckThinking turns an opaque API 400 into a local error naming the model.
-func CheckThinking(model, level string) error {
-	levels := ThinkingLevels(model)
+// checkThinking turns an opaque API 400 into a local error naming the model.
+func checkThinking(model, level string) error {
+	levels := thinkingLevels(model)
 	if level == "" || len(levels) == 0 || slices.Contains(levels, level) {
 		return nil
 	}

@@ -63,7 +63,7 @@ func (o *Options) Validate(info providers.Info) error {
 	if err := info.CheckSize(o.Model, o.Size); err != nil {
 		return err
 	}
-	if err := CheckThinking(o.Model, o.Thinking); err != nil {
+	if err := checkThinking(o.Model, o.Thinking); err != nil {
 		return err
 	}
 	if o.SVG && (o.Grounding || o.ImageSearch) {

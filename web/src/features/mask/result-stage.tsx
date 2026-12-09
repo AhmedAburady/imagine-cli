@@ -13,6 +13,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
+import { BlobImage } from "./blob-image";
 import type { ResultView, SavedFile } from "./types";
 import { stageFrame, useFit } from "./use-fit";
 
@@ -30,7 +31,7 @@ export function ResultStage({
   view: ResultView;
   focus: number;
   result?: SavedFile;
-  before: string;
+  before: Blob;
   width: number;
   height: number;
 }) {
@@ -47,16 +48,16 @@ export function ResultStage({
           defaultValue={focus}
         >
           <ComparisonItem position="start">
-            <img
-              src={before}
+            <BlobImage
+              blob={before}
               alt="Before the edit"
               className="size-full object-cover"
             />
             <Label className="bg-ink left-4 text-white">Before</Label>
           </ComparisonItem>
           <ComparisonItem position="end">
-            <img
-              src={result?.src}
+            <BlobImage
+              blob={result?.blob}
               alt={`Edited: ${result?.name}`}
               className="size-full object-cover"
             />
@@ -77,8 +78,8 @@ export function ResultStage({
           </ComparisonHandle>
         </Comparison>
       ) : (
-        <img
-          src={view === "before" ? before : result?.src}
+        <BlobImage
+          blob={view === "before" ? before : result?.blob}
           alt={
             view === "before" ? "Before the edit" : `Edited: ${result?.name}`
           }

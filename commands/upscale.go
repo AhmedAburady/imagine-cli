@@ -32,12 +32,13 @@ func newUpscaleCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "upscale -i <image-or-folder> [flags]",
-		Short: "Upscale images to 2K, 4K or 8K without changing them",
+		Short: "Upscale images without changing them",
 		Long: `Upscale existing images, keeping their composition and aspect ratio.
 There is no prompt: the model adds detail on its own.
 
 photo.png upscaled to 4K is saved as photo_4K.png in -o; -f picks the name when there
-is one input. A folder upscales every image in it. 8K needs at least a 2K input.`,
+is one input. A folder upscales every image in it. Each provider checks its own sizes
+and inputs before any call.`,
 		Example:       upscaleExamples,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -118,13 +119,33 @@ is one input. A folder upscales every image in it. 8K needs at least a 2K input.
 
 	f := cmd.Flags()
 	f.StringSliceVarP(&inputs, "input", "i", nil, "Image file or folder, repeatable (required)")
-	f.StringVarP(&size, "size", "s", "", "Target size: 2K, 4K or 8K (default 2K; 8K needs at least a 2K input)")
+	f.StringVarP(&size, "size", "s", "", "Target size ("+upscaleSizesHelp()+"; the first is the default)")
 	f.StringVarP(&output, "output", "o", ".", "Output folder")
 	f.StringVarP(&filename, "filename", "f", "", "Output filename, one input only (.jpg gives JPEG; default <name>_<size>.png)")
 	f.StringVar(&providerName, "provider", "", fmt.Sprintf("Override the active provider (%s)", strings.Join(providers.ProvidersSupportingUpscale(), " or ")))
 	f.BoolVar(&embedMetadata, "embed-metadata", false, "Store the model and provider in the PNG")
 	f.IntVar(&maxParallel, "max-parallel", 0, "Cap concurrent provider calls (0 = unlimited)")
 	return cmd
+}
+
+// upscaleSizesHelp lists each upscaling provider's sizes, providers with the
+// same sizes together: "gemini, vertex: 2K, 4K, 8K".
+func upscaleSizesHelp() string {
+	var groups []string
+	bySizes := map[string][]string{}
+	for _, name := range providers.ProvidersSupportingUpscale() {
+		b, _ := providers.Get(name)
+		key := strings.Join(b.Upscale.Sizes, ", ")
+		if _, ok := bySizes[key]; !ok {
+			groups = append(groups, key)
+		}
+		bySizes[key] = append(bySizes[key], name)
+	}
+	parts := make([]string, len(groups))
+	for i, sizes := range groups {
+		parts[i] = strings.Join(bySizes[sizes], ", ") + ": " + sizes
+	}
+	return strings.Join(parts, "; ")
 }
 
 // upscaleNames names each input's output: the -f name for a single input,

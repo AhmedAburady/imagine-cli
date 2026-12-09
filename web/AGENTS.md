@@ -27,6 +27,7 @@ Same stack as create-at3ch-app: Bun, Vite+ (`vp`), TypeScript 7, Tailwind v4, sh
 - The brand starts from the Paper file "imagine-cli" (Brand page): dark is the Paper system, light is derived from it. Lime is a fill (ink text on it), never text on light; accent text uses `text-signal`, lime on dark and violet on light. Use theme roles (`bg-stage`, `bg-raised`, `bg-contrast`) instead of hard-coded greys.
 - The preset owns shape and spacing: keep its radius scale and component sizes, and use Tailwind's spacing and type scales rather than pixel values. Tall cards take `rounded-lg`, not the pill radii. The brand is flat: `brand.css` unsets the shadow scales, so add no shadows.
 - The preset's `styles.css` imports Figtree, which the brand replaces; `vite.config.ts` aliases that import to an empty sheet so the font doesn't ship.
+- Effects only sync with something outside React; data the page shows comes through TanStack Query, events go in handlers or mutations. Show image Blobs with `BlobImage` (its ref callback creates the object URL and its cleanup revokes it) rather than storing URLs.
 - Restyle a vendored component through its `className` (cn resolves conflicts in the caller's favour; repeat any `dark:` variant the component sets), or a brand wrapper; fall back to a scoped `data-slot` rule in `brand.css` only for parts with no className.
 
 - Finish with `bun run check` and `bun run test` passing, then `bun run build` and commit `internal/webui/dist`: the release workflow fails when the committed build is stale.

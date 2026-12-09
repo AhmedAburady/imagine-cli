@@ -14,8 +14,8 @@ import (
 // gemini-4-carbon or gemini-3.8-flash, stays reachable with -m.
 const DefaultVisionModel = "gemini-4-neon"
 
-// VisionEfforts are gemini-4-neon's thinking levels; "minimal" returns a 400.
-func VisionEfforts() []string { return []string{"low", "medium", "high", "xhigh"} }
+// visionEfforts are gemini-4-neon's thinking levels; "minimal" returns a 400.
+func visionEfforts() []string { return []string{"low", "medium", "high", "xhigh"} }
 
 func (p *Provider) Describe(ctx context.Context, req providers.DescribeRequest) (*providers.ImageDescription, error) {
 	model := req.Model

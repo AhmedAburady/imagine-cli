@@ -32,7 +32,7 @@ func TestCheckUpscale(t *testing.T) {
 		{8000, 1000, "2K", true, ""},
 	}
 	for _, c := range cases {
-		err := CheckUpscale(c.w, c.h, c.size)
+		err := checkUpscale(c.w, c.h, c.size)
 		if c.ok != (err == nil) {
 			t.Errorf("%dx%d to %s: accepted=%v, want %v (%v)", c.w, c.h, c.size, err == nil, c.ok, err)
 			continue

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
+import { BlobImage } from "./blob-image";
 import { ActionError, RegionSwatch } from "./panel-parts";
 import type { Region, SavedFile } from "./types";
 
@@ -112,7 +113,7 @@ export function ResultPanel(p: ResultPanelProps) {
               {p.history.map((f) => (
                 <Item key={f.path} size="xs">
                   <ItemMedia variant="image">
-                    <img src={f.src} alt="" />
+                    <BlobImage blob={f.blob} />
                   </ItemMedia>
                   <ItemContent className="min-w-0">
                     <ItemTitle className="block w-full truncate" title={f.path}>
@@ -203,7 +204,7 @@ function FileCard({
         className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
       >
         <ItemMedia variant="image">
-          <img src={file.src} alt="" />
+          <BlobImage blob={file.blob} />
         </ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle className="block w-full truncate" title={file.path}>

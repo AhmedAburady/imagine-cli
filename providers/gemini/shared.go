@@ -34,7 +34,7 @@ func BindFlags(cmd *cobra.Command) { flagspec.Bind(cmd, Options{}) }
 func VisionSpec() *providers.Vision {
 	return &providers.Vision{
 		DefaultModel:  DefaultVisionModel,
-		Efforts:       VisionEfforts(),
+		Efforts:       visionEfforts(),
 		DefaultEffort: gvision.DefaultEffort,
 	}
 }
