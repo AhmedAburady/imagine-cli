@@ -17,13 +17,13 @@ curl -fsSL https://imagine-cli.com/install.sh | sh
 ```
   </Tab>
   <Tab value="Windows">
-Download the `.zip` for your CPU from [GitHub Releases](https://github.com/AhmedAburady/imagine-cli/releases/latest), unzip `imagine.exe`, and put it on your `PATH`. Or install with Go 1.27.5+:
-
-```powershell
+```bash
 go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
 ```
   </Tab>
 </Tabs>
+
+The Windows command needs Go 1.27.5 or later. Without Go, download a [pre-built binary](#pre-built-binaries) instead.
 
 Verify it works:
 
@@ -65,7 +65,7 @@ less install.sh
 sh install.sh
 ```
 
-The script detects your OS and CPU (including Apple Silicon under Rosetta), verifies the SHA-256 digest against `checksums.txt`, and installs the binary to `~/.local/bin` (or `/usr/local/bin` as root). If that folder isn't on your `PATH`, it prints the line to add.
+The script picks the right build for your OS and CPU, Apple Silicon under Rosetta included. It checks the download against the release's `checksums.txt` before installing anything. The binary goes to `~/.local/bin`, or `/usr/local/bin` when you run it as root. If that folder isn't on your `PATH`, the script prints the line to add.
 
 Pin a version or change the folder with env vars:
 

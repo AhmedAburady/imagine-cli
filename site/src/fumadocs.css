@@ -1,53 +1,23 @@
 /*
- * Fumadocs' colours, set the documented way (fumadocs.dev/docs/ui/theme,
- * "Colors"): the neutral preset, then the `--color-fd-*` variables for light
- * in `@theme` and for dark in `.dark`, here pointed at the imagine brand roles
- * in brand.css. Fumadocs' shadcn preset would map `fd-primary` to the brand's
- * `--primary`, which is a fill (lime), and put lime text on white.
+ * Fumadocs reads its colours from the shadcn tokens (fumadocs-ui/css/
+ * shadcn.css, the preset the Themes page names for shadcn projects). Two of
+ * those tokens are fills in this brand, so Fumadocs gets other roles for
+ * them, as the Themes page allows by setting the --color-fd-* variables:
  *
- * primary is `--signal`, the brand's accent text: violet on light, lime on
- * dark. secondary and accent are the neutral greys; card is the brand card.
+ * - primary is the brand's --primary, lime, a fill. Fumadocs draws it as
+ *   text (the active page, the table of contents, links), so it takes
+ *   --signal, the brand's accent text: violet on light, lime on dark.
+ * - secondary is the brand's --secondary, violet, a fill. Fumadocs puts it
+ *   behind the search field and buttons, so it takes the neutral --muted.
  *
- * The `.dark` block repeats the same roles because neutral.css sets its own
- * dark colours in `.dark`, which would otherwise win over `@theme`; the brand
- * roles themselves change with `.dark` in brand.css.
+ * Same selectors as shadcn.css, after it, so these win.
  */
-@theme {
-  --color-fd-background: var(--background);
-  --color-fd-foreground: var(--foreground);
-  --color-fd-muted: var(--muted);
-  --color-fd-muted-foreground: var(--muted-foreground);
-  --color-fd-popover: var(--popover);
-  --color-fd-popover-foreground: var(--popover-foreground);
-  --color-fd-card: var(--card);
-  --color-fd-card-foreground: var(--card-foreground);
-  --color-fd-border: var(--border);
-  --color-fd-primary: var(--signal);
-  --color-fd-primary-foreground: var(--contrast-foreground);
-  --color-fd-secondary: var(--muted);
-  --color-fd-secondary-foreground: var(--foreground);
-  --color-fd-accent: var(--muted);
-  --color-fd-accent-foreground: var(--foreground);
-  --color-fd-ring: var(--ring);
-}
-
+:root,
 .dark {
-  --color-fd-background: var(--background);
-  --color-fd-foreground: var(--foreground);
-  --color-fd-muted: var(--muted);
-  --color-fd-muted-foreground: var(--muted-foreground);
-  --color-fd-popover: var(--popover);
-  --color-fd-popover-foreground: var(--popover-foreground);
-  --color-fd-card: var(--card);
-  --color-fd-card-foreground: var(--card-foreground);
-  --color-fd-border: var(--border);
   --color-fd-primary: var(--signal);
   --color-fd-primary-foreground: var(--contrast-foreground);
   --color-fd-secondary: var(--muted);
   --color-fd-secondary-foreground: var(--foreground);
-  --color-fd-accent: var(--muted);
-  --color-fd-accent-foreground: var(--foreground);
-  --color-fd-ring: var(--ring);
 }
 
 /* Callout types: brand colours in place of the preset's blue, amber, red and

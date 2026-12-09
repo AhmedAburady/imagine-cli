@@ -41,18 +41,16 @@ Google models use size tiers and aspect ratios; OpenAI uses pixel dimensions.
 imagine -p "a mountain range panorama at dawn" -s 2K -a 21:9
 imagine -p "isometric city poster with tiny shop signs" -s 8K -t high -a 16:9
 ```
-
-Pick `-s` from `1K`, `2K`, `4K`, or `8K`, and `-a` from 14 ratios. See [Gemini](/docs/providers/gemini#sizes-and-aspect-ratios) for the full table.
   </Tab>
   <Tab value="OpenAI">
 ```bash
 imagine -p "hero banner for a synthwave album" --provider openai -s 3840x2160 -q high -f banner.jpg
 imagine -p "vertical movie poster" --provider openai -s 1024x1536
 ```
-
-Pick `-s` from `auto`, `1K`, `2K`, `4K`, or any valid `WxH`. See [OpenAI](/docs/providers/openai#size-matrix) for custom dimension rules.
   </Tab>
 </Tabs>
+
+Gemini and Vertex take a size from 1K to 8K and 14 aspect ratios ([full table](/docs/providers/gemini#sizes-and-aspect-ratios)). OpenAI takes a named size or exact pixel dimensions ([size rules](/docs/providers/openai#size-matrix)).
 
 ## Choose an output format
 

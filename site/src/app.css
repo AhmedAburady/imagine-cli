@@ -1,21 +1,16 @@
 /*
  * The stylesheet entry: the shadcn preset's tokens (styles.css), Fumadocs'
- * neutral theme and preset, the imagine brand (brand.css), then Fumadocs'
- * colour roles mapped onto the brand (fumadocs.css). One import chain, so
- * Tailwind compiles them as one and later rules win.
+ * shadcn preset, which reads its colours from those tokens, the imagine
+ * brand (brand.css), then the few Fumadocs colours the brand sets
+ * differently (fumadocs.css). One import chain, so Tailwind compiles them as
+ * one and later rules win.
  */
 @import "./styles.css";
-@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/shadcn.css";
 @import "fumadocs-ui/css/preset.css";
 @import "./brand.css";
 @import "./fumadocs.css";
 
 html {
   scrollbar-gutter: stable;
-}
-
-/* Fumadocs locks scroll on dialogs; with a stable gutter no padding is needed. */
-html > body[data-scroll-locked] {
-  margin-right: 0 !important;
-  --removed-body-scroll-bar-size: 0 !important;
 }

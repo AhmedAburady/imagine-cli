@@ -56,7 +56,7 @@ imagine -p scenes.yaml -o ./out
 - **Make many at once.** `-n 10` creates ten variations concurrently. Write a [batch file](https://imagine-cli.com/docs/guides/batch-files) to run dozens of different jobs across providers in parallel.
 - **Compose prompts from files.** Repeat `-p` to mix reusable style snippets with one-off text (`-p style.md -p "at night"`).
 - **Paint targeted masks.** Open a local browser editor with `--mask` on Nano Banana 3, or pass `--mask-file` in scripts.
-- **Upscale, describe, and inspect metadata.** Enlarge up to 8K (`imagine upscale`), extract style prompts or JSON (`imagine describe`), and embed or read PNG metadata (`imagine metadata`).
+- **Upscale, describe, and inspect metadata.** `imagine upscale` enlarges images up to 8K. `imagine describe` turns an image into a reusable style prompt. `imagine metadata` reads the prompt stored in a PNG.
 - **Flexible auth and secrets.** Use API keys, your ChatGPT plan (`imagine providers add openai login`), Vertex ADC, or `${VAR}` and 1Password (`op://`) references.
 
 ## Docs

@@ -28,7 +28,11 @@ Pass `--json` to get a structured `StyleAnalysis` object instead of prose:
 imagine describe -i ./style-refs/ --json -o style.json
 ```
 
-The JSON includes `style_name`, `description`, `style_summary`, `colors`, and `medium`, plus optional `composition`, `key_elements`, and `avoid` fields.
+The JSON has these fields:
+
+| Always | When the image calls for it |
+|---|---|
+| `style_name`, `description`, `style_summary`, `colors`, `medium` | `composition`, `key_elements`, `avoid` |
 
 ## Steer or replace the prompt
 
@@ -47,7 +51,14 @@ imagine describe --show-instructions
 
 ## Pick a provider, model, or effort
 
-Each provider uses its own default vision model (`gemini-4-neon` on Gemini and Vertex; `gpt-6.1-sol` on OpenAI, or `gpt-6-luna` on Free/Go ChatGPT plans). You can override the provider, model, or reasoning effort (`low`, `medium`, `high`, `xhigh`) on any call:
+Each provider has its own default vision model:
+
+| Provider | Default vision model |
+|---|---|
+| Gemini, Vertex AI | `gemini-4-neon` |
+| OpenAI | `gpt-6.1-sol` (`gpt-6-luna` on the Free and Go ChatGPT plans) |
+
+You can pick another provider, model or reasoning effort on any call:
 
 ```bash
 imagine describe -i photo.jpg --provider openai -m gpt-6.1-sol -e high

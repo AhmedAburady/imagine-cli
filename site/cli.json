@@ -1,10 +1,9 @@
 {
-  "$schema": "node_modules/@fumadocs/cli/dist/schema.json",
   "aliases": {
     "uiDir": "./components/ui",
     "componentsDir": "./components",
     "layoutDir": "./layouts",
-    "cssDir": "./styles",
+    "cssDir": ".",
     "libDir": "./lib",
     "utils": "./lib/utils"
   },

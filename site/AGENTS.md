@@ -15,7 +15,10 @@ Load the `at3ch-app` skill (`.agents/skills/at3ch-app/SKILL.md`) before changing
 | `src/routes/api/search.ts` | The docs search server. |
 | `src/components/mdx.tsx` | The components MDX pages may use without importing them. |
 | `src/lib/source.ts`, `src/lib/shared.ts` | The Fumadocs source; site name, URLs and repo. |
-| `src/app.css` | Stylesheet entry: the preset (`styles.css`), Fumadocs' theme, then `brand.css`. |
+| `src/app.css` | Stylesheet entry: the shadcn preset (`styles.css`), Fumadocs' shadcn preset, `brand.css`, then `fumadocs.css`. |
+| `src/fumadocs.css` | The Fumadocs colours the brand sets differently from its shadcn tokens (`--color-fd-*`, as the Themes page documents). |
+| `src/components/callout.tsx` | The Callout, installed with `@fumadocs/cli add callout` and restyled in place. |
+| `source.config.ts` | Fumadocs MDX global options: the code block themes. |
 | `src/brand.css` | The imagine brand tokens, the same values as `web/src/brand.css` (the Paper file "imagine-cli", Brand page). |
 | `public/install.sh` | The `curl -fsSL https://imagine-cli.com/install.sh \| sh` installer. It downloads GoReleaser's archives (`.goreleaser.yaml` at the repo root), so keep the two in step. |
 | `cloudflare.config.ts` | The whole deployment config: Worker `imagine-cli-web` on imagine-cli.com. |

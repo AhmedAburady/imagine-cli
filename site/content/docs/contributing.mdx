@@ -31,7 +31,7 @@ The Go binary embeds `internal/webui/dist`. After any change in `web/`, run `jus
 
 ## Add a new provider
 
-Providers live in their own package under `providers/<name>/` and register via a single blank import in `providers/all/all.go`. Flag binding, validation, HTTP helpers, and contract tests are already provided by the framework - you shouldn't need to edit `commands/`, `cli/`, `api/`, or `config/`.
+Providers live in their own package under `providers/<name>/` and register via a single blank import in `providers/all/all.go`. The framework already handles flag binding, validation, HTTP helpers and contract tests. You shouldn't need to edit the core CLI packages.
 
 Follow the full walkthrough in **[Docs/adding-a-provider.md](https://github.com/AhmedAburady/imagine-cli/blob/main/Docs/adding-a-provider.md)** on GitHub.
 

@@ -19,7 +19,7 @@ const llmMiddleware = createMiddleware().server(({ next, request }) => {
 
   // Files like `/docs/page.md` are served by their own routes.
   if (
-    url.pathname.startsWith(docsRoute) &&
+    (url.pathname === docsRoute || url.pathname.startsWith(`${docsRoute}/`)) &&
     !/\.(md|txt)$/.test(url.pathname) &&
     isMarkdownPreferred(request)
   ) {

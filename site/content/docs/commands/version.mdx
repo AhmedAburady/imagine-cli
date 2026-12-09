@@ -13,4 +13,4 @@ imagine v1.5.0 darwin/arm64
 
 Use `imagine --version` (or `-v`) if you only want `imagine v1.5.0`.
 
-Release binaries print their Git tag, `go install` builds print the Go module version, and local `go build` binaries without `-ldflags` print `dev`.
+Release binaries print their Git tag, and `go install` builds print the module version. A `go build` in a Git checkout prints a pseudo-version made from the commit. `just build` prints `dev`.

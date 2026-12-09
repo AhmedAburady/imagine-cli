@@ -10,7 +10,7 @@ export default defineConfig({
   worker: {
     name: "imagine-cli-web",
     entrypoint: "@tanstack/react-start/server-entry",
-    compatibilityDate: "2026-11-01",
+    compatibilityDate: "2026-12-07",
     compatibilityFlags: ["nodejs_compat"],
     domains: ["imagine-cli.com"],
     observability: { enabled: true },

@@ -26,4 +26,5 @@ tmp/
 .cloudflare/
 .wrangler/
 .dev.vars*
+!.dev.vars.example
 .source

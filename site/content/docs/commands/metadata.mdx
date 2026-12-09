@@ -26,6 +26,6 @@ imagine metadata <image.png>... [flags]
 | `--provider` | `false` | Print raw `provider` value. |
 | `--reference-image` | `false` | Print raw `reference_image` path(s). |
 
-Without field flags, `imagine metadata` prints a readable table. With any field flag, it prints plain values one per line in fixed order (`prompt`, `model`, `provider`, `reference_image`), prefixed with `<filename>\t` when given multiple files. Read errors go to stderr and exit `1`.
+Without field flags, `imagine metadata` prints a readable table. With any field flag, it prints plain values, one per line, in the order listed above. With several files, each line starts with the file name and a tab. Read errors go to stderr and exit `1`.
 
 See the [PNG metadata guide](/docs/guides/metadata).

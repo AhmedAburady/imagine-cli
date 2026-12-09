@@ -190,7 +190,7 @@ In scripts or CI, pass `--api-key sk-...`. For ChatGPT sign-in, run `imagine pro
 <Accordion title="Ctrl+C cancellation and imagine version prints dev">
 
 - **`Ctrl+C`:** cancels in-flight HTTP calls immediately. Single-shot generate, edit, and upscale exit `130`; batch runs exit `1`.
-- **`dev` version:** local `go build` without `-ldflags` prints `dev`. Tagged releases and `go install ...@latest` print the version tag.
+- **`dev` or a long pseudo-version:** `just build` prints `dev`, and a plain `go build` prints a version made from the commit. Release binaries and `go install ...@latest` print the release tag.
 
 </Accordion>
 </Accordions>

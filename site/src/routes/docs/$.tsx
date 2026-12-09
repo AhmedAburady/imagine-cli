@@ -64,7 +64,7 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
           githubUrl={`${githubUrl}/blob/${gitConfig.branch}/${gitConfig.contentDir}/${encodeURI(path)}`}
         />
       </div>
-      <DocsBody className="prose-headings:font-heading">
+      <DocsBody className="prose-headings:font-heading [&_td_code]:whitespace-nowrap">
         <MDX components={useMDXComponents()} />
       </DocsBody>
     </DocsPage>

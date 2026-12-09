@@ -1,6 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
-import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
@@ -27,6 +26,19 @@ const config = defineConfig({
   environments: {
     ssr: {
       build: { rolldownOptions: { output: { strictExecutionOrder: true } } },
+      // The Fumadocs MDX macro turns `defineDocs` into imports of the first
+      // two, and the first imports the third, so Vite's scan of the source
+      // never sees them: without this it finds them on the first request
+      // and re-bundles mid-render (vite.dev, "Dependency Pre-Bundling",
+      // Customizing the Behavior). Top-level `optimizeDeps` only reaches the
+      // client environment (vite.dev, Environment API), so it goes here.
+      optimizeDeps: {
+        include: [
+          "fumadocs-mdx/runtime/macro",
+          "fumadocs-core/source/schema",
+          "fumadocs-core/server",
+        ],
+      },
     },
   },
   // TanStack Devtools already pipes the browser's console to the terminal
@@ -42,16 +54,9 @@ const config = defineConfig({
   plugins: lazyPlugins(() => [
     ...(process.env.VITEST
       ? []
-      : [
-          cloudflare({
-            viteEnvironment: { name: "ssr" },
-            // public/_headers in dev and preview too, as deployed.
-            experimental: { headersAndRedirectsDevModeSupport: true },
-          }),
-        ]),
+      : [cloudflare({ viteEnvironment: { name: "ssr" } })]),
     // Compiles content/docs MDX for `defineDocs` in src/lib/source.ts.
     fumadocsMdx(),
-    devtools(),
     tailwindcss(),
     tanstackStart(),
     viteReact({ compiler: true }),

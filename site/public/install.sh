@@ -48,10 +48,17 @@ main() {
 	tag="${IMAGINE_VERSION:-}"
 	if [ -z "$tag" ]; then
 		# The latest release redirects to its tag; no API call, no rate limit.
-		latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
+		latest=$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
 			fail "could not reach GitHub to find the latest release"
-		tag="${latest##*/}"
+		case "$latest" in
+		*/releases/tag/*) tag="${latest##*/}" ;;
+		*) fail "could not find the latest release of $REPO" ;;
+		esac
 	fi
+	# The tag goes into URLs and file names: allow only what a tag holds.
+	case "$tag" in
+	'' | *[!0-9A-Za-z._-]* | *..*) fail "invalid version: $tag" ;;
+	esac
 	case "$tag" in
 	v*) ;;
 	*) tag="v$tag" ;;
@@ -65,17 +72,28 @@ main() {
 	else
 		dir="$HOME/.local/bin"
 	fi
+	# Without a trailing slash, so the PATH check below and the paths printed
+	# match how PATH lists directories.
+	case "$dir" in
+	/) ;;
+	*/) dir="${dir%/}" ;;
+	esac
 
 	archive="imagine_${version}_${os}_${arch}.tar.gz"
 	base="https://github.com/$REPO/releases/download/$tag"
 
 	tmp=$(mktemp -d)
-	trap 'rm -rf "$tmp"' EXIT INT TERM
+	staging=""
+	# Clean up on any exit; on Ctrl-C or kill, exit too, with the signal's
+	# usual status, rather than carry on without the temporary files.
+	trap 'rm -rf "$tmp"; [ -z "$staging" ] || rm -f "$staging"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
 
 	say "Downloading imagine $tag for $os/$arch"
-	curl -fsSL -o "$tmp/$archive" "$base/$archive" ||
+	curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$archive" "$base/$archive" ||
 		fail "no $archive in release $tag"
-	curl -fsSL -o "$tmp/checksums.txt" "$base/checksums.txt" ||
+	curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/checksums.txt" "$base/checksums.txt" ||
 		fail "no checksums.txt in release $tag"
 
 	want=$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/checksums.txt")
@@ -94,10 +112,13 @@ main() {
 	mkdir -p "$dir" || fail "cannot create $dir (set IMAGINE_INSTALL_DIR, or run with sudo)"
 	[ -w "$dir" ] || fail "cannot write to $dir (set IMAGINE_INSTALL_DIR, or run with sudo)"
 	# Install beside the target, then rename: a running imagine is never
-	# left with a half-written file.
-	cp "$tmp/imagine" "$dir/.imagine.new"
-	chmod 755 "$dir/.imagine.new"
-	mv -f "$dir/.imagine.new" "$dir/imagine"
+	# left with a half-written file. mktemp creates the staging file itself,
+	# so nothing already at that name (a symlink) is followed.
+	staging=$(mktemp "$dir/.imagine.XXXXXX") || fail "cannot write to $dir"
+	cp "$tmp/imagine" "$staging"
+	chmod 755 "$staging"
+	mv -f "$staging" "$dir/imagine"
+	staging=""
 
 	say "Installed $("$dir/imagine" --version 2>/dev/null || echo "imagine $tag") to $dir/imagine"
 

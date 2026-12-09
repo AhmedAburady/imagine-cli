@@ -99,9 +99,6 @@ export async function startServer(): Promise<Server> {
 }
 
 /** Fetches a page or asset without following redirects. */
-export function get(url: string, path: string, cookie?: string) {
-  return fetch(`${url}${path}`, {
-    redirect: "manual",
-    headers: cookie ? { cookie } : {},
-  });
+export function get(url: string, path: string) {
+  return fetch(`${url}${path}`, { redirect: "manual" });
 }

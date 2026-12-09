@@ -51,7 +51,7 @@ Every key inside an entry is just the long name of a CLI flag. If `--aspect-rati
 
 ### Provider keys
 
-Provider keys match the flags on [Gemini / Vertex](/docs/providers/gemini#flags) (`model`, `size`, `aspect-ratio`, `grounding`, `thinking`, `image-search`, `background`, `svg`, `mask-file`) and [OpenAI](/docs/providers/openai#flags) (`model`, `size`, `quality`, `compression`, `moderation`, `background`). Interactive `mask: true` is rejected in batch mode; use `mask-file:` instead.
+Provider keys are that provider's flags, such as `aspect-ratio` for Gemini or `quality` for OpenAI. See the flag tables for [Gemini and Vertex](/docs/providers/gemini#flags) and [OpenAI](/docs/providers/openai#flags). Interactive `mask: true` is rejected in batch mode; use `mask-file:` instead.
 
 ## Share defaults on the command line
 

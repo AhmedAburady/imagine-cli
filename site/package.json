@@ -14,16 +14,15 @@
     "fmt": "vp fmt",
     "test": "vp test run",
     "test:unit": "vp test run --project unit --passWithNoTests",
-    "test:http": "vp test run --project http"
+    "test:http": "vp test run --project http",
+    "cf-typegen": "cf workers types"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
-    "@tanstack/react-query": "5.108.0",
     "@tanstack/react-router": "1.170.46",
-    "@tanstack/react-router-ssr-query": "1.167.3",
     "@tanstack/react-start": "1.169.7",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -36,12 +35,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.0-beta.v.12",
-    "@fontsource-variable/oxanium": "^5.3.0",
     "@tailwindcss/vite": "^4.3.4",
-    "@tanstack/devtools-vite": "0.8.6",
-    "@tanstack/react-devtools": "0.10.14",
-    "@tanstack/react-query-devtools": "5.108.0",
-    "@tanstack/react-router-devtools": "1.167.4",
     "@tanstack/router-cli": "^1.167.46",
     "@types/bun": "^1.4.4",
     "@types/mdx": "^2.0.14",

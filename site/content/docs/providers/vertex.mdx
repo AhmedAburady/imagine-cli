@@ -43,7 +43,7 @@ Vertex shares Gemini's complete model lineup (`nb3`, `flash`, `pro`, `flash-lite
 ## What differs from Gemini
 
 - **Auth and billing:** uses GCP IAM and ADC instead of a Google AI Studio key.
-- **Global location required for `nb3`, `flash`, and `upscale`:** Google serves those models from `global` only. Keep `providers.vertex.location: global` unless you only call `pro` or `flash-lite` in a specific region. (`gemini-4-neon` for describe runs in `global`, `us`, and `eu`.)
+- **Keep the location `global`.** Google serves Nano Banana 3, Nano Banana 2.1 and upscaling from the global endpoint only. Change it only if you call nothing but `pro` or `flash-lite` from one region.
 - **No `store` setting:** Gemini's `store: false` logging opt-out does not apply on Vertex.
 
 <Callout type="warn" title="Keep location set to global">
