@@ -2,6 +2,7 @@ package batch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -315,6 +316,14 @@ func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, provide
 		Prompt:     promptText,
 		References: refs,
 		Options:    providerOpts,
+	}
+	if ms, ok := providerOpts.(providers.MaskSource); ok {
+		if editor, _ := ms.MaskSource(); editor {
+			return Resolved{}, errors.New("mask: true opens an interactive editor, which a batch run cannot; paint the mask once with --mask and use mask-file: here")
+		}
+	}
+	if err := providers.ApplyMaskFile(&req, bundle, effInputs); err != nil {
+		return Resolved{}, err
 	}
 	refInputPath := ""
 	if len(effInputs) == 1 {

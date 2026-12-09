@@ -27,6 +27,7 @@ func init() {
 		Info:           info,
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
 		Upscale:        gemini.UpscaleSpec(),
+		Mask:           gemini.MaskSpec(),
 		Vision: &providers.Vision{
 			DefaultModel:  DefaultVisionModel,
 			Efforts:       gemini.VisionEfforts(),

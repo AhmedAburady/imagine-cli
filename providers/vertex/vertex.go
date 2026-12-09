@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/genai"
 
+	"github.com/AhmedAburady/imagine-cli/internal/images"
 	"github.com/AhmedAburady/imagine-cli/providers"
 	"github.com/AhmedAburady/imagine-cli/providers/gemini"
 )
@@ -122,43 +123,30 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, err
 	}
 
-	// Vertex takes raw bytes — no base64 round-trip.
-	parts := []*genai.Part{genai.NewPartFromText(req.Prompt)}
-	for _, ref := range req.References {
-		parts = append(parts, &genai.Part{
-			InlineData: &genai.Blob{
-				MIMEType: ref.MimeType,
-				Data:     ref.Data,
-			},
+	if req.Masked != nil {
+		return gemini.RunMaskChain(ctx, req.Masked, func(ctx context.Context, base images.Reference, region providers.MaskRegion) (providers.File, error) {
+			tagged := []*genai.Part{
+				{InlineData: blob(base), ImageMetadata: &genai.ImageMetadata{ReferenceType: genai.ImageReferenceTypeBaseImage}},
+				{InlineData: blob(region.Mask), ImageMetadata: &genai.ImageMetadata{ReferenceType: genai.ImageReferenceTypeMask}},
+			}
+			// The output keeps the base image's size: send none (4K or 8K is a 400).
+			cfg := generateConfig(opts)
+			cfg.ImageConfig.ImageSize, cfg.ImageConfig.AspectRatio = "", ""
+			parts := append(append(tagged, refParts(req.References)...), genai.NewPartFromText(region.Prompt))
+			resp, err := client.Models.GenerateContent(ctx, opts.Model, turn(parts...), cfg)
+			if err != nil {
+				return providers.File{}, fmt.Errorf("generation failed: %w", err)
+			}
+			files, err := filesOf(resp)
+			if err != nil {
+				return providers.File{}, err
+			}
+			return files[0], nil
 		})
 	}
-	contents := []*genai.Content{{Parts: parts, Role: "user"}}
 
-	genConfig := &genai.GenerateContentConfig{
-		ResponseModalities: []string{"TEXT", "IMAGE"},
-	}
-	// The SDK omits empty fields, so an unset size or ratio stays unsent.
-	imgCfg := &genai.ImageConfig{
-		AspectRatio: opts.AspectRatio,
-		ImageSize:   opts.Size,
-		Background:  genai.Background(strings.ToUpper(opts.Background)),
-		Task:        genai.ImageTask(opts.ImageTask()),
-	}
-	if gemini.TakesOutputFormat(opts.Model) {
-		imgCfg.ImageOutputOptions = &genai.ImageConfigImageOutputOptions{MIMEType: opts.OutputMIME}
-	}
-	genConfig.ImageConfig = imgCfg
-
-	if gs := searchTool(opts.Grounding, opts.ImageSearch); gs != nil {
-		genConfig.Tools = append(genConfig.Tools, &genai.Tool{GoogleSearch: gs})
-	}
-	if opts.Thinking != "" {
-		genConfig.ThinkingConfig = &genai.ThinkingConfig{
-			ThinkingLevel: genai.ThinkingLevel(opts.Thinking),
-		}
-	}
-
-	resp, err := client.Models.GenerateContent(ctx, opts.Model, contents, genConfig)
+	parts := append([]*genai.Part{genai.NewPartFromText(req.Prompt)}, refParts(req.References)...)
+	resp, err := client.Models.GenerateContent(ctx, opts.Model, turn(parts...), generateConfig(opts))
 	if err != nil {
 		return nil, fmt.Errorf("generation failed: %w", err)
 	}
@@ -170,6 +158,46 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, err
 	}
 	return &providers.Response{Images: []providers.GeneratedImage{{File: files[0], Extra: files[1:]}}}, nil
+}
+
+// turn wraps parts as one user turn.
+func turn(parts ...*genai.Part) []*genai.Content {
+	return []*genai.Content{{Parts: parts, Role: "user"}}
+}
+
+// refParts are the reference images. Vertex takes raw bytes, no base64.
+func refParts(refs []images.Reference) []*genai.Part {
+	parts := make([]*genai.Part, 0, len(refs))
+	for _, ref := range refs {
+		parts = append(parts, &genai.Part{InlineData: blob(ref)})
+	}
+	return parts
+}
+
+func blob(ref images.Reference) *genai.Blob {
+	return &genai.Blob{MIMEType: ref.MimeType, Data: ref.Data}
+}
+
+// generateConfig maps Options onto the request config.
+func generateConfig(opts *gemini.Options) *genai.GenerateContentConfig {
+	cfg := &genai.GenerateContentConfig{ResponseModalities: []string{"TEXT", "IMAGE"}}
+	// The SDK omits empty fields, so an unset size or ratio stays unsent.
+	cfg.ImageConfig = &genai.ImageConfig{
+		AspectRatio: opts.AspectRatio,
+		ImageSize:   opts.Size,
+		Background:  genai.Background(strings.ToUpper(opts.Background)),
+		Task:        genai.ImageTask(opts.ImageTask()),
+	}
+	if gemini.TakesOutputFormat(opts.Model) {
+		cfg.ImageConfig.ImageOutputOptions = &genai.ImageConfigImageOutputOptions{MIMEType: opts.OutputMIME}
+	}
+	if gs := searchTool(opts.Grounding, opts.ImageSearch); gs != nil {
+		cfg.Tools = append(cfg.Tools, &genai.Tool{GoogleSearch: gs})
+	}
+	if opts.Thinking != "" {
+		cfg.ThinkingConfig = &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevel(opts.Thinking)}
+	}
+	return cfg
 }
 
 // client builds a Vertex client with the long image-call timeout.

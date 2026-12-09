@@ -1,9 +1,14 @@
 package gemini
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
 // The Gemini API takes the output format under generationConfig.responseFormat
@@ -91,5 +96,61 @@ func TestImagesFrom_TextOnlySurfacesTheReason(t *testing.T) {
 	_ = json.Unmarshal([]byte(`{"candidates":[{"content":{"parts":[{"text":"I can't draw that."}]}}]}`), &parsed)
 	if _, err := imagesFrom(&parsed); err == nil || !strings.Contains(err.Error(), "I can't draw that.") {
 		t.Errorf("want the API's text in the error, got %v", err)
+	}
+}
+
+// A mask edit tags the base and the mask, keeps references after them, puts
+// the prompt last, and sends no size (the output keeps the base's size).
+func TestMaskedRequest_OnTheWire(t *testing.T) {
+	base := images.Reference{MimeType: "image/png", Data: []byte("base")}
+	mask := images.Reference{MimeType: "image/png", Data: []byte("mask")}
+	ref := images.Reference{MimeType: "image/jpeg", Data: []byte("ref")}
+	req := buildMaskedRequest(base, providers.MaskRegion{Mask: mask, Prompt: "make it blue"}, []images.Reference{ref},
+		&Options{Model: ModelNB3, Size: "2K", AspectRatio: "16:9", OutputMIME: MIMEPNG}, nil)
+	parts := req.Contents[0].Parts
+	if len(parts) != 4 {
+		t.Fatalf("got %d parts, want base, mask, reference, prompt", len(parts))
+	}
+	if parts[0].ImageMetadata == nil || parts[0].ImageMetadata.ReferenceType != "BASE_IMAGE" ||
+		parts[1].ImageMetadata == nil || parts[1].ImageMetadata.ReferenceType != "MASK" ||
+		parts[2].ImageMetadata != nil || parts[3].Text != "make it blue" {
+		t.Errorf("parts out of shape: %+v", parts)
+	}
+	body, _ := json.Marshal(req)
+	for _, banned := range []string{`"imageSize"`, `"aspectRatio"`} {
+		if strings.Contains(string(body), banned) {
+			t.Errorf("body must not carry %s: %s", banned, body)
+		}
+	}
+	if !strings.Contains(string(body), `"imageMetadata":{"referenceType":"MASK"}`) {
+		t.Errorf("body %s lacks the camelCase imageMetadata the API reads", body)
+	}
+}
+
+// Regions run in order, each on the previous result.
+func TestRunMaskChain(t *testing.T) {
+	m := &providers.MaskedEdit{
+		Base:    images.Reference{Data: []byte("v0")},
+		Regions: []providers.MaskRegion{{Prompt: "a"}, {Prompt: "b"}, {Prompt: "c"}},
+	}
+	var seen []string
+	resp, err := RunMaskChain(t.Context(), m, func(_ context.Context, base images.Reference, r providers.MaskRegion) (providers.File, error) {
+		seen = append(seen, string(base.Data)+"+"+r.Prompt)
+		return providers.File{Data: []byte(string(base.Data) + r.Prompt), MimeType: "image/png"}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(seen, " "); got != "v0+a v0a+b v0ab+c" {
+		t.Errorf("calls %q, want each region on the previous result", got)
+	}
+	if string(resp.Images[0].Data) != "v0abc" {
+		t.Errorf("final %q, want v0abc", resp.Images[0].Data)
+	}
+	_, err = RunMaskChain(t.Context(), m, func(context.Context, images.Reference, providers.MaskRegion) (providers.File, error) {
+		return providers.File{}, errors.New("boom")
+	})
+	if err == nil || !strings.Contains(err.Error(), "region 1 of 3") {
+		t.Errorf("want the failing region named, got %v", err)
 	}
 }

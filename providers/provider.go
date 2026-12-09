@@ -136,6 +136,10 @@ type Request struct {
 	N          int
 	References []images.Reference
 	Options    any
+
+	// Masked, when set, makes this a binary-mask edit of Masked.Base; the
+	// region prompts replace Prompt, and References stay extra references.
+	Masked *MaskedEdit
 }
 
 // File is one produced file: raw bytes + MIME type.

@@ -30,6 +30,7 @@ func init() {
 		Info:           info,
 		ConfigSchema:   (&Provider{}).ConfigSchema(),
 		Upscale:        UpscaleSpec(),
+		Mask:           MaskSpec(),
 		Vision: &providers.Vision{
 			DefaultModel:  DefaultVisionModel,
 			Efforts:       VisionEfforts(),

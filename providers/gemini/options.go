@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -35,6 +36,8 @@ type Options struct {
 	ImageSearch bool   `flag:"image-search,I" desc:"Enable Image Search grounding (nb3 and flash)"`
 	Background  string `flag:"background"     desc:"Background: auto, opaque, transparent (nb3 only; transparent needs png output; default: auto)" enum:"auto,opaque,transparent"`
 	SVG         bool   `flag:"svg"            desc:"Also return an editable layered SVG of the image (nb3 only; no grounding)"`
+	Mask        bool   `flag:"mask"           desc:"Paint what to change on the -i image in your browser, then edit only there (nb3 only)"`
+	MaskFile    string `flag:"mask-file"      desc:"Edit only the white area of this PNG mask, the -i image's size (nb3 only)"`
 
 	// OutputMIME is derived from the -f filename's extension by the bundle
 	// hooks before Generate. Not a CLI flag.
@@ -72,7 +75,40 @@ func (o *Options) Validate(info providers.Info) error {
 	if o.SVG && (o.Grounding || o.ImageSearch) {
 		return errors.New("--svg cannot be combined with --grounding or --image-search (the API runs no tools for layered SVG)")
 	}
+	if err := o.checkMask(); err != nil {
+		return err
+	}
 	return info.CheckAspectRatio(o.AspectRatio)
+}
+
+// checkMask rejects what a mask edit refuses or silently ignores: its output
+// always keeps the base image's size.
+func (o *Options) checkMask() error {
+	flag := ""
+	switch {
+	case o.Mask && o.MaskFile != "":
+		return errors.New("--mask opens the editor and --mask-file takes a ready mask; use one")
+	case o.Mask:
+		flag = "--mask"
+	case o.MaskFile != "":
+		flag = "--mask-file"
+	default:
+		return nil
+	}
+	switch {
+	case o.Size == "4K" || o.Size == "8K":
+		return fmt.Errorf("%s keeps the image's own size, so --size %s does not apply; upscale the result with imagine upscale", flag, o.Size)
+	case o.AspectRatio != "":
+		return fmt.Errorf("%s keeps the image's own shape, so --aspect-ratio does not apply", flag)
+	case o.SVG:
+		return fmt.Errorf("%s cannot be combined with --svg", flag)
+	}
+	return nil
+}
+
+// MaskSource implements providers.MaskSource.
+func (o *Options) MaskSource() (editor bool, file string) {
+	return o.Mask, o.MaskFile
 }
 
 // ImageTask is the imageConfig.task to send; empty lets the model decide.

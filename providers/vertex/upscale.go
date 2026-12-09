@@ -22,12 +22,7 @@ func (p *Provider) Upscale(ctx context.Context, req providers.UpscaleRequest) (*
 	}
 
 	// Images only: a text part, an aspect ratio or a tool each return a 400.
-	parts := make([]*genai.Part, 0, len(req.Images))
-	for _, ref := range req.Images {
-		parts = append(parts, &genai.Part{InlineData: &genai.Blob{MIMEType: ref.MimeType, Data: ref.Data}})
-	}
-	resp, err := client.Models.GenerateContent(ctx, gemini.ModelNB3,
-		[]*genai.Content{{Parts: parts, Role: "user"}},
+	resp, err := client.Models.GenerateContent(ctx, gemini.ModelNB3, turn(refParts(req.Images)...),
 		&genai.GenerateContentConfig{
 			ResponseModalities: []string{"IMAGE"},
 			ImageConfig: &genai.ImageConfig{

@@ -19,6 +19,7 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -133,6 +134,14 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 				Prompt:     opts.Prompt,
 				References: refs,
 				Options:    providerOptions,
+			}
+			if err := providers.ApplyMaskFile(&req, bundle, opts.RefInputs); err != nil {
+				return err
+			}
+			if ms, ok := providerOptions.(providers.MaskSource); ok {
+				if editor, _ := ms.MaskSource(); editor {
+					return errors.New("the --mask editor is not available yet; use --mask-file") // removed when the editor lands
+				}
 			}
 
 			params := api.Params{

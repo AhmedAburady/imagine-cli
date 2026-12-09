@@ -73,6 +73,9 @@ type Bundle struct {
 	// Upscale is non-nil iff the provider implements Upscaler.
 	Upscale *Upscale
 
+	// Mask is non-nil iff the provider's Generate handles Request.Masked.
+	Mask *MaskSpec
+
 	// AuthMethods lets a provider offer more than one way to authenticate
 	// (e.g. an API key OR an interactive subscription sign-in). When set,
 	// `providers add` records the chosen method's Key under auth_method and

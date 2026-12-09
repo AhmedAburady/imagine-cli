@@ -113,14 +113,50 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 		return nil, fmt.Errorf("gemini: internal: expected *Options, got %T", req.Options)
 	}
 
-	body := buildRequest(req.Prompt, req.References, opts, p.store)
 	url := baseURL + opts.Model + ":generateContent"
+	if req.Masked != nil {
+		return RunMaskChain(ctx, req.Masked, func(ctx context.Context, base images.Reference, region providers.MaskRegion) (providers.File, error) {
+			parsed, err := transport.PostJSON[geminiResponse](ctx, httpClient, url, transport.QueryKey("key", p.apiKey), buildMaskedRequest(base, region, req.References, opts, p.store))
+			if err != nil {
+				return providers.File{}, err
+			}
+			files, err := filesFrom(parsed)
+			if err != nil {
+				return providers.File{}, err
+			}
+			return files[0], nil
+		})
+	}
+
+	body := buildRequest(req.Prompt, req.References, opts, p.store)
 	parsed, err := transport.PostJSON[geminiResponse](ctx, httpClient, url, transport.QueryKey("key", p.apiKey), body)
 	if err != nil {
 		return nil, err
 	}
-
 	return imagesFrom(parsed)
+}
+
+// buildMaskedRequest is buildRequest for one mask region: the base tagged
+// BASE_IMAGE, the mask tagged MASK, then any references and the prompt. The
+// size is left unsent: the output keeps the base image's size, and 4K or 8K
+// returns a 400.
+func buildMaskedRequest(base images.Reference, region providers.MaskRegion, refs []images.Reference, opts *Options, store *bool) geminiRequest {
+	body := buildRequest(region.Prompt, refs, opts, store)
+	parts := []part{
+		{InlineData: inline(base), ImageMetadata: &imageMetadata{ReferenceType: "BASE_IMAGE"}},
+		{InlineData: inline(region.Mask), ImageMetadata: &imageMetadata{ReferenceType: "MASK"}},
+	}
+	for _, ref := range refs {
+		parts = append(parts, part{InlineData: inline(ref)})
+	}
+	body.Contents[0].Parts = append(parts, part{Text: region.Prompt})
+	body.GenerationConfig.ImageConfig.ImageSize = ""
+	body.GenerationConfig.ImageConfig.AspectRatio = ""
+	return body
+}
+
+func inline(ref images.Reference) *inlineData {
+	return &inlineData{MimeType: ref.MimeType, Data: base64.StdEncoding.EncodeToString(ref.Data)}
 }
 
 // imagesFrom reads one output's files from a generateContent response.
@@ -224,8 +260,14 @@ type inlineData struct {
 }
 
 type part struct {
-	Text       string      `json:"text,omitempty"`
-	InlineData *inlineData `json:"inline_data,omitempty"`
+	Text          string         `json:"text,omitempty"`
+	InlineData    *inlineData    `json:"inline_data,omitempty"`
+	ImageMetadata *imageMetadata `json:"imageMetadata,omitempty"`
+}
+
+// imageMetadata tags an input image's role in a mask edit.
+type imageMetadata struct {
+	ReferenceType string `json:"referenceType"` // BASE_IMAGE or MASK
 }
 
 type content struct {
@@ -234,7 +276,7 @@ type content struct {
 
 type imageConfig struct {
 	AspectRatio string `json:"aspectRatio,omitempty"`
-	ImageSize   string `json:"imageSize"`
+	ImageSize   string `json:"imageSize,omitempty"`
 	Background  string `json:"background,omitempty"` // AUTO, OPAQUE, TRANSPARENT
 	Task        string `json:"task,omitempty"`       // SVG_LAYERING
 }
