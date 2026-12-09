@@ -52,9 +52,16 @@ export function useMaskSession({
     },
   });
 
+  // A submit that failed without the server refusing it (a lost reply, or a
+  // 409 for an edit already sent) may still have been accepted: the run's
+  // status says which.
+  const refused = submit.error instanceof SubmitError;
+  const uncertain = submit.isError && !refused;
   // The run, once sent: from this page, or before a reload.
   const sent =
-    submit.isSuccess || ["running", "ready", "failed"].includes(initial.state);
+    submit.isSuccess ||
+    uncertain ||
+    ["running", "ready", "failed"].includes(initial.state);
   const status = useQuery({
     queryKey: ["mask", "run", round],
     queryFn: fetchStatus,
@@ -106,15 +113,26 @@ export function useMaskSession({
     retry: false,
   });
 
+  const accepted = st?.state === "running" || st?.state === "ready";
+  // The server is still editing: the uncertain submit never arrived.
+  const notTaken = uncertain && st?.state === "editing";
   const runError =
-    submit.error ??
+    (refused ? submit.error : null) ??
     status.error ??
-    results.error ??
     (st?.state === "failed"
       ? new Error(st.error ?? "The edit failed.")
-      : st && st.state !== "running" && st.state !== "ready"
-        ? new Error(`The edit stopped: the session is ${st.state}.`)
-        : null);
+      : st && !accepted
+        ? // An uncertain submit the server never took is the submit's error.
+          uncertain
+          ? submit.error
+          : new Error(`The edit stopped: the session is ${st.state}.`)
+        : null) ??
+    // The files are on disk; only showing them failed.
+    (results.error
+      ? new Error(
+          `The edit is saved, but the page could not load it: ${results.error.message}`,
+        )
+      : null);
   const phase: Phase = cancelled
     ? { kind: "cancelled" }
     : runError
@@ -143,12 +161,14 @@ export function useMaskSession({
         ? undefined
         : (cancel.error ?? close.error ?? next.error)?.message,
     generate: () => submit.mutate(),
-    // A refused edit never left the editor: back to the strokes. A run that
-    // failed in the CLI starts a new round on the same image.
-    tryAgain: () =>
-      submit.error instanceof SubmitError
-        ? submit.reset()
-        : next.mutate({ from: "same" }),
+    // A refused edit never left the editor: back to the strokes. Saved
+    // files that failed to load load again. A run that failed in the CLI
+    // starts a new round on the same image.
+    tryAgain: () => {
+      if (refused || notTaken) submit.reset();
+      else if (results.error) void results.refetch();
+      else next.mutate({ from: "same" });
+    },
     startRound: (source: RoundSource) => next.mutate(source),
     cancel: () => cancel.mutate(),
     close: () => close.mutate(),

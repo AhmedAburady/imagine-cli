@@ -240,3 +240,35 @@ func TestSubmitAfterClose(t *testing.T) {
 		t.Errorf("submit after close: %d, want 409", rec.Code)
 	}
 }
+
+// A run's context ends when the page goes away mid-run.
+func TestWhileOpen(t *testing.T) {
+	s := testSession(t)
+	s.seen()
+	ctx, stop := s.WhileOpen(context.Background())
+	defer stop()
+	s.mu.Lock()
+	s.lastSeen = time.Now().Add(-pageTimeout - time.Second)
+	s.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		if !errors.Is(context.Cause(ctx), ErrGone) {
+			t.Errorf("cause %v, want ErrGone", context.Cause(ctx))
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the run's context outlived the page")
+	}
+
+	// While the page is there, the run goes on until stopped.
+	s = testSession(t)
+	s.seen()
+	ctx, stop = s.WhileOpen(context.Background())
+	time.Sleep(1200 * time.Millisecond)
+	if ctx.Err() != nil {
+		t.Fatalf("cancelled with the page open: %v", context.Cause(ctx))
+	}
+	stop()
+	if ctx.Err() == nil {
+		t.Error("stop did not end the context")
+	}
+}

@@ -73,9 +73,20 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 			fmt.Println(" " + paint(uiHeader, fmt.Sprintf("Edit %d", n)) + "  " + paint(uiPale, roundSource[sess.Source()]))
 		}
 		req.Masked, req.References, req.Prompt = edit, refs, edit.Regions[0].Prompt
-		last = runGenerationThen(ctx, provider, req, round, opts, providerOpts, func(out api.GenerationOutput) {
+		// A tab closed mid-edit stops the run, and the CLI with it (an
+		// aborted run's report exits, so the notice comes first).
+		runCtx, stop := sess.WhileOpen(ctx)
+		last = runGenerationThen(runCtx, provider, req, round, opts, providerOpts, func(out api.GenerationOutput) {
 			sess.Finish(savedPaths(out), runError(out))
+			if errors.Is(context.Cause(runCtx), maskeditor.ErrGone) {
+				fmt.Println(" " + paint(uiPale, "The editor page went away, so the edit was stopped."))
+			}
 		})
+		left := context.Cause(runCtx)
+		stop()
+		if errors.Is(left, maskeditor.ErrGone) {
+			return last
+		}
 		fmt.Println("  " + paint(uiPale, "Start another round in the browser, on a result or the original, or press Done there to finish."))
 	}
 }

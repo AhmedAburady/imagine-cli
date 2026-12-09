@@ -102,8 +102,9 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 
 	url := baseURL + opts.Model + ":generateContent"
 	if req.Masked != nil {
+		chain := opts.ForMaskChain()
 		return RunMaskChain(ctx, req.Masked, func(ctx context.Context, base images.Reference, region providers.MaskRegion) (providers.File, error) {
-			parsed, err := transport.PostJSON[geminiResponse](ctx, httpClient, url, transport.QueryKey("key", p.apiKey), buildMaskedRequest(base, region, req.References, opts, p.store))
+			parsed, err := transport.PostJSON[geminiResponse](ctx, httpClient, url, transport.QueryKey("key", p.apiKey), buildMaskedRequest(base, region, req.References, chain, p.store))
 			if err != nil {
 				return providers.File{}, err
 			}

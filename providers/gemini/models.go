@@ -37,6 +37,9 @@ type modelSpec struct {
 	// OutputFormat: the model takes an output MIME type and, without one,
 	// returns opaque images as JPEG, so the request names the -f format.
 	OutputFormat bool
+
+	// MultiFile: an output can hold several files (see providers.ModelInfo).
+	MultiFile bool
 }
 
 var (
@@ -54,6 +57,7 @@ var modelSpecs = []modelSpec{
 		Thinking:     thinkingFull,
 		GlobalOnly:   true,
 		OutputFormat: true,
+		MultiFile:    true,
 	},
 	{
 		ID:          ModelFlash,
@@ -104,6 +108,7 @@ func Models(vertex bool) []providers.ModelInfo {
 			Description:    desc,
 			SupportedFlags: slices.Clone(s.Flags),
 			Sizes:          slices.Clone(s.Sizes),
+			MultiFile:      s.MultiFile,
 		})
 	}
 	return out

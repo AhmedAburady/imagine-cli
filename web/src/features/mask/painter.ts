@@ -5,7 +5,17 @@
 
 export type Tool = "brush" | "eraser";
 
-const HISTORY_LIMIT = 40;
+// History keeps, per change, only the rectangle it touched, and at most
+// this many bytes of them per region: a 2048x2048 canvas is 16 MiB, so
+// whole-canvas copies would run to gigabytes over a few regions.
+const HISTORY_BYTES = 48 * 1024 * 1024;
+
+// A patch is a rectangle of a layer's pixels as they were.
+interface Patch {
+  x: number;
+  y: number;
+  data: ImageData;
+}
 
 // The smallest brush, in image pixels.
 export const MIN_BRUSH = 2;
@@ -21,9 +31,12 @@ export const REGION_TONES = [
 export class RegionLayer {
   readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private undoStack: ImageData[] = [];
-  private redoStack: ImageData[] = [];
+  private undoStack: Patch[] = [];
+  private redoStack: Patch[] = [];
   private last: { x: number; y: number } | null = null;
+  // While a stroke runs: the layer before it, and the box it has touched.
+  private before: ImageData | null = null;
+  private box: { x0: number; y0: number; x1: number; y1: number } | null = null;
 
   constructor(width: number, height: number) {
     this.canvas = document.createElement("canvas");
@@ -55,7 +68,8 @@ export class RegionLayer {
   }
 
   begin(x: number, y: number, size: number, tool: Tool) {
-    this.snapshot();
+    this.before = this.read();
+    this.box = null;
     this.last = { x, y };
     this.stroke(x, y, size, tool);
   }
@@ -64,27 +78,33 @@ export class RegionLayer {
     if (this.last) this.stroke(x, y, size, tool);
   }
 
+  // end keeps what the stroke changed: its box as it was before.
   end() {
     this.last = null;
+    const { before, box } = this;
+    this.before = this.box = null;
+    if (!before || !box) return;
+    const x = Math.max(0, Math.floor(box.x0));
+    const y = Math.max(0, Math.floor(box.y0));
+    const w = Math.min(this.canvas.width, Math.ceil(box.x1)) - x;
+    const h = Math.min(this.canvas.height, Math.ceil(box.y1)) - y;
+    if (w <= 0 || h <= 0) return;
+    this.record({ x, y, data: crop(before, x, y, w, h) });
   }
 
   clear() {
-    this.snapshot();
+    this.record({ x: 0, y: 0, data: this.read() });
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   undo() {
-    const prev = this.undoStack.pop();
-    if (!prev) return;
-    this.redoStack.push(this.read());
-    this.ctx.putImageData(prev, 0, 0);
+    const p = this.undoStack.pop();
+    if (p) this.redoStack.push(this.swap(p));
   }
 
   redo() {
-    const next = this.redoStack.pop();
-    if (!next) return;
-    this.undoStack.push(this.read());
-    this.ctx.putImageData(next, 0, 0);
+    const p = this.redoStack.pop();
+    if (p) this.undoStack.push(this.swap(p));
   }
 
   // paintedSpan is the horizontal extent of the strokes, in pixels, or
@@ -139,18 +159,50 @@ export class RegionLayer {
       ctx.stroke();
     }
     ctx.restore();
+    // Grow the stroke's box by the segment, the brush and its antialiasing.
+    const pad = size / 2 + 2;
+    const b = this.box;
+    this.box = {
+      x0: Math.min(b?.x0 ?? Infinity, from.x - pad, x - pad),
+      y0: Math.min(b?.y0 ?? Infinity, from.y - pad, y - pad),
+      x1: Math.max(b?.x1 ?? -Infinity, from.x + pad, x + pad),
+      y1: Math.max(b?.y1 ?? -Infinity, from.y + pad, y + pad),
+    };
     this.last = { x, y };
   }
 
-  private snapshot() {
-    this.undoStack.push(this.read());
-    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+  // record adds a change to the history, dropping the oldest ones past the
+  // byte budget; a new change ends the redo line.
+  private record(p: Patch) {
+    this.undoStack.push(p);
     this.redoStack = [];
+    let bytes = this.undoStack.reduce((n, q) => n + q.data.data.byteLength, 0);
+    while (bytes > HISTORY_BYTES && this.undoStack.length > 1) {
+      bytes -= this.undoStack.shift()!.data.data.byteLength;
+    }
+  }
+
+  // swap puts p's pixels back and returns the ones it replaced, the patch
+  // that undoes it.
+  private swap(p: Patch): Patch {
+    const now = this.ctx.getImageData(p.x, p.y, p.data.width, p.data.height);
+    this.ctx.putImageData(p.data, p.x, p.y);
+    return { x: p.x, y: p.y, data: now };
   }
 
   private read() {
     return this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
   }
+}
+
+// crop copies a w x h rectangle at (x, y) out of src.
+function crop(src: ImageData, x: number, y: number, w: number, h: number) {
+  const out = new ImageData(w, h);
+  for (let row = 0; row < h; row++) {
+    const from = ((y + row) * src.width + x) * 4;
+    out.data.set(src.data.subarray(from, from + w * 4), row * w * 4);
+  }
+  return out;
 }
 
 // drawTinted paints a region's strokes onto ctx in its colour.

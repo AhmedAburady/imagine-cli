@@ -169,6 +169,33 @@ func (s *Session) Wait(ctx context.Context) (*providers.MaskedEdit, error) {
 	}
 }
 
+// WhileOpen returns ctx for one round's run, cancelled once the page goes
+// away (cause ErrGone) or closes the session (ErrClosed): closing the tab
+// mid-edit stops the calls still to come instead of paying for them. Call
+// stop when the run ends.
+func (s *Session) WhileOpen(ctx context.Context) (_ context.Context, stop func()) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	go func() {
+		tick := time.NewTicker(time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-s.closed:
+				cancel(ErrClosed)
+				return
+			case <-tick.C:
+				if s.gone() {
+					cancel(ErrGone)
+					return
+				}
+			}
+		}
+	}()
+	return ctx, func() { cancel(context.Canceled) }
+}
+
 // gone reports whether the page, once seen, said it was leaving and did not
 // come back within leaveGrace, or has been quiet for pageTimeout.
 func (s *Session) gone() bool {

@@ -68,10 +68,7 @@ func (w *Written) claim(path string) bool {
 	if w == nil {
 		return true
 	}
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	}
-	key := strings.ToLower(path)
+	key := strings.ToLower(images.RealPath(path))
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.paths[key] {
@@ -282,6 +279,16 @@ func saveFiles(res *GenerationResult, img providers.GeneratedImage, want string,
 	files := append([]providers.File{img.File}, img.Extra...)
 	names := make([]string, 0, len(files))
 	embedded := true
+	// Every file saved is reported, even when a later one fails: the result
+	// names them and its error says which are on disk.
+	defer func() {
+		if len(names) > 0 {
+			res.Filename, res.Extra = names[0], names[1:]
+		}
+		if res.Error != nil && len(names) > 0 {
+			res.Error = fmt.Errorf("%w (saved: %s)", res.Error, strings.Join(names, ", "))
+		}
+	}()
 	for i, f := range files {
 		filename, data, err := encode(want, f)
 		if err != nil {
@@ -312,7 +319,6 @@ func saveFiles(res *GenerationResult, img providers.GeneratedImage, want string,
 			res.ImageData = data
 		}
 	}
-	res.Filename, res.Extra = names[0], names[1:]
 	res.metadataEmbedded = embedded
 }
 

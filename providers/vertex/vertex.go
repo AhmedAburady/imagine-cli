@@ -111,13 +111,14 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
 	}
 
 	if req.Masked != nil {
+		chain := opts.ForMaskChain()
 		return gemini.RunMaskChain(ctx, req.Masked, func(ctx context.Context, base images.Reference, region providers.MaskRegion) (providers.File, error) {
 			tagged := []*genai.Part{
 				{InlineData: blob(base), ImageMetadata: &genai.ImageMetadata{ReferenceType: genai.ImageReferenceTypeBaseImage}},
 				{InlineData: blob(region.Mask), ImageMetadata: &genai.ImageMetadata{ReferenceType: genai.ImageReferenceTypeMask}},
 			}
 			// The output keeps the base image's size: send none (4K or 8K is a 400).
-			cfg := generateConfig(opts)
+			cfg := generateConfig(chain)
 			cfg.ImageConfig.ImageSize, cfg.ImageConfig.AspectRatio = "", ""
 			parts := append(append(tagged, refParts(req.References)...), genai.NewPartFromText(region.Prompt))
 			resp, err := client.Models.GenerateContent(ctx, opts.Model, turn(parts...), cfg)

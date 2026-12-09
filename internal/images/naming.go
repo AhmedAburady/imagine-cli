@@ -91,6 +91,29 @@ func OutputPath(folder, filename string) string {
 	return filepath.Join(folder, filename)
 }
 
+// RealPath is path made absolute, with the symlinks of its deepest existing
+// folder resolved, so two spellings of one file (out/ and a link to it, or
+// a relative and an absolute name) compare equal. Folders that don't exist
+// yet are kept as written.
+func RealPath(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	dir, rest := filepath.Dir(abs), filepath.Base(abs)
+	for {
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return abs
+		}
+		rest = filepath.Join(filepath.Base(dir), rest)
+		dir = parent
+	}
+}
+
 // HasJPEGExt reports whether a filename's extension is .jpg or .jpeg.
 func HasJPEGExt(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))

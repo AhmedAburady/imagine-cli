@@ -106,6 +106,12 @@ type ModelInfo struct {
 	// Sizes narrows Capabilities.Sizes for one model; empty means the wide set.
 	Sizes []string
 
+	// MultiFile: one output can hold more than one file (an SVG beside its
+	// preview, or several images), saved under the same stem as
+	// <stem>.<ext> and <stem>_part<k>. Batch validation reserves those
+	// names for its entries.
+	MultiFile bool
+
 	// Snapshots are dated IDs of this model. Unlike aliases they resolve to
 	// themselves, so the pinned version is what gets sent; validation treats
 	// them as this model. Advertised nowhere.

@@ -109,3 +109,45 @@ func TestSaveOne_NeverOverwritesThisRunsFiles(t *testing.T) {
 		t.Errorf("a new run should overwrite: %v", again.Error)
 	}
 }
+
+// A folder and a symlink to it are one folder to the run's registry.
+func TestWritten_SymlinkedFolder(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out")
+	if err := os.Mkdir(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "latest")
+	if err := os.Symlink(out, link); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	w := NewWritten()
+	if !w.claim(filepath.Join(out, "hero_part2.png")) {
+		t.Fatal("first claim refused")
+	}
+	if w.claim(filepath.Join(link, "hero_part2.png")) {
+		t.Error("the same file through a symlink was claimed twice")
+	}
+}
+
+// When a later file of an output fails to save, the ones on disk are still
+// reported.
+func TestSaveOne_ReportsFilesSavedBeforeAFailure(t *testing.T) {
+	dir := t.TempDir()
+	// poster.png can't be written: a folder holds its name.
+	if err := os.Mkdir(filepath.Join(dir, "poster.png"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	img := providers.GeneratedImage{
+		File:  providers.File{Data: []byte(testSVG), MimeType: images.MIMESVG},
+		Extra: []providers.File{{Data: testPNG(t), MimeType: "image/png"}},
+	}
+	var res GenerationResult
+	saveOne(&res, img, Params{OutputFolder: dir, OutputFilename: "poster.png", NumImages: 1, Written: NewWritten()})
+	if res.Error == nil {
+		t.Fatal("want an error for the unwritable preview")
+	}
+	if res.Filename != "poster.svg" || !strings.Contains(res.Error.Error(), "saved: poster.svg") {
+		t.Errorf("filename %q, error %v; want poster.svg reported as saved", res.Filename, res.Error)
+	}
+}
