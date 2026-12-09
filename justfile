@@ -1,6 +1,9 @@
 # Git commands
 mod git
 
+# Site (site/): imagine-cli.com, the landing page and docs
+mod site
+
 
 # Install Dev
 install:
@@ -27,3 +30,7 @@ web-check:
 # Build the web app into internal/webui/dist, which the binary embeds.
 web-build:
   cd web && bun run build
+
+# Build release artifacts locally into dist/, without publishing.
+release-snapshot:
+  go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean --skip=publish

@@ -1,0 +1,51 @@
+---
+title: Vertex AI
+description: Run Nano Banana models through Google Cloud Vertex AI using Application Default Credentials.
+---
+
+Vertex AI runs the exact same Google models, flags, upscaling, mask editing, and describe features as [Gemini](/docs/providers/gemini), billed to your Google Cloud project.
+
+```bash
+imagine -p "a sunset over mountains" --provider vertex -n 3
+```
+
+## Setup
+
+Vertex uses Application Default Credentials instead of an API key:
+
+<Steps>
+<Step>
+### Enable Vertex AI and sign in
+
+```bash
+gcloud services enable aiplatform.googleapis.com --project=your-gcp-project-id
+gcloud auth application-default login
+```
+
+In CI or on servers, set `GOOGLE_APPLICATION_CREDENTIALS` to a service account key file instead.
+</Step>
+
+<Step>
+### Register the project in imagine
+
+```bash
+imagine providers add vertex --gcp-project your-gcp-project-id --location global
+```
+
+`location` defaults to `global` when omitted.
+</Step>
+</Steps>
+
+## Models and flags
+
+Vertex shares Gemini's complete model lineup (`nb3`, `flash`, `pro`, `flash-lite`), flags, `imagine upscale`, and `imagine describe` (default `gemini-4-neon`). See [Gemini](/docs/providers/gemini#models) for the full tables.
+
+## What differs from Gemini
+
+- **Auth and billing:** uses GCP IAM and ADC instead of a Google AI Studio key.
+- **Keep the location `global`.** Google serves Nano Banana 3, Nano Banana 2.1 and upscaling from the global endpoint only. Change it only if you call nothing but `pro` or `flash-lite` from one region.
+- **No `store` setting:** Gemini's `store: false` logging opt-out does not apply on Vertex.
+
+<Callout type="warn" title="Keep location set to global">
+Setting a regional location like `us-central1` causes `nb3`, `flash`, and `imagine upscale` to fail locally with a reminder to switch back to `global`.
+</Callout>

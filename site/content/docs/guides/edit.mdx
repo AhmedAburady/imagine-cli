@@ -1,0 +1,83 @@
+---
+title: Edit images and masks
+description: Edit images with reference photos, keep original filenames, or paint targeted regions with a binary mask.
+---
+
+Add `-i` to any generate command and imagine switches to edit mode:
+
+```bash
+imagine -p "add falling snow and warm streetlamp glow" -i street.png -f street_winter.png
+```
+
+This works on Gemini, Vertex AI, and OpenAI.
+
+## Combine multiple references or a folder
+
+Repeat `-i` to pass several images, or point it at a folder (or shell glob):
+
+```bash
+# Combine multiple items
+imagine -p "arrange these items in a studio flat-lay" \
+  -i lotion.png -i candle.png -i soap.png -f flatlay.png
+
+# Use every image in a folder as style references
+imagine -p "a ceramic teapot in this exact style" -i ./style-refs/ -f teapot.png
+```
+
+Supported reference formats are `.jpg`, `.jpeg`, `.png`, `.gif`, and `.webp`. Folders scan their top level only, not subfolders.
+
+## Keep the original filename
+
+Pass `-r` when editing a single file into another folder so you don't have to retype the name:
+
+```bash
+imagine -p "remove the power lines from the sky" -i ./photos/coast.jpg -o ./edited -r
+```
+
+That writes `edited/coast.png` (using the input stem with `.png`, or `coast_1.png`, `coast_2.png` when `-n > 1`). `-r` works with one file only and can't be combined with `-f`.
+
+## Paint only part of an image
+
+On Gemini and Vertex with Nano Banana 3, you can redraw a masked region while keeping the rest of the image untouched.
+
+### Paint in your browser (`--mask`)
+
+```bash
+imagine -i photo.png --mask
+```
+
+Add `-p "a terracotta mug"` if you want the first region's prompt prefilled.
+
+imagine opens a local browser editor on your machine. Paint up to 8 regions, write a prompt for each one, and click **Generate**. You can inspect the result with a before/after slider, click **Edit** on a saved result to keep refining (each round saves `edited_v2.png`, `edited_v3.png`, and so on), or click **Done** when you're finished.
+
+Working over SSH? Set `IMAGINE_NO_BROWSER=1` so imagine prints the local URL instead of opening a browser.
+
+### Use a mask file in scripts (`--mask-file`)
+
+For scripts and batch files, pass an opaque PNG mask the exact same size as your image (white = edit, black = keep):
+
+```bash
+imagine -i photo.png --mask-file mask.png -p "a terracotta mug on the coaster" -f photo_mug.png
+```
+
+Any extra `-i` images after the first go along as references, so you can pass a product photo to place inside the white region.
+
+### Good to know
+
+- **Image size.** Masks work on images between about 512 and 2048 pixels on a side. The browser editor shrinks bigger images for you. With a mask file, resize the image first.
+- **No transparency.** The photo and the mask must both be fully opaque, and the mask needs some white in it.
+- **Phone photos.** A photo that's only rotated by its camera metadata is refused with a mask file, because the mask would land in the wrong place. Save it upright first, or use the browser editor, which handles this.
+- **The size stays the same.** A masked edit keeps the original dimensions, so size and aspect ratio flags don't apply. Need it bigger? [Upscale](/docs/guides/upscale) the result afterward.
+- **Several regions.** Each region you paint is its own edit, applied one after another.
+
+## Split an image into layers
+
+Nano Banana 3 can decompose a photo into separate transparent layers with no extra flag. Just pass `-i` and ask in the prompt:
+
+```bash
+imagine \
+  -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" \
+  -i photo.png -a 4:3 -t high -f layers.png
+```
+
+imagine saves every returned layer (`layers.png`, `layers_part2.png`, `layers_part3.png`).

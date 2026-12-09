@@ -1,0 +1,177 @@
+---
+title: Batch files
+description: Run many image jobs across multiple providers in parallel from one YAML or JSON file.
+---
+
+Write your image jobs in a `.yaml`, `.yml`, or `.json` file and pass it to `-p`:
+
+```yaml title="scenes.yaml"
+hero_shot:
+  prompt: "A samurai at dusk, cinematic"
+  provider: openai
+  size: 1024x1024
+
+product_photo:
+  prompt: "Studio product photo, soft rim lighting"
+  provider: gemini
+  size: 2K
+  count: 3
+```
+
+```bash
+imagine -p scenes.yaml -o ./out
+```
+
+When it finishes, imagine prints a summary of every entry:
+
+| Entry | Provider | Model | Images | Time | Status |
+|---|---|---|---|---|---|
+| hero_shot | openai | gpt-image-2.5-flare | 1/1 | 14.2s | ok |
+| product_photo | gemini | gemini-nano-banana-3 | 3/3 | 18.7s | ok |
+
+Every entry runs in parallel and writes named files (`out/hero_shot.png`, `out/product_photo_1.png`, `out/product_photo_2.png`, `out/product_photo_3.png`). Before sending a single HTTP request, imagine validates every entry, model rule, reference path, and filename collision at once.
+
+## How the schema works
+
+Every key inside an entry is just the long name of a CLI flag. If `--aspect-ratio` works on the command line, `aspect-ratio:` works in the file. If `--quality` works on the command line, `quality:` works in the file.
+
+### Common keys (all providers)
+
+| Key | Type | Notes |
+|---|---|---|
+| `prompt` | string or list | **Required.** Prompt text, file path (resolved relative to the batch file), or list of parts. |
+| `separator` | string | Joins list `prompt:` parts. Defaults to CLI `--separator` (`\n\n`). |
+| `provider` | string | `gemini`, `vertex`, or `openai`. Overrides CLI `--provider` and config default. |
+| `output` | string | Output folder. Defaults to CLI `-o` (`.`). |
+| `filename` | string | Custom filename and format (`.png`, `.jpg`, `.webp`). Can't be paired with `replace`. |
+| `count` | int | `1` to `20`. Defaults to CLI `-n` (`1`). |
+| `input` | string or list | Reference image file(s) or folder(s) for edit mode. Set `input: []` to clear a CLI `-i`. |
+| `replace` | bool | Name output after the single `input:` file (`.png`). Can't be paired with `filename`. |
+| `embed-metadata` | bool | Embed generation tags in PNG output. Defaults to CLI `--embed-metadata`. |
+
+### Provider keys
+
+Provider keys are that provider's flags, such as `aspect-ratio` for Gemini or `quality` for OpenAI. See the flag tables for [Gemini and Vertex](/docs/providers/gemini#flags) and [OpenAI](/docs/providers/openai#flags). Interactive `mask: true` is rejected in batch mode; use `mask-file:` instead.
+
+## Share defaults on the command line
+
+Put settings shared by every entry on the command, and only write what differs inside each entry:
+
+```bash
+imagine -p scenes.yaml -o ./out -s 2K --max-parallel 5
+```
+
+- CLI flags become defaults; entry keys override them.
+- In a mixed-provider batch, a provider-specific CLI flag (like `--thinking high`) applies to entries whose provider supports it and skips the rest. If no entry supports it, validation fails.
+- Top-level `-r` is rejected in batch mode; set `replace: true` on individual entries.
+
+## Name outputs with map form or list form
+
+**Map form (recommended)** uses each entry's key as the output filename stem:
+
+```yaml
+hero_shot:
+  prompt: "A samurai at dusk"
+castle:
+  prompt: "Stone castle on a cliff"
+  filename: castle.jpg
+```
+
+Map keys must be bare stems with no dots (`hero_shot:`, not `hero_shot.png:`). Set `filename:` when you want `.jpg`, `.webp`, or a different name. Spaces and punctuation in keys are sanitized to underscores.
+
+**List form** works when you don't care about names or generate files programmatically:
+
+```yaml
+- prompt: "frame 1 of a sequence"
+- prompt: "frame 2 of a sequence"
+  filename: frame2.png
+```
+
+Without `filename:`, list entries fall back to timestamped `generated_{n}_{timestamp}.png` names. JSON supports both shapes too (top-level object or array; JSON objects sort keys alphabetically).
+
+## Compose prompts inside an entry
+
+Give `prompt:` a list to join prompt files and inline instructions just like repeating `-p`:
+
+```yaml
+hero:
+  prompt:
+    - style/watercolor.md
+    - "A lighthouse on a cliff."
+    - style/quality.md
+  separator: "---"
+```
+
+Relative prompt paths resolve from the batch file's folder, while `input:` and `output:` resolve from your current working directory. Multi-line inline prompts work with YAML's `|` block scalar.
+
+## Real-world examples
+
+<Tabs items={['Mixed providers', 'Edit mode', 'JSON']}>
+  <Tab value="Mixed providers">
+```yaml title="mixed.yaml"
+watch:
+  prompt: "Studio shot of a mechanical watch on dark marble"
+  provider: openai
+  size: 1024x1024
+  quality: high
+  filename: watch.jpg
+
+banner:
+  prompt: "Mountain panorama at sunset, ultra-wide"
+  provider: gemini
+  model: pro
+  size: 4K
+  aspect-ratio: "21:9"
+
+cybertruck:
+  prompt: "Latest Tesla Cybertruck in factory white"
+  provider: gemini
+  model: flash
+  grounding: true
+  image-search: true
+```
+  </Tab>
+  <Tab value="Edit mode">
+```yaml title="seasons.yaml"
+town_winter:
+  prompt: "Make it deep winter with heavy snow"
+  input: ./source/town.png
+
+town_spring:
+  prompt: "Make it spring with cherry blossoms"
+  input: ./source/town.png
+
+gift_basket:
+  prompt: "Combine these items into a single gift basket"
+  provider: openai
+  input:
+    - ./refs/lotion.png
+    - ./refs/candle.png
+    - ./refs/soap.png
+```
+  </Tab>
+  <Tab value="JSON">
+```json title="scene.json"
+{
+  "hero": {
+    "prompt": "Cinematic landscape",
+    "provider": "openai",
+    "size": "1024x1024"
+  },
+  "castle": {
+    "prompt": "Stone castle on a cliff",
+    "provider": "gemini",
+    "size": "2K",
+    "aspect-ratio": "16:9"
+  }
+}
+```
+  </Tab>
+</Tabs>
+
+## Good to know
+
+- **Concurrency:** every entry starts together, and `count:` fans out in parallel. Add `--max-parallel N` to cap total in-flight HTTP calls.
+- **Collisions:** duplicate output paths fail before any call. For Nano Banana 3 entries, imagine also reserves that stem across extensions and `_part` names.
+- **Exit code:** `0` when all images succeed, `1` if validation fails or any image fails.
+- Hitting a batch error? See [Troubleshooting](/docs/troubleshooting#batch-files).

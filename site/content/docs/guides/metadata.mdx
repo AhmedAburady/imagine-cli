@@ -1,0 +1,49 @@
+---
+title: PNG metadata
+description: Embed prompts, models, providers, and reference paths into PNGs and read them back later.
+---
+
+Save generation details inside a PNG and inspect them anytime:
+
+```bash
+imagine -p "cyberpunk city at night" --embed-metadata -f city.png
+imagine metadata city.png
+```
+
+```text
+  prompt    cyberpunk city at night
+  model     gemini-nano-banana-3
+  provider  gemini
+```
+
+## What gets embedded
+
+`--embed-metadata` writes standard PNG `iTXt` chunks without re-encoding the image:
+
+- `prompt`: the resolved prompt (or `upscale to <size>` for `imagine upscale`)
+- `model`: the resolved model ID
+- `provider`: `gemini`, `vertex`, or `openai`
+- `reference_image`: the `-i` path (or a JSON array if you passed multiple)
+
+In [batch files](/docs/guides/batch-files), pass `--embed-metadata` on the command line or set `embed-metadata: true` on individual entries.
+
+JPEG and WebP don't support PNG metadata; if you request it on a non-PNG output, imagine saves the image and prints a warning.
+
+## Pipe metadata into scripts
+
+Pass `--prompt`, `--model`, `--provider`, or `--reference-image` to print raw values with no labels or color:
+
+```bash
+# Regenerate using the exact prompt from an older image
+imagine -p "$(imagine metadata city.png --prompt)" -f city_v2.png
+
+# Inspect across a folder (prefixes each line with filename + tab)
+imagine metadata renders/*.png --model
+```
+
+```text
+renders/city.png	gemini-nano-banana-3
+renders/hero.png	gpt-image-2.5-flare
+```
+
+See every flag on [`imagine metadata`](/docs/commands/metadata).

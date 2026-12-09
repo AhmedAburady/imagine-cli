@@ -1,0 +1,42 @@
+---
+title: Upscale images
+description: Enlarge images to 2K, 4K, or 8K with Nano Banana 3 without changing their composition.
+---
+
+Enlarge an image with no prompt needed:
+
+```bash
+imagine upscale -i photo.png -s 4K
+```
+
+That writes `photo_4K.png` in the current folder, keeping the original composition and aspect ratio. Upscaling uses Nano Banana 3 and works on Gemini and Vertex AI (`global` location).
+
+## Upscale a whole folder
+
+Pass a folder or repeat `-i` to upscale several images at once:
+
+```bash
+# Every image in ./shots/, upscaled to 2K (the default)
+imagine upscale -i ./shots/ -o ./big
+
+# Pick a custom name or JPEG output (single input only)
+imagine upscale -i photo.png -s 4K -f photo_4K.jpg
+```
+
+Each file saves as `<name>_<size>.png` inside `-o`. Up to 14 images ride in a single API call; larger sets split across parallel calls (use `--max-parallel` to throttle them).
+
+## Reach 8K from a small image
+
+8K upscaling requires at least a 2K input (roughly 1500x1500 or larger, or a 4096 px long edge). If your photo is smaller, upscale it in two steps:
+
+```bash
+imagine upscale -i photo.png -s 2K
+imagine upscale -i photo_2K.png -s 8K -f photo_8K.png
+```
+
+## Good to know
+
+- Input limits are checked locally before any API call: each side 16 to 16,384 px, up to 8192x8192 total pixels, and aspect ratio between 1:8 and 8:1.
+- OpenAI doesn't support upscaling. If OpenAI is your default provider, add `--provider gemini` or `--provider vertex`.
+- Pass `--embed-metadata` to record the model, provider, and target size in PNG output.
+- See all flags on [`imagine upscale`](/docs/commands/upscale).

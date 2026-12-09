@@ -1,0 +1,73 @@
+---
+title: Describe images
+description: Turn an image or folder of style references into a reusable prompt or structured JSON.
+---
+
+Analyze an image and print a style description you can feed straight back into `imagine -p`:
+
+```bash
+imagine describe -i photo.jpg
+```
+
+It works across Gemini, Vertex AI, and OpenAI.
+
+## Extract a style and reuse it
+
+Point `-i` at a folder of reference images to capture their shared style, save it to a file, and compose it with a new subject:
+
+```bash
+imagine describe -i ./style-refs/ -o style.txt
+imagine -p style.txt -p "A ceramic teapot on a wooden table" -f teapot.png
+```
+
+## Output structured JSON
+
+Pass `--json` to get a structured `StyleAnalysis` object instead of prose:
+
+```bash
+imagine describe -i ./style-refs/ --json -o style.json
+```
+
+The JSON has these fields:
+
+| Always | When the image calls for it |
+|---|---|
+| `style_name`, `description`, `style_summary`, `colors`, `medium` | `composition`, `key_elements`, `avoid` |
+
+## Steer or replace the prompt
+
+Add extra focus to the built-in prompt with `-a`, or replace it completely with `-p`:
+
+```bash
+# Add focus to the built-in analysis
+imagine describe -i photo.jpg -a "Focus on lens focal length and lighting"
+
+# Ask your own question instead
+imagine describe -i photo.jpg -p "Rate this composition 1-10 and suggest three fixes"
+
+# Print the built-in prompts and exit
+imagine describe --show-instructions
+```
+
+## Pick a provider, model, or effort
+
+Each provider has its own default vision model:
+
+| Provider | Default vision model |
+|---|---|
+| Gemini, Vertex AI | `gemini-4-neon` |
+| OpenAI | `gpt-6.1-sol` (`gpt-6-luna` on the Free and Go ChatGPT plans) |
+
+You can pick another provider, model or reasoning effort on any call:
+
+```bash
+imagine describe -i photo.jpg --provider openai -m gpt-6.1-sol -e high
+```
+
+Want a different permanent default for `describe` than for generating images?
+
+```bash
+imagine providers use openai --vision
+```
+
+See every flag on [`imagine describe`](/docs/commands/describe).

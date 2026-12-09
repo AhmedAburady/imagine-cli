@@ -1,0 +1,81 @@
+---
+title: Generate images
+description: Generate one or many images, pick sizes and aspect ratios, and control output folders, filenames, and formats.
+---
+
+Start with a prompt:
+
+```bash
+imagine -p "an isometric brass lighthouse on a rocky island at dusk"
+```
+
+That writes a timestamped PNG into your current directory using your default provider.
+
+## Pick a filename and folder
+
+Use `-f` to name the file and `-o` to choose a folder (imagine creates the folder if it doesn't exist):
+
+```bash
+imagine -p "a quiet mountain lake at dawn" -o ./renders -f lake.png
+```
+
+Pass an absolute path like `-f /tmp/lake.png` to ignore `-o` and write directly there.
+
+## Generate several at once
+
+Use `-n` to create up to 20 variations in parallel:
+
+```bash
+imagine -p "minimalist coffee shop logo" -n 4 -o ./logos -f logo.png
+```
+
+That writes `logos/logo_1.png` through `logos/logo_4.png`. Add `--max-parallel 3` if you want to throttle concurrent requests and stay under provider rate limits.
+
+## Pick a size and shape
+
+Google models use size tiers and aspect ratios; OpenAI uses pixel dimensions.
+
+<Tabs items={['Gemini / Vertex', 'OpenAI']}>
+  <Tab value="Gemini / Vertex">
+```bash
+imagine -p "a mountain range panorama at dawn" -s 2K -a 21:9
+imagine -p "isometric city poster with tiny shop signs" -s 8K -t high -a 16:9
+```
+  </Tab>
+  <Tab value="OpenAI">
+```bash
+imagine -p "hero banner for a synthwave album" --provider openai -s 3840x2160 -q high -f banner.jpg
+imagine -p "vertical movie poster" --provider openai -s 1024x1536
+```
+  </Tab>
+</Tabs>
+
+Gemini and Vertex take a size from 1K to 8K and 14 aspect ratios ([full table](/docs/providers/gemini#sizes-and-aspect-ratios)). OpenAI takes a named size or exact pixel dimensions ([size rules](/docs/providers/openai#size-matrix)).
+
+## Choose an output format
+
+The extension on `-f` picks the image format:
+
+| Extension | Gemini / Vertex | OpenAI (API key) | OpenAI (ChatGPT sign-in) |
+|---|---|---|---|
+| `.png` (default) | PNG | PNG | PNG |
+| `.jpg` / `.jpeg` | JPEG | JPEG (supports `--compression`) | JPEG (converted locally) |
+| `.webp` | Not supported | WebP (supports `--compression`) | Not supported |
+
+Any unrecognized extension falls back to `.png`.
+
+## Read a prompt from a file
+
+Hand `-p` a text or Markdown file to keep long prompts tidy:
+
+```bash
+imagine -p prompts/hero.md -f hero.png
+```
+
+To mix multiple prompt files and inline text, see [Composable prompts](/docs/guides/composable-prompts). To run many prompts at once, see [Batch files](/docs/guides/batch-files).
+
+## Good to know
+
+- **Multi-file outputs on Nano Banana 3:** requests like layer splits or `--svg` can return several files for one image. Different formats share the same stem (`poster.svg` and `poster.png`), while extra PNGs get numbered (`layers.png`, `layers_part2.png`).
+- **Batching speed:** OpenAI with an API key returns up to 10 images per HTTP call, so `-n 10` is one request. Gemini, Vertex, and OpenAI ChatGPT sign-in send one request per image in parallel.
+- For every flag, see the [`imagine` command reference](/docs/commands/imagine).

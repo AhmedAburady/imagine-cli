@@ -1,0 +1,62 @@
+---
+title: Scripting and CI
+description: Run imagine unattended in shell scripts and CI pipelines with non-interactive setup, concurrency caps, and exit codes.
+---
+
+Configure a provider non-interactively and run a throttled batch job:
+
+```bash
+imagine providers add gemini --api-key '${GEMINI_API_KEY}'
+imagine -p assets.yaml -o ./dist/images --max-parallel 4
+```
+
+When stdout isn't a terminal, imagine turns off animations and ANSI colors automatically.
+
+## Set up providers without a TTY
+
+Pass all required credential flags explicitly so imagine never waits for a human prompt or browser window:
+
+```bash
+imagine providers add gemini --api-key '${GEMINI_API_KEY}'
+imagine providers add openai --api-key '${OPENAI_API_KEY}'
+imagine providers add vertex --gcp-project "$GCP_PROJECT_ID" --location global
+imagine providers use gemini
+```
+
+Single quotes around `'${GEMINI_API_KEY}'` write the reference into `config.yaml` instead of a plaintext key, and imagine resolves it from the environment at runtime. Never run bare `imagine providers add <name>` or `imagine providers add openai login` in CI.
+
+## Cap concurrency
+
+By default, imagine fires every image and batch entry in parallel. Add `--max-parallel` to cap total in-flight HTTP calls across the whole run and stay under provider rate limits:
+
+```bash
+imagine -p catalog.yaml -o ./out --max-parallel 5
+imagine upscale -i ./raw/ -s 4K --max-parallel 3
+```
+
+## Read outputs in scripts
+
+- **Known file paths:** pass `-f` (single runs) or use map keys in a batch file so your script already knows every path on disk.
+- **`imagine describe`:** prints clean prose or `--json` straight to stdout:
+
+```bash
+STYLE=$(imagine describe -i ref.png --json | jq -r '.style_name')
+```
+
+- **`imagine metadata`:** field flags (`--prompt`, `--model`, `--provider`, `--reference-image`) print raw lines to stdout and send read errors to stderr.
+- **Optional prompt parts:** empty `-p ""` values are ignored, so `-p "$EXTRA"` is safe when `$EXTRA` is unset.
+
+## Exit codes and `Ctrl+C`
+
+| Code | Meaning |
+|---|---|
+| `0` | Every requested image succeeded. |
+| `1` | Validation failed, credentials were missing, or one or more images failed (including partial failures). |
+| `130` | A single-shot generate, edit, or `upscale` run was cancelled via `Ctrl+C` (`SIGINT` / `SIGTERM`). |
+
+Pressing `Ctrl+C` cancels in-flight HTTP requests immediately. Single-shot runs print how many images saved before exit `130`; batch runs print the summary table and exit `1` if anything didn't finish.
+
+## Good to know
+
+- 1Password (`op://`) lookups shorten their timeout from 120 seconds (terminal) to 15 seconds in CI so a locked vault fails fast.
+- For automated mask edits, use `--mask-file` instead of `--mask`. If you ever launch `--mask` over SSH, set `IMAGINE_NO_BROWSER=1` to print the URL instead of opening a browser.

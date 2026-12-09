@@ -1,0 +1,45 @@
+---
+title: Providers
+description: Compare Gemini, Vertex AI, and OpenAI models, auth options, and standout features.
+---
+
+import { Layers } from "lucide-react";
+
+imagine ships with three providers: Gemini, Vertex AI, and OpenAI. Every provider supports generating, editing with `-i`, batch files, and `imagine describe`.
+
+```bash
+imagine providers                      # see what is configured and active
+imagine -p "a teapot" --provider openai # switch for one command
+imagine providers use openai           # switch your default
+```
+
+## At a glance
+
+| Provider | Models | Auth | Standout features |
+|---|---|---|---|
+| [Gemini](/docs/providers/gemini) | Nano Banana 3, 2.1, Pro, 2 Lite | Google AI Studio API key | Up to 8K, 14 aspect ratios, thinking, search grounding, transparent PNGs, layered SVG, masks, upscale |
+| [Vertex AI](/docs/providers/vertex) | Same 4 Nano Banana models | GCP project + ADC | Same features as Gemini under GCP billing, IAM, and quotas |
+| [OpenAI](/docs/providers/openai) | GPT-Image-2.5 (Flare, Sunburst), gpt-image-2 | Platform API key or ChatGPT sign-in | Exact `WxH` sizes, WebP and compressed JPEG, quality up to `max`, moderation control, 10-image batching |
+
+## Pick a provider
+
+<Cards>
+  <Card
+    icon={<Layers />}
+    title="Gemini"
+    href="/docs/providers/gemini"
+    description="Nano Banana models, 1K to 8K tiers, 14 aspect ratios, grounding, SVG, masks, and layer splits."
+  />
+  <Card
+    icon={<Layers />}
+    title="Vertex AI"
+    href="/docs/providers/vertex"
+    description="Google Cloud ADC setup, global location requirement, and how Vertex differs from Gemini."
+  />
+  <Card
+    icon={<Layers />}
+    title="OpenAI"
+    href="/docs/providers/openai"
+    description="GPT-Image-2.5 and gpt-image-2, API key vs ChatGPT plan, WxH sizes, quality, and moderation."
+  />
+</Cards>

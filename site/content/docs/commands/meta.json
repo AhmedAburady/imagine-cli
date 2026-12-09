@@ -1,0 +1,14 @@
+{
+  "title": "Commands",
+  "pages": [
+    "imagine",
+    "providers",
+    "describe",
+    "upscale",
+    "metadata",
+    "docs",
+    "version",
+    "completion"
+  ],
+  "defaultOpen": true
+}

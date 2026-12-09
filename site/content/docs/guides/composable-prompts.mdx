@@ -1,0 +1,63 @@
+---
+title: Composable prompts
+description: Repeat -p to mix reusable style files with one-off text and control how parts join together.
+---
+
+Repeat `-p` to build one prompt out of smaller pieces:
+
+```bash
+imagine -p prompts/style.md -p "Make it night time." -p prompts/lighthouse.md
+```
+
+Each `-p` resolves on its own. If it names an existing file, imagine reads and trims the file's contents; otherwise it uses the text as-is. Then it joins every piece in order with a blank line.
+
+Empty values like `-p ""` are skipped automatically, so passing optional shell variables like `-p "$EXTRA"` won't leave stray gaps.
+
+## Build a reusable style library
+
+Keep small prompt snippets in a folder and mix them per run:
+
+<Files>
+  <Folder name="prompts" defaultOpen>
+    <Folder name="styles" defaultOpen>
+      <File name="editorial-photo.md" />
+      <File name="watercolor.md" />
+    </Folder>
+    <Folder name="lighting" defaultOpen>
+      <File name="golden-hour.md" />
+      <File name="overcast-studio.md" />
+    </Folder>
+    <File name="negative-rules.md" />
+  </Folder>
+</Files>
+
+```bash
+imagine \
+  -p prompts/styles/editorial-photo.md \
+  -p prompts/lighting/golden-hour.md \
+  -p "A brass espresso machine on a travertine counter." \
+  -p prompts/negative-rules.md \
+  -s 2K -a 4:5 -f espresso.png
+```
+
+You can reuse the exact same files inside a [batch file](/docs/guides/batch-files#compose-prompts-inside-an-entry) by giving `prompt:` a list.
+
+## Change how parts are joined
+
+By default, parts join with a blank line (`\n\n`). Use `--separator` to change that (`\n`, `\t`, `\r`, and `\\` escapes work in any shell):
+
+```bash
+# Bare divider -> placed on its own line (\n---\n)
+imagine -p style.md -p subject.md --separator "---"
+
+# Padded separator -> kept inline exactly as typed
+imagine -p "a ceramic mug" -p "soft morning window light" --separator " | "
+
+# Explicit newlines -> exact placement
+imagine -p a.md -p b.md --separator '\n=== SUBJECT ===\n'
+```
+
+## Good to know
+
+- `--separator ""` is rejected; use at least a single space (`" "`) so words don't glue together.
+- A YAML or JSON batch file describes whole runs and can't be combined with another `-p`. Pass the batch file alone and use a `prompt:` list inside entries instead.

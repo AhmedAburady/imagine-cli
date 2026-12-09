@@ -1,0 +1,33 @@
+/*
+ * Fumadocs reads its colours from the shadcn tokens (fumadocs-ui/css/
+ * shadcn.css, the preset the Themes page names for shadcn projects). Two of
+ * those tokens are fills in this brand, so Fumadocs gets other roles for
+ * them, as the Themes page allows by setting the --color-fd-* variables:
+ *
+ * - primary is the brand's --primary, lime, a fill. Fumadocs draws it as
+ *   text (the active page, the table of contents, links), so it takes
+ *   --signal, the brand's accent text: violet on light, lime on dark.
+ * - secondary is the brand's --secondary, violet, a fill. Fumadocs puts it
+ *   behind the search field and buttons, so it takes the neutral --muted.
+ *
+ * Same selectors as shadcn.css, after it, so these win.
+ */
+:root,
+.dark {
+  --color-fd-primary: var(--signal);
+  --color-fd-primary-foreground: var(--contrast-foreground);
+  --color-fd-secondary: var(--muted);
+  --color-fd-secondary-foreground: var(--foreground);
+}
+
+/* Callout types: brand colours in place of the preset's blue, amber, red and
+   green. `static`, as in Fumadocs' own default-colors.css, because the
+   callout (src/components/callout.tsx) reads them by name at runtime rather
+   than through a utility class, so Tailwind must always emit them. */
+@theme static {
+  --color-fd-info: var(--signal);
+  --color-fd-warning: var(--destructive);
+  --color-fd-error: var(--destructive);
+  --color-fd-success: var(--color-green);
+  --color-fd-idea: var(--signal);
+}

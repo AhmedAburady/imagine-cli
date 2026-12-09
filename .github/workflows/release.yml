@@ -1,27 +1,98 @@
 name: Release
 
+# A v* tag releases imagine: the site is checked first, then GoReleaser
+# builds the binaries, archives and checksums, publishes the GitHub release
+# and updates the Homebrew cask in AhmedAburady/homebrew-tap. Then
+# imagine-cli.com deploys, so the site, the docs and install.sh always match
+# the newest release. A site that fails its checks stops the release before
+# anything is published.
+#
+# Secrets:
+#   HOMEBREW_TAP_TOKEN     fine-grained token, Contents: write on homebrew-tap
+#   CLOUDFLARE_API_TOKEN   Workers Scripts: Edit and Workers Routes: Edit
+#   CLOUDFLARE_ACCOUNT_ID  the account that owns imagine-cli.com
+#
+# Run it by hand (Actions > Release > Run workflow) to redeploy the site
+# alone, for a docs fix between releases.
+
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
+  workflow_dispatch:
 
+# Read-only by default; only the release job, which publishes the GitHub
+# release, can write to the repository.
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  # The site's checks, the same as site.yml runs on pull requests: format,
+  # lint, types, the built Worker's HTTP tests and a deploy dry run.
+  site-check:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    env:
+      CF_SEND_TELEMETRY: "false"
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: site/package.json
+
+      # cf and the Vite build run on Node; Bun only installs.
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Check
+        run: bun run check
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        run: bun run build
+
+      - name: Deploy dry run
+        run: node_modules/.bin/cf deploy --prebuilt --dry-run
+
+  release:
+    needs: site-check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # GoReleaser reads the tags for the changelog.
+          fetch-depth: 0
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: web/package.json
 
@@ -33,31 +104,66 @@ jobs:
           git diff --exit-code -- ../internal/webui/dist || {
             echo "internal/webui/dist is stale: run 'just web-build' and commit it"; exit 1; }
 
-      - name: Build binaries
-        run: |
-          VERSION=${GITHUB_REF#refs/tags/}
-          LDFLAGS="-X main.version=$VERSION"
+      - name: Test
+        run: go test ./...
 
-          # Linux
-          GOOS=linux GOARCH=amd64 go build -ldflags "$LDFLAGS" -o imagine-linux-amd64 ./cmd/imagine
-          GOOS=linux GOARCH=arm64 go build -ldflags "$LDFLAGS" -o imagine-linux-arm64 ./cmd/imagine
-
-          # macOS
-          GOOS=darwin GOARCH=amd64 go build -ldflags "$LDFLAGS" -o imagine-darwin-amd64 ./cmd/imagine
-          GOOS=darwin GOARCH=arm64 go build -ldflags "$LDFLAGS" -o imagine-darwin-arm64 ./cmd/imagine
-
-          # Windows
-          GOOS=windows GOARCH=amd64 go build -ldflags "$LDFLAGS" -o imagine-windows-amd64.exe ./cmd/imagine
-          GOOS=windows GOARCH=arm64 go build -ldflags "$LDFLAGS" -o imagine-windows-arm64.exe ./cmd/imagine
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v3
+      - name: Release
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
-          files: |
-            imagine-linux-amd64
-            imagine-linux-arm64
-            imagine-darwin-amd64
-            imagine-darwin-arm64
-            imagine-windows-amd64.exe
-            imagine-windows-arm64.exe
-          generate_release_notes: true
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+  site:
+    needs: [site-check, release]
+    # Once the site has passed its checks: on a tag, after a successful
+    # release; by hand, on its own. `!cancelled()` rather than `always()`, so
+    # cancelling the run stops the deploy too.
+    if: ${{ !cancelled() && needs.site-check.result == 'success' && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.release.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # git describe needs the tags.
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: site/package.json
+
+      # cf and the Vite build run on Node; Bun only installs.
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # The release tag: the one pushed, or on a run by hand the latest. The
+      # docs sidebar shows it, rendered into the pages at build time.
+      - name: Version
+        id: version
+        run: echo "tag=$(git describe --tags --abbrev=0)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: bun run build
+        env:
+          VITE_IMAGINE_VERSION: ${{ steps.version.outputs.tag }}
+
+      - name: Deploy to imagine-cli.com
+        run: node_modules/.bin/cf deploy --prebuilt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

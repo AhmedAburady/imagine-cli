@@ -1,0 +1,31 @@
+---
+title: imagine metadata
+description: "Every flag of imagine metadata, which reads back the prompt, model and provider that --embed-metadata saved inside a PNG."
+---
+
+Read embedded `iTXt` metadata from one or more PNG files (such as tags written by `--embed-metadata`).
+
+```bash
+imagine metadata city.png
+imagine metadata city.png --prompt
+imagine metadata renders/*.png --model --provider
+```
+
+## Usage
+
+```text
+imagine metadata <image.png>... [flags]
+```
+
+## Flags
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--prompt` | `false` | Print raw `prompt` value. |
+| `--model` | `false` | Print raw `model` value. |
+| `--provider` | `false` | Print raw `provider` value. |
+| `--reference-image` | `false` | Print raw `reference_image` path(s). |
+
+Without field flags, `imagine metadata` prints a readable table. With any field flag, it prints plain values, one per line, in the order listed above. With several files, each line starts with the file name and a tab. Read errors go to stderr and exit `1`.
+
+See the [PNG metadata guide](/docs/guides/metadata).

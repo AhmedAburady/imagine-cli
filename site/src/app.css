@@ -1,0 +1,38 @@
+/*
+ * The stylesheet entry: the shadcn preset's tokens (styles.css), Fumadocs'
+ * shadcn preset, which reads its colours from those tokens, the imagine
+ * brand (brand.css), then the few Fumadocs colours the brand sets
+ * differently (fumadocs.css). One import chain, so Tailwind compiles them as
+ * one and later rules win.
+ */
+@import "./styles.css";
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+@import "./brand.css";
+@import "./fumadocs.css";
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* The landing page terminal's caret, blinking as a terminal's does. */
+@theme {
+  --animate-caret: caret 1.06s step-end infinite;
+
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+ * The landing page's scenes play once their section is on screen. Until
+ * then, what they animate in stays hidden (each scene shows it as it
+ * plays); the class comes from a script in <head>, so the server's markup,
+ * the finished state, is what shows without JavaScript or with reduced
+ * motion.
+ */
+.motion [data-enter] {
+  visibility: hidden;
+}

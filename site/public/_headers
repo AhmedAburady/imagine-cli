@@ -1,0 +1,17 @@
+# Vite fingerprints everything it emits into /assets/, so those may be kept
+# forever. Everything else in public/ keeps its name across deploys.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The installer: plain text so it reads in a browser, and short-lived so a
+# fix reaches `curl | sh` within minutes. Its nosniff comes from /* below.
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
+
+# Every file in public/: the basic security headers. The Worker sets these and
+# more on what it renders (src/start.ts).
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin

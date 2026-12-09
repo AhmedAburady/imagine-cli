@@ -1,0 +1,58 @@
+---
+title: imagine providers
+description: Inspect configured providers, register credentials, and switch image or vision defaults.
+---
+
+Inspect configured providers, add credentials, or switch your defaults. Every write keeps comments in `config.yaml` intact.
+
+```bash
+imagine providers
+imagine providers add gemini --api-key AIza-your-key
+imagine providers add openai login
+imagine providers use openai
+imagine providers use gemini --vision
+```
+
+## Subcommands
+
+| Command | What it does |
+|---|---|
+| `imagine providers` / `show` | List configured providers with active, default, vision, and capability badges. |
+| `imagine providers add <name>` | Add credentials for `gemini`, `openai`, or `vertex` (interactive form in a TTY, flags in scripts). |
+| `imagine providers use <name>` | Set `default_provider` (add `--vision` to set `vision_default_provider`). |
+| `imagine providers select` | Interactive picker for `default_provider` (add `--vision` for describe). |
+
+## `providers add` flags
+
+### `imagine providers add gemini`
+
+| Flag | Required | Default | What it does |
+|---|---|---|---|
+| `--api-key` | Yes | | Google AI Studio API key |
+| `--vision-model` | No | `gemini-4-neon` | Override `imagine describe` model |
+| `--store` | No | unset | `false` opts out of Gemini API logs |
+
+### `imagine providers add vertex`
+
+| Flag | Required | Default | What it does |
+|---|---|---|---|
+| `--gcp-project` | Yes | | GCP project ID with Vertex AI enabled |
+| `--location` | No | `global` | Vertex region (`nb3`, `flash`, `upscale` need `global`) |
+| `--vision-model` | No | `gemini-4-neon` | Override `imagine describe` model |
+
+### `imagine providers add openai [login]`
+
+Pass `--api-key <key>` for an OpenAI Platform key, run `imagine providers add openai login` for ChatGPT browser sign-in, or run bare `imagine providers add openai` in a terminal to choose interactively.
+
+| Flag | Required | Default | What it does |
+|---|---|---|---|
+| `--api-key` | For API key | | OpenAI Platform API key |
+| `--vision-model` | No | `gpt-6.1-sol` (or plan default) | Override `imagine describe` model |
+
+## Status badges (`providers show`)
+
+- `●` / `ACTIVE`: the currently active image provider.
+- `DEFAULT`: matches `default_provider` in `config.yaml`.
+- `VISION`: matches `vision_default_provider` when it differs from `DEFAULT`.
+- `NOT BUILT-IN`: present in `config.yaml` but not compiled into this binary.
+- `generate`, `describe`, `upscale`, `mask`: capabilities the provider supports.

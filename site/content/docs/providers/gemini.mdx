@@ -1,0 +1,98 @@
+---
+title: Gemini
+description: Nano Banana models, setup, sizes, aspect ratios, thinking, grounding, SVG, and layer splits on Gemini.
+---
+
+Generate with Google's Nano Banana models directly through the Gemini API:
+
+```bash
+imagine -p "an isometric brass lighthouse at dusk" -s 2K -a 16:9
+```
+
+## Setup
+
+Get an API key from [Google AI Studio](https://aistudio.google.com/app/apikey), then register it:
+
+```bash
+imagine providers add gemini --api-key AIza-your-key
+```
+
+Add `--store false` to keep requests out of Gemini API Logs and Datasets.
+
+<Callout type="info" title="Paid tier required">
+Nano Banana 3, Nano Banana 2.1, and Nano Banana Pro have no Gemini API free tier. Use a billed Google AI Studio project or [Vertex AI](/docs/providers/vertex).
+</Callout>
+
+## Models
+
+Omit `-m` to use Nano Banana 3 (`nb3`). You can pass any alias or full model ID.
+
+| Alias | Model ID | Sizes | Thinking (`-t`) | Search | Best for |
+|---|---|---|---|---|---|
+| `nb3`, `banana3` | `gemini-nano-banana-3` | `1K`, `2K`, `4K`, `8K` | `minimal`, `medium`, `high` | `-g`, `-I` | **Default.** Most precise edits, 8K, transparent PNGs, SVG, masks, upscale. |
+| `flash` | `gemini-nano-banana-2.1` | `1K`, `2K`, `4K` | `minimal`, `medium`, `high` | `-g`, `-I` | Fast, lower-cost generation and editing. |
+| `pro` | `gemini-3-pro-image` | `1K`, `2K`, `4K` | None | `-g` | Studio-quality text and layouts. |
+| `flash-lite`, `lite` | `gemini-3.1-flash-lite-image` | `1K` | `minimal`, `high` | None | Fastest and cheapest drafts. |
+
+## Flags
+
+Shared identically with [Vertex AI](/docs/providers/vertex).
+
+| Flag | Values | Default | Rules |
+|---|---|---|---|
+| `-m`, `--model` | `nb3`, `flash`, `pro`, `flash-lite`, or full ID | `nb3` | All models |
+| `-s`, `--size` | `1K`, `2K`, `4K`, `8K` | `1K` | `8K`: `nb3` only; `flash-lite`: `1K` only |
+| `-a`, `--aspect-ratio` | 14 ratios (below) | Auto | All models |
+| `-t`, `--thinking` | `minimal`, `medium`, `high` | Auto | Not on `pro`; `medium`: `nb3` and `flash` only |
+| `-g`, `--grounding` | bool | `false` | Not on `flash-lite` |
+| `-I`, `--image-search` | bool | `false` | `nb3` and `flash` only |
+| `--background` | `auto`, `opaque`, `transparent` | `auto` | `nb3` only; `transparent` needs PNG |
+| `--svg` | bool | `false` | `nb3` only; not with `-g`, `-I`, or masks |
+| `--mask` / `--mask-file` | bool / path | off | `nb3` only; see [Edit images and masks](/docs/guides/edit#paint-only-part-of-an-image) |
+
+## Sizes and aspect ratios
+
+Pick a size tier (`1K` ~1024 px, `2K` ~2048 px, `4K` ~4096 px, `8K` ~67 MP on `nb3`) and any of 14 aspect ratios:
+
+| Landscape / square | `nb3` 1K | Portrait | `nb3` 1K |
+|---|---|---|---|
+| `1:1` | `1024x1024` | `2:3` | `832x1248` |
+| `3:2` | `1248x832` | `3:4` | `864x1152` |
+| `4:3` | `1152x864` | `4:5` | `895x1120` |
+| `5:4` | `1120x895` | `9:16` | `756x1344` |
+| `16:9` | `1344x756` | `1:4` | `512x2048` |
+| `21:9` | `1493x640` | `1:8` | `352x2816` |
+| `4:1` / `8:1` | `2048x512` / `2816x352` | | |
+
+Higher tiers scale each side by about 2x, 4x, and 8x (`8K` at `16:9` is `10880x6120`). Need exact pixels? Use [OpenAI](/docs/providers/openai).
+
+## What is special on Gemini
+
+### Grounding and thinking
+
+`-g` grounds the image in live Google Search results and `-I` pulls in reference images from it. `-t high` turns up reasoning for complex posters or tiny text:
+
+```bash
+imagine -p "an isometric city poster with tiny readable shop signs" -s 8K -t high -a 16:9
+imagine -p "editorial diagram of a modern espresso boiler" -g -I -s 2K
+```
+
+### Transparent assets and layered SVG (`nb3`)
+
+```bash
+# Transparent PNG (leave words like "white background" out of the prompt)
+imagine -p "a brass compass game icon" --background transparent -s 2K -f compass.png
+
+# Editable layered SVG + PNG preview (saves poster.svg and poster.png)
+imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4 -f poster.png
+```
+
+### Layer splits and cutouts (`nb3`)
+
+Ask for separate layers or cutouts in your prompt with `-i` (no flag needed). imagine saves every returned image as `layers.png`, `layers_part2.png`, and so on. See [Edit images and masks](/docs/guides/edit#split-an-image-into-layers).
+
+## Good to know
+
+- Gemini returns PNG (default) and JPEG; `.webp` is rejected before calling the API.
+- 4K/8K renders, high thinking, and SVG calls can take several minutes (timeout is 10 minutes).
+- `imagine describe` defaults to `gemini-4-neon`; `imagine upscale` uses Nano Banana 3.

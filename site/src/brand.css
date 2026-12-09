@@ -1,0 +1,172 @@
+/*
+ * imagine brand tokens, from the Paper file "imagine-cli" (Brand page),
+ * the same values as the embedded UI's web/src/brand.css. Dark is the Paper
+ * system; light is derived from it. styles.css belongs to the shadcn preset;
+ * the brand lives here and is imported after it.
+ */
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/instrument-sans";
+
+/* JetBrains Mono from its official release (public/fonts, OFL), not the
+   Fontsource package: Fontsource ships Latin, Cyrillic, Greek and Vietnamese
+   subsets only, and the site shows what imagine prints, box-drawing tables
+   and all. This is the one place the site differs from web/src/brand.css. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme inline {
+  /* Schibsted Grotesk for display and every label; Instrument Sans for
+     running text; JetBrains Mono for commands and sizes. */
+  --font-heading: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* The palette by name: fills for chips, regions and status, the same in
+     both themes, always with ink (or white on violet) on top. */
+  --color-violet: #8b2cff;
+  --color-lime: #dfff2e;
+  --color-pink: #ff7ad9;
+  --color-green: #3ee86b;
+  --color-ink: #0a0a0a;
+
+  /* Roles that change with the theme. */
+  --color-stage: var(--stage); /* the wall an image hangs on */
+  --color-raised: var(--raised); /* floating tool pills, file rows */
+  --color-raised-foreground: var(--raised-foreground);
+  --color-raised-hover: var(--raised-hover);
+  --color-raised-divider: var(--raised-divider);
+  --color-raised-key: var(--raised-key);
+  --color-contrast: var(--contrast); /* the neutral button */
+  --color-contrast-foreground: var(--contrast-foreground);
+  --color-signal: var(
+    --signal
+  ); /* accent text: lime on dark, violet on light */
+  --color-soft: var(--soft); /* body copy, one step below foreground */
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #dfff2e;
+  --primary-foreground: #0a0a0a;
+  --secondary: #8b2cff;
+  --secondary-foreground: #ffffff;
+  --muted: #f2f2f2;
+  --muted-foreground: #555555;
+  --accent: #f2f2f2;
+  --accent-foreground: #0a0a0a;
+  /* Brand pink is a fill; as text on white it needs more depth. */
+  --destructive: #d6006f;
+  --border: #e6e6e6;
+  --input: #dddddd;
+  --ring: #8b2cff;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-primary: #8b2cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2f2f2;
+  --sidebar-accent-foreground: #0a0a0a;
+  --sidebar-border: #e6e6e6;
+  --sidebar-ring: #8b2cff;
+
+  --stage: #f2f2f2;
+  /* Raised parts invert against the stage in both themes: ink here, white
+     in dark. The brand draws no shadows, so the fill alone has to lift them. */
+  --raised: #0a0a0a;
+  --raised-foreground: #ffffff;
+  --raised-hover: #262626;
+  --raised-divider: #333333;
+  --raised-key: rgb(255 255 255 / 0.14);
+  --raised-track: #3a3a3a;
+  --contrast: #0a0a0a;
+  --contrast-foreground: #ffffff;
+  --signal: #8b2cff;
+  --soft: #333333;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ffffff;
+  --card: #161616;
+  --card-foreground: #ffffff;
+  --popover: #161616;
+  --popover-foreground: #ffffff;
+  --primary: #dfff2e;
+  --primary-foreground: #0a0a0a;
+  --secondary: #8b2cff;
+  --secondary-foreground: #ffffff;
+  --muted: #1e1e1e;
+  --muted-foreground: #bdbdbd;
+  --accent: #1e1e1e;
+  --accent-foreground: #ffffff;
+  --destructive: #ff7ad9;
+  --border: #1e1e1e;
+  --input: #2a2a2a;
+  --ring: #dfff2e;
+
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #dfff2e;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1e1e1e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e1e1e;
+  --sidebar-ring: #dfff2e;
+
+  --stage: #111111;
+  --raised: #ffffff;
+  --raised-foreground: #0a0a0a;
+  --raised-hover: #f0f0f0;
+  --raised-divider: #dddddd;
+  --raised-key: rgb(0 0 0 / 0.08);
+  --raised-track: #333333;
+  --contrast: #ffffff;
+  --contrast-foreground: #0a0a0a;
+  --signal: #dfff2e;
+  --soft: #e6e6e6;
+}
+
+/* The brand is flat: solid fills, no shadows. Unsetting the scales drops
+   every shadow utility, the vendored components' included. */
+@theme {
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

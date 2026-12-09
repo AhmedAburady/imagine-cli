@@ -1,0 +1,122 @@
+---
+title: Quick start
+description: Add a provider, generate your first image, and run your first edit in four steps.
+---
+
+import { BookOpen, FileStack, Layers, Settings, Wand } from "lucide-react";
+
+Go from a fresh install to your first generated and edited images.
+
+<Steps>
+<Step>
+### Install imagine
+
+```bash
+# macOS (Homebrew)
+brew install AhmedAburady/tap/imagine
+
+# Linux / macOS
+curl -fsSL https://imagine-cli.com/install.sh | sh
+```
+
+See [Installation](/docs/installation) for Windows, `go install`, and manual downloads.
+</Step>
+
+<Step>
+### Add a provider
+
+Pick one provider to start. Running `imagine providers add <name>` without flags opens an interactive form; passing flags writes your config directly.
+
+<Tabs items={['Gemini', 'OpenAI (API key)', 'OpenAI (ChatGPT)', 'Vertex AI']}>
+  <Tab value="Gemini">
+```bash
+imagine providers add gemini --api-key AIza-your-key
+```
+  </Tab>
+  <Tab value="OpenAI (API key)">
+```bash
+imagine providers add openai --api-key sk-your-key
+```
+  </Tab>
+  <Tab value="OpenAI (ChatGPT)">
+```bash
+imagine providers add openai login
+```
+  </Tab>
+  <Tab value="Vertex AI">
+```bash
+gcloud auth application-default login
+imagine providers add vertex --gcp-project your-gcp-project-id
+```
+  </Tab>
+</Tabs>
+
+Where the credentials come from:
+
+| Provider | What you need |
+|---|---|
+| Gemini | An API key from [Google AI Studio](https://aistudio.google.com/app/apikey) |
+| OpenAI (API key) | An API key from [OpenAI Platform](https://platform.openai.com) |
+| OpenAI (ChatGPT) | Your ChatGPT account. The command opens a browser to sign in, no API key needed. |
+| Vertex AI | A Google Cloud project. The `gcloud` command signs you in first. |
+
+Check that it's ready with `imagine providers`.
+</Step>
+
+<Step>
+### Generate your first image
+
+```bash
+imagine -p "a cyberpunk city at night with neon lights" -f city.png
+```
+
+That writes `city.png` to your current folder using your default provider. Leave off `-f` if you'd rather get a timestamped PNG.
+</Step>
+
+<Step>
+### Edit that image
+
+Pass `-i` with your new image and describe what should change:
+
+```bash
+imagine -p "make it winter with heavy snow" -i city.png -f city_winter.png
+```
+
+Want to try another provider for one run? Add `--provider openai` (or `gemini` / `vertex`).
+</Step>
+</Steps>
+
+## What to read next
+
+<Cards>
+  <Card
+    icon={<Layers />}
+    title="Set up providers"
+    href="/docs/guides/providers"
+    description="Add more providers, switch the default, and pick one for describe."
+  />
+  <Card
+    icon={<BookOpen />}
+    title="Generate images"
+    href="/docs/guides/generate"
+    description="Multiple variations, sizes, aspect ratios, output folders, and formats."
+  />
+  <Card
+    icon={<Wand />}
+    title="Edit images and masks"
+    href="/docs/guides/edit"
+    description="Multi-image references, keeping filenames, and browser mask painting."
+  />
+  <Card
+    icon={<FileStack />}
+    title="Batch files"
+    href="/docs/guides/batch-files"
+    description="Run dozens of prompts across providers in parallel from one file."
+  />
+  <Card
+    icon={<Settings />}
+    title="Configuration"
+    href="/docs/configuration"
+    description="Config file layout, secret references, and provider defaults."
+  />
+</Cards>

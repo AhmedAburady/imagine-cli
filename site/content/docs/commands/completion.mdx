@@ -1,0 +1,56 @@
+---
+title: imagine completion
+description: Generate shell autocompletion scripts for bash, zsh, fish, nushell, and PowerShell.
+---
+
+Generate tab completion for bash, zsh, fish, nushell, or PowerShell. Pass `--no-descriptions` to omit flag descriptions.
+
+<Tabs items={['bash', 'zsh', 'fish', 'nushell', 'powershell']}>
+  <Tab value="bash">
+```bash
+# Current session
+source <(imagine completion bash)
+
+# Permanent (Linux)
+imagine completion bash > /etc/bash_completion.d/imagine
+
+# Permanent (macOS with Homebrew bash-completion)
+imagine completion bash > $(brew --prefix)/etc/bash_completion.d/imagine
+```
+  </Tab>
+  <Tab value="zsh">
+```bash
+# Current session
+source <(imagine completion zsh)
+
+# Permanent (Linux)
+imagine completion zsh > "${fpath[1]}/_imagine"
+
+# Permanent (macOS with Homebrew)
+imagine completion zsh > $(brew --prefix)/share/zsh/site-functions/_imagine
+```
+  </Tab>
+  <Tab value="fish">
+```bash
+# Current session
+imagine completion fish | source
+
+# Permanent
+imagine completion fish > ~/.config/fish/completions/imagine.fish
+```
+  </Tab>
+  <Tab value="nushell">
+```bash
+mkdir ($nu.data-dir | path join "vendor/autoload")
+imagine completion nushell | save -f ($nu.data-dir | path join "vendor/autoload/imagine.nu")
+```
+  </Tab>
+  <Tab value="powershell">
+```powershell
+# Current session (add to $PROFILE to keep permanently)
+imagine completion powershell | Out-String | Invoke-Expression
+```
+  </Tab>
+</Tabs>
+
+Start a new shell after installing permanently.

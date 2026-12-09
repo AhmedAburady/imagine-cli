@@ -1,0 +1,85 @@
+# GoReleaser builds every release from a v* tag (.github/workflows/release.yml):
+# the binaries, their archives, checksums.txt, the GitHub release, and the
+# Homebrew cask in AhmedAburady/homebrew-tap.
+version: 2
+
+project_name: imagine
+
+builds:
+  - id: imagine
+    main: ./cmd/imagine
+    binary: imagine
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    # The tag as typed (v1.5.0), what `imagine --version` has always printed.
+    ldflags:
+      - -s -w -X main.version={{ .Tag }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  # What Homebrew and install.sh download: one archive per platform, the
+  # binary at its root beside the licence and README.
+  - id: archive
+    ids: [imagine]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "imagine_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+  # The bare binaries under the names releases have always carried
+  # (imagine-darwin-arm64, imagine-windows-amd64.exe), so existing download
+  # links and scripts keep working.
+  - id: raw
+    ids: [imagine]
+    formats: [binary]
+    name_template: "imagine-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: AhmedAburady
+    name: imagine-cli
+  prerelease: auto
+
+homebrew_casks:
+  - name: imagine
+    ids: [archive]
+    binaries: [imagine]
+    homepage: https://imagine-cli.com
+    description: Generate, edit and describe images with Gemini, Vertex AI and OpenAI from the terminal
+    license: AGPL-3.0-only
+    directory: Casks
+    # A pre-release tag (v1.5.0-rc1) leaves the tap alone.
+    skip_upload: auto
+    commit_author:
+      name: imagine-release-bot
+      email: noreply@imagine-cli.com
+    commit_msg_template: "imagine {{ .Tag }}"
+    repository:
+      owner: AhmedAburady
+      name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    # The binaries are not notarized, so macOS would refuse to run one that
+    # arrived with the quarantine flag. Clearing it is the documented
+    # alternative to Apple's paid signing.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/imagine"]
+          end
+    zap:
+      trash:
+        - "~/.config/imagine"

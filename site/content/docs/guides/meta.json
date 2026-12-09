@@ -1,0 +1,15 @@
+{
+  "title": "Guides",
+  "pages": [
+    "providers",
+    "generate",
+    "edit",
+    "composable-prompts",
+    "batch-files",
+    "upscale",
+    "describe",
+    "metadata",
+    "scripting"
+  ],
+  "defaultOpen": true
+}

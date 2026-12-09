@@ -1,0 +1,127 @@
+---
+title: Installation
+description: Install imagine on macOS, Linux, or Windows using Homebrew, the install script, go install, or pre-built binaries.
+---
+
+Pick the fastest option for your OS.
+
+<Tabs items={['macOS', 'Linux', 'Windows']}>
+  <Tab value="macOS">
+```bash
+brew install AhmedAburady/tap/imagine
+```
+  </Tab>
+  <Tab value="Linux">
+```bash
+curl -fsSL https://imagine-cli.com/install.sh | sh
+```
+  </Tab>
+  <Tab value="Windows">
+```bash
+go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
+```
+  </Tab>
+</Tabs>
+
+The Windows command needs Go 1.27.5 or later. Without Go, download a [pre-built binary](#pre-built-binaries) instead.
+
+Verify it works:
+
+```bash
+imagine version
+```
+
+```text
+imagine v1.5.0 darwin/arm64
+```
+
+## Homebrew (macOS and Linux)
+
+```bash
+brew install AhmedAburady/tap/imagine
+```
+
+To upgrade later, run `brew upgrade imagine`. To remove it, run `brew uninstall imagine`.
+
+<Callout type="warn" title="Using --zap deletes your config">
+`brew uninstall --zap imagine` removes `~/.config/imagine`, including your API keys and OpenAI sign-in tokens. Back it up first if you want to keep your setup.
+</Callout>
+
+<Callout type="info" title="macOS Gatekeeper note">
+Release binaries aren't notarized by Apple. The Homebrew cask clears the quarantine flag automatically after install so macOS lets imagine run.
+</Callout>
+
+## Install script (Linux and macOS)
+
+```bash
+curl -fsSL https://imagine-cli.com/install.sh | sh
+```
+
+Prefer to read a script before running it? Download and inspect it first:
+
+```bash
+curl -fsSL https://imagine-cli.com/install.sh -o install.sh
+less install.sh
+sh install.sh
+```
+
+The script picks the right build for your OS and CPU, Apple Silicon under Rosetta included. It checks the download against the release's `checksums.txt` before installing anything. The binary goes to `~/.local/bin`, or `/usr/local/bin` when you run it as root. If that folder isn't on your `PATH`, the script prints the line to add.
+
+Pin a version or change the folder with env vars:
+
+```bash
+curl -fsSL https://imagine-cli.com/install.sh | IMAGINE_VERSION=v1.5.0 IMAGINE_INSTALL_DIR="$HOME/bin" sh
+```
+
+Upgrade by running the script again; uninstall by deleting the binary.
+
+## Go install
+
+Requires Go 1.27.5 or later:
+
+```bash
+go install github.com/AhmedAburady/imagine-cli/cmd/imagine@latest
+```
+
+Make sure `$GOBIN` (or `$GOPATH/bin`) is on your `PATH`.
+
+## Pre-built binaries
+
+Every [GitHub Release](https://github.com/AhmedAburady/imagine-cli/releases) includes archives, bare binaries, and a `checksums.txt` file. In archive names, `<version>` drops the leading `v` (for example `imagine_1.5.0_linux_amd64.tar.gz`).
+
+| Platform | Arch | Archive | Bare binary |
+|---|---|---|---|
+| macOS | Apple Silicon | `imagine_<version>_darwin_arm64.tar.gz` | `imagine-darwin-arm64` |
+| macOS | Intel | `imagine_<version>_darwin_amd64.tar.gz` | `imagine-darwin-amd64` |
+| Linux | x64 | `imagine_<version>_linux_amd64.tar.gz` | `imagine-linux-amd64` |
+| Linux | ARM64 | `imagine_<version>_linux_arm64.tar.gz` | `imagine-linux-arm64` |
+| Windows | x64 | `imagine_<version>_windows_amd64.zip` | `imagine-windows-amd64.exe` |
+| Windows | ARM64 | `imagine_<version>_windows_arm64.zip` | `imagine-windows-arm64.exe` |
+
+<Accordions type="single">
+<Accordion title="Verify checksums and build from source">
+
+Download your asset and `checksums.txt` into the same folder, then verify:
+
+```bash
+# macOS
+shasum -a 256 --ignore-missing -c checksums.txt
+xattr -dr com.apple.quarantine ./imagine
+
+# Linux
+sha256sum --ignore-missing -c checksums.txt
+```
+
+On Windows PowerShell, run `Get-FileHash .\imagine_1.5.0_windows_amd64.zip -Algorithm SHA256` and compare it to `checksums.txt`.
+
+To build from source instead (Go 1.27.5+):
+
+```bash
+git clone https://github.com/AhmedAburady/imagine-cli.git
+cd imagine-cli
+go build -o imagine ./cmd/imagine
+./imagine --help
+```
+
+</Accordion>
+</Accordions>

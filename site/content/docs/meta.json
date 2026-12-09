@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "---Getting started---",
+    "index",
+    "installation",
+    "quick-start",
+    "---Documentation---",
+    "configuration",
+    "guides",
+    "providers",
+    "commands",
+    "---More---",
+    "agent-skill",
+    "troubleshooting",
+    "contributing"
+  ]
+}

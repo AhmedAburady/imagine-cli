@@ -1,0 +1,28 @@
+---
+title: imagine describe
+description: "Every flag of imagine describe, which reads images with a vision model and returns a text or JSON description you can reuse as a prompt."
+---
+
+Analyze an image or folder with a vision model and output a style prompt or structured JSON. Running bare `imagine describe` prints help.
+
+```bash
+imagine describe -i photo.jpg
+imagine describe -i ./style-refs/ --json -o style.json
+imagine describe -i photo.jpg -a "focus on lighting" --provider openai -e high
+```
+
+## Flags
+
+| Flag | Default | What it does |
+|---|---|---|
+| `-i`, `--input` | (required unless `--show-instructions`) | Input image file or folder (single flag, not repeatable). |
+| `-o`, `--output` | stdout | Write output to a file instead of stdout. |
+| `-p`, `--prompt` | built-in | Custom instruction (replaces the default prompt). |
+| `-a`, `--additional` | none | Extra context prepended to the instruction. |
+| `-m`, `--model` | provider default | Override the vision model (`gemini-4-neon` on Gemini/Vertex; `gpt-6.1-sol` on OpenAI, `gpt-6-luna` on Free/Go ChatGPT). |
+| `-e`, `--effort` | `medium` | Reasoning effort: `low`, `medium`, `high`, or `xhigh` (passed through verbatim for custom `-m`). |
+| `--provider` | vision default | Override the describer provider (`gemini`, `vertex`, `openai`). |
+| `--json` | `false` | Output structured `StyleAnalysis` JSON instead of prose. |
+| `--show-instructions` | `false` | Print the active provider's built-in prompts and exit. |
+
+See the [Describe guide](/docs/guides/describe) for workflows and the JSON schema.

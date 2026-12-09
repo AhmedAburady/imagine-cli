@@ -1,0 +1,85 @@
+---
+title: OpenAI
+description: GPT-Image models, API key vs ChatGPT plan, WxH size rules, quality, moderation, and compression on OpenAI.
+---
+
+Generate with OpenAI's GPT-Image models using either a Platform API key or your ChatGPT plan:
+
+```bash
+imagine -p "hero banner for a coffee roaster" --provider openai -s 3840x2160 -q high -f hero.jpg
+```
+
+## Setup
+
+Choose an API key (pay-as-you-go, full control) or ChatGPT sign-in (billed to your ChatGPT plan):
+
+```bash
+# Option 1: OpenAI Platform API key (requires org verification)
+imagine providers add openai --api-key sk-your-key
+
+# Option 2: ChatGPT plan (opens browser once)
+imagine providers add openai login
+```
+
+Run `imagine providers add openai` in a terminal to pick interactively. See [Credentials](/docs/configuration/credentials#openai-api-key-vs-chatgpt-sign-in) for details.
+
+## Models
+
+Omit `-m` to use GPT-Image-2.5 Flare (`flare`). You can pass any alias, canonical ID, or dated snapshot to pin a version.
+
+| Alias | Model ID | Qualities (`-q`) | Dated snapshot | Best for |
+|---|---|---|---|---|
+| `flare`, `2.5` | `gpt-image-2.5-flare` | `low`, `medium`, `high`, `xhigh`, `max`, `auto` | `gpt-image-2.5-flare-2026-09-08` | **Default.** Fast everyday generation and edits. |
+| `sunburst` | `gpt-image-2.5-sunburst` | `low`, `medium`, `high`, `xhigh`, `max`, `auto` | `gpt-image-2.5-sunburst-2026-09-08` | Tighter edit precision and maximum fidelity. |
+| `image2`, `2` | `gpt-image-2` | `low`, `medium`, `high`, `auto` | `gpt-image-2-2026-04-21` | Previous flagship. |
+
+## Flags
+
+| Flag | Values | Default | Notes |
+|---|---|---|---|
+| `-m`, `--model` | `flare`, `sunburst`, `image2`, ID, or snapshot | `flare` | |
+| `-s`, `--size` | `auto`, `1K`, `2K`, `4K`, or `WxH` | `auto` | Checked locally against OpenAI's size rules |
+| `-q`, `--quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | `auto` | `xhigh` / `max`: 2.5 models with API key only |
+| `--background` | `auto`, `opaque`, `transparent` | `auto` | `transparent` needs `.png` or `.webp` |
+| `--compression` | `0` to `100` | `100` | JPEG/WebP only (API key) |
+| `--moderation` | `auto`, `low` | `auto` | API key generate only |
+
+OpenAI uses `-s WxH` instead of `-a` / `--aspect-ratio`.
+
+## Size matrix
+
+Use a shorthand or pass exact `WxH` pixels:
+
+| Shorthand | Maps to | Popular raw sizes | Shape |
+|---|---|---|---|
+| `auto` | Model picks | `1536x1024` / `1024x1536` | Landscape / portrait |
+| `1K` | `1024x1024` | `2048x1152` | 2K landscape |
+| `2K` | `2048x2048` | `3840x2160` | 4K landscape |
+| `4K` | `3840x2160` | `2160x3840` | 4K portrait |
+
+Any custom `WxH` is accepted if both edges are multiples of 16, the longest edge is at most 3840 px, the ratio is within 3:1, and total pixels are between 655,360 and 8,294,400.
+
+## API key vs ChatGPT plan
+
+| Feature | API key | ChatGPT sign-in |
+|---|---|---|
+| Exact `-m` and `-s` | Honored by API | Backend chooses model and dimensions (prompt steers aspect) |
+| Quality (`-q`) | Up to `max` (on 2.5) | `low`, `medium`, `high`, `auto` only |
+| Output formats | PNG, JPEG, WebP (API-encoded) | PNG, JPEG (converted locally); no WebP |
+| `--compression` & `--moderation` | Supported | Not sent |
+| Batch size | 10 images per call | 1 image per call |
+| Describe default | `gpt-6.1-sol` | `gpt-6.1-sol` (paid plans) or `gpt-6-luna` (Free/Go) |
+
+<Callout type="warn" title="Best-effort sign-in">
+ChatGPT sign-in uses unpublished endpoints. Switch to an API key when you need exact dimensions, `xhigh`/`max` quality, `.webp`, or high-throughput batching.
+</Callout>
+
+## Examples
+
+```bash
+imagine -p "a red apple on slate" --provider openai -q low                       # cheap draft
+imagine -p "coffee shop logo" --provider openai -n 3 -s 1024x1024                # 1 batched call
+imagine -p "brass compass sticker" --provider openai --background transparent -f compass.webp
+imagine -p "blog hero thumbnail" --provider openai -s 1536x1024 -f thumb.jpg --compression 75
+imagine -p "anatomical diagram of a heart" --provider openai --moderation low
+```

@@ -47,3 +47,9 @@ context/
 .firecrawl/
 
 !.claude/CLAUDE.md
+
+# GoReleaser output
+/dist/
+
+# The site ships its own images
+!site/public/**/*.png

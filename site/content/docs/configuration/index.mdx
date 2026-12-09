@@ -1,0 +1,73 @@
+---
+title: Configuration
+description: Where imagine stores its config file, what goes in it, and how CLI commands update it safely.
+---
+
+import { KeyRound, Settings } from "lucide-react";
+
+imagine reads one YAML file. You can let `imagine providers add` manage it for you, or edit it by hand.
+
+```yaml title="~/.config/imagine/config.yaml"
+default_provider: gemini
+vision_default_provider: openai
+
+providers:
+  gemini:
+    api_key: AIza-your-key-here
+    store: "false"
+
+  openai:
+    auth_method: api_key
+    api_key: sk-your-openai-key-here
+
+  vertex:
+    gcp_project: your-gcp-project-id
+    location: global
+```
+
+Only include the providers you actually use.
+
+## Where the file lives
+
+| OS | Path |
+|---|---|
+| macOS, Linux, *BSD | `~/.config/imagine/config.yaml` |
+| Windows | `%AppData%\imagine\config.yaml` |
+
+Both `.yaml` and `.yml` work (`.yaml` is checked first). Even on macOS, imagine uses `~/.config/imagine/` so the path has no spaces and fits cleanly in a dotfiles repo.
+
+## Config keys
+
+| Key | Required | What it does |
+|---|---|---|
+| `default_provider` | No | Default provider for generating and upscaling. Falls back to the first configured provider alphabetically. |
+| `vision_default_provider` | No | Default provider for `imagine describe`. Falls back to `default_provider`. |
+| `providers.gemini.api_key` | For Gemini | Google AI Studio API key. |
+| `providers.gemini.store` | No | Set to `"false"` to keep Gemini requests out of Google's API logs. Leave unset to follow your project setting. |
+| `providers.openai.auth_method` | No | `api_key` or `subscription`. Inferred automatically when omitted. |
+| `providers.openai.api_key` | For OpenAI key | OpenAI Platform API key. Ignored when `auth_method: subscription`. |
+| `providers.openai.auth_file` | No | Custom path for the ChatGPT sign-in token file. |
+| `providers.vertex.gcp_project` | For Vertex | GCP project ID with Vertex AI enabled. |
+| `providers.vertex.location` | No | Vertex region. Defaults to `global` (required for `nb3`, `flash`, and `upscale`). |
+| `providers.<name>.vision_model` | No | Overrides the default `imagine describe` model for that provider. |
+
+## Editing by hand vs CLI commands
+
+Commands like `imagine providers add`, `use`, and `select` update `config.yaml` safely and keep your comments and blank lines intact. They write with `0600` permissions and leave optional defaults out of the file so future model upgrades kick in automatically.
+
+Older configs that nested Vertex settings under `provider_options:` still load and migrate to flat keys on the next CLI write.
+
+<Cards>
+  <Card
+    icon={<Settings />}
+    title="Provider resolution"
+    href="/docs/configuration/providers"
+    description="How imagine picks the active provider for each command."
+  />
+  <Card
+    icon={<KeyRound />}
+    title="Credentials and secrets"
+    href="/docs/configuration/credentials"
+    description="Set up API keys, ChatGPT sign-in, Vertex ADC, env vars, and 1Password."
+  />
+</Cards>

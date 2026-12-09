@@ -1,0 +1,101 @@
+---
+title: Introduction
+description: Generate, edit, upscale, and describe images from your terminal with Gemini, Vertex AI, and OpenAI.
+---
+
+import { BookOpen, Download, Layers, Rocket } from "lucide-react";
+
+imagine puts the best image models in your terminal. Type a prompt, get an image file. Add a photo and the same command edits it.
+
+```bash
+imagine -p "a koi fish swimming through neon rain"
+```
+
+It works with Google's Nano Banana models (through Gemini or Vertex AI) and OpenAI's GPT-Image models. See [Providers](/docs/providers) for the full list.
+
+## What you can do
+
+### Generate and edit with one command
+
+Give it a prompt to make an image. Add a photo with `-i` and the same command edits it instead.
+
+```bash
+imagine -p "a lighthouse at dusk, screenprint poster" -f lighthouse.png
+imagine -p "make it snow" -i lighthouse.png -f lighthouse_snow.png
+```
+
+### Make many at once
+
+`-n` makes several variations of one prompt in a single run.
+
+```bash
+imagine -p "a ceramic teapot, studio photo" -n 4
+```
+
+For a set of different images, list them in a [batch file](/docs/guides/batch-files) and run them together:
+
+```bash
+imagine -p shots.yaml
+```
+
+### Build prompts from pieces
+
+Repeat `-p` to join a saved style file with what you want this time.
+
+```bash
+imagine -p style.md -p "a fox in the snow"
+```
+
+### Change only part of an image
+
+`--mask` opens an editor in your browser. Paint the area to change, describe it, and the rest of the photo stays as it was. This works with Nano Banana 3, the default model.
+
+```bash
+imagine -i kitchen.png --mask
+```
+
+### Upscale and describe
+
+Make an image bigger without changing it, or turn a picture into a prompt you can reuse.
+
+```bash
+imagine upscale -i photo.png -s 4K
+imagine describe -i reference.png
+```
+
+### Use your ChatGPT plan
+
+Sign in once with your ChatGPT account and generate with OpenAI without an API key.
+
+```bash
+imagine providers add openai login
+```
+
+## Where to start
+
+<Cards>
+  <Card
+    icon={<Download />}
+    title="Installation"
+    href="/docs/installation"
+    description="Install with Homebrew, the install script, go install, or a release download."
+  />
+  <Card
+    icon={<Rocket />}
+    title="Quick start"
+    href="/docs/quick-start"
+    description="Add a provider, generate your first image, and edit it in two minutes."
+  />
+  <Card
+    icon={<BookOpen />}
+    title="Guides"
+    href="/docs/guides/generate"
+    description="Walkthroughs for generating, editing, batch runs, upscaling, and scripting."
+  />
+  <Card
+    icon={<Layers />}
+    title="Providers"
+    href="/docs/providers"
+    description="Models, sizes, auth options, and special features for Gemini, Vertex AI, and OpenAI."
+  />
+</Cards>

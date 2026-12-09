@@ -1,0 +1,90 @@
+---
+title: Set up providers
+description: Add a provider, see which ones you have, choose the default, and pick a separate one for describe.
+---
+
+A provider is the service imagine sends your prompt to: Gemini, Vertex AI or OpenAI. You can set up one or all three, then choose which one runs by default.
+
+## Add a provider
+
+Give imagine your credentials once. They're saved in `~/.config/imagine/config.yaml`.
+
+```bash
+imagine providers add gemini --api-key AIza-your-key
+imagine providers add openai --api-key sk-your-key
+imagine providers add openai login
+imagine providers add vertex --gcp-project your-gcp-project-id
+```
+
+`openai login` signs in with your ChatGPT account instead of an API key. Vertex AI needs `gcloud auth application-default login` first. [Credentials](/docs/configuration/credentials) covers each one in detail.
+
+Run `imagine providers add gemini` with no flags in a terminal and imagine asks for each value instead.
+
+The first provider you add becomes your default. Adding more doesn't change it.
+
+## See what you have
+
+```bash
+imagine providers
+```
+
+```text
+  PROVIDERS
+
+  ●  gemini   ACTIVE   DEFAULT    generate  describe  upscale  mask
+  ·  openai            VISION     generate  describe
+  ·  vertex                       generate  describe  upscale  mask
+
+  3 configured  ·  /Users/you/.config/imagine/config.yaml
+```
+
+| Badge | Means |
+|---|---|
+| `ACTIVE` | The provider your next `imagine` command uses |
+| `DEFAULT` | Your saved default for generating and editing |
+| `VISION` | Your saved default for `imagine describe`, shown when it differs from the default |
+| `generate`, `describe`, `upscale`, `mask` | What the provider can do |
+
+## Change the default
+
+```bash
+imagine providers use openai
+```
+
+Every `imagine` command now uses OpenAI until you change it again. To choose from a list instead, run:
+
+```bash
+imagine providers select
+```
+
+## Use another provider for describe
+
+`imagine describe` can use a different provider than the one that makes your images. Set it with `--vision`:
+
+```bash
+imagine providers use gemini --vision
+imagine providers select --vision
+```
+
+Without a vision default, describe uses your regular default.
+
+## Use another provider for one command
+
+`--provider` overrides the default for a single run and changes nothing in your config:
+
+```bash
+imagine -p "a lighthouse in fog" --provider openai
+imagine describe -i photo.png --provider gemini
+```
+
+## Update or remove a provider
+
+To change a key or a setting, run `imagine providers add` for that provider again. It updates the saved entry.
+
+There is no remove command. To remove a provider, delete its entry under `providers:` in `~/.config/imagine/config.yaml`.
+
+## Learn more
+
+- [Provider resolution](/docs/configuration/providers): exactly how imagine picks a provider when you don't say.
+- [`imagine providers`](/docs/commands/providers): every subcommand and flag.
+- [Providers](/docs/providers): the models each provider offers.

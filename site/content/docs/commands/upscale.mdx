@@ -1,0 +1,26 @@
+---
+title: imagine upscale
+description: "Every flag of imagine upscale, which enlarges images to 2K, 4K or 8K with Nano Banana 3, keeping their composition and aspect ratio."
+---
+
+Enlarge images to `2K`, `4K`, or `8K` with Nano Banana 3 (Gemini and Vertex `global` only). Running bare `imagine upscale` prints help.
+
+```bash
+imagine upscale -i photo.png -s 4K
+imagine upscale -i ./shots/ -o ./big
+imagine upscale -i photo.png -s 8K -f poster.png
+```
+
+## Flags
+
+| Flag | Default | What it does |
+|---|---|---|
+| `-i`, `--input` | (required) | Image file or folder, repeatable. |
+| `-s`, `--size` | `2K` | Target size: `2K`, `4K`, or `8K`. |
+| `-o`, `--output` | `.` | Output folder (ignored if `-f` is absolute). |
+| `-f`, `--filename` | `<name>_<size>.png` | Output filename for a single input only (`.jpg` gives JPEG; no `.webp`). |
+| `--provider` | config default | Override the provider (`gemini` or `vertex`). |
+| `--embed-metadata` | `false` | Store model, provider, and target size in PNG output. |
+| `--max-parallel` | `0` (unlimited) | Cap concurrent API calls (up to 14 inputs per call). |
+
+See the [Upscale guide](/docs/guides/upscale) for input size limits and two-step 8K upscaling.

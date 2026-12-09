@@ -1,0 +1,42 @@
+---
+title: AI agent skill
+description: Install the bundled imagine skill so AI coding agents know every provider, flag, and batch rule.
+---
+
+Install the bundled skill via [`skills`](https://skills.sh) so agents like Claude Code, Cursor, Codex, and Gemini CLI can run imagine without guessing flags:
+
+<Tabs items={['bunx', 'npx', 'pnpm']}>
+  <Tab value="bunx">
+```bash
+bunx skills add AhmedAburady/imagine-cli
+```
+  </Tab>
+  <Tab value="npx">
+```bash
+npx skills add AhmedAburady/imagine-cli
+```
+  </Tab>
+  <Tab value="pnpm">
+```bash
+pnpm dlx skills add AhmedAburady/imagine-cli
+```
+  </Tab>
+</Tabs>
+
+The installer asks which agents you use and links the skill into their directories. After that, asking an agent to "use imagine to generate a 2K banner" triggers the skill automatically.
+
+## What the skill teaches an agent
+
+- Installs imagine for your OS if it isn't on `PATH`, and configures providers with non-interactive flags.
+- Picks valid models, sizes, aspect ratios, and flags for whichever provider is active.
+- Writes clean batch files (map keys as filenames, shared defaults on the command).
+- Asks once when size, count, or format is ambiguous, and never runs interactive browser tools unattended.
+
+## Machine-readable docs
+
+Agents that read docs over HTTP can fetch:
+
+- `https://imagine-cli.com/llms.txt` for an index of every page
+- Any docs URL with `.md` appended (for example `https://imagine-cli.com/docs/guides/batch-files.md`)
+
+The skill source lives in [`skills/imagine-cli/`](https://github.com/AhmedAburady/imagine-cli/tree/main/skills/imagine-cli) in the repository.

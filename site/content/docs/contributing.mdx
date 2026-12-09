@@ -1,0 +1,40 @@
+---
+title: Contributing
+description: Build imagine from source, run Go and web UI tests, and add new image providers.
+---
+
+Clone the repo, run the Go tests, and build a local binary (requires Go 1.27.5+):
+
+```bash
+git clone https://github.com/AhmedAburady/imagine-cli.git
+cd imagine-cli
+go test ./...
+go build -o imagine ./cmd/imagine
+```
+
+## Common `just` recipes
+
+If you have [just](https://just.systems) installed, the repo's `justfile` wraps the usual dev commands:
+
+| Recipe | What it does |
+|---|---|
+| `just build` | Build `./imagine` in the repo root |
+| `just install` | Install `imagine` into `$GOBIN` / `$GOPATH/bin` |
+| `just web-install` | Install packages for the embedded `--mask` web UI (`web/`, Bun) |
+| `just web-dev` | Start the web UI dev server |
+| `just web-check` | Format-check, lint, typecheck, and test `web/` |
+| `just web-build` | Build `web/` into `internal/webui/dist` |
+
+<Callout type="warn" title="Rebuild internal/webui/dist after editing web/">
+The Go binary embeds `internal/webui/dist`. After any change in `web/`, run `just web-check` and `just web-build` and commit the updated `dist` files so the release build doesn't fail on a stale UI bundle.
+</Callout>
+
+## Add a new provider
+
+Providers live in their own package under `providers/<name>/` and register via a single blank import in `providers/all/all.go`. The framework already handles flag binding, validation, HTTP helpers and contract tests. You shouldn't need to edit the core CLI packages.
+
+Follow the full walkthrough in **[Docs/adding-a-provider.md](https://github.com/AhmedAburady/imagine-cli/blob/main/Docs/adding-a-provider.md)** on GitHub.
+
+## License
+
+imagine is licensed under **AGPL-3.0**. See [`LICENSE`](https://github.com/AhmedAburady/imagine-cli/blob/main/LICENSE).
