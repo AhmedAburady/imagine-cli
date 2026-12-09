@@ -199,6 +199,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 		newVersionCmd(version),
 		newProvidersCmd(),
 		newMetadataCmd(),
+		newDocsCmd(),
 	)
 
 	return root
