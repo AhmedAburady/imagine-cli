@@ -73,14 +73,21 @@ func runMaskEditor(ctx context.Context, provider providers.Provider, bundle prov
 		round := params
 		if n := sess.Round(); n > 1 {
 			round = nextRoundNames(params, base, n)
-			fmt.Println(" " + paint(uiHeader, fmt.Sprintf("Edit %d", n)) + "  " + paint(uiPale, "on the result of the last edit"))
+			fmt.Println(" " + paint(uiHeader, fmt.Sprintf("Edit %d", n)) + "  " + paint(uiPale, roundSource[sess.Source()]))
 		}
 		req.Masked, req.References, req.Prompt = edit, refs, edit.Regions[0].Prompt
 		last = runGenerationThen(ctx, provider, req, round, opts, providerOpts, func(out api.GenerationOutput) {
 			sess.Finish(savedPaths(out), runError(out))
 		})
-		fmt.Println("  " + paint(uiPale, "Edit again in the browser, or press Done there to finish."))
+		fmt.Println("  " + paint(uiPale, "Edit a result or the original again in the browser, or press Done there to finish."))
 	}
+}
+
+// roundSource says what a later round edits.
+var roundSource = map[maskeditor.Source]string{
+	maskeditor.SourceResult:   "on the result of the last edit",
+	maskeditor.SourceOriginal: "on the original image",
+	maskeditor.SourceSame:     "again on the same image",
 }
 
 // nextRoundNames names round n's files after the first round's: -f

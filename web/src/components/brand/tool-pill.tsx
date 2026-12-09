@@ -10,7 +10,7 @@ export function ToolPill({
   return (
     <div
       className={cn(
-        "bg-raised text-raised-foreground ring-raised-line flex items-center gap-1.5 rounded-[16px] p-1.5 shadow-lg ring-1",
+        "bg-raised text-raised-foreground ring-raised-line flex items-center gap-1 rounded-xl p-1 ring-1",
         className,
       )}
       {...props}
@@ -22,7 +22,7 @@ export function ToolPill({
 
 export function ToolDivider() {
   return (
-    <span aria-hidden className="mx-0.5 h-[22px] w-px shrink-0 bg-[#dddddd]" />
+    <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-raised-divider" />
   );
 }
 
@@ -33,6 +33,6 @@ export function ToolDivider() {
 // matter: the vendored parts carry their own dark: styles, which outrank
 // plain classes, and cn drops them only for a same-variant brand class.
 export const toolItem =
-  "h-9 rounded-[11px] border-0 px-3.5 font-heading text-sm font-semibold text-raised-foreground shadow-none hover:bg-[#f0f0f0] hover:text-raised-foreground disabled:opacity-35 dark:text-raised-foreground dark:hover:bg-[#f0f0f0] dark:hover:text-raised-foreground";
+  "h-9 rounded-lg border-0 px-3 font-heading text-sm font-semibold text-raised-foreground shadow-none hover:bg-raised-hover hover:text-raised-foreground disabled:opacity-35 dark:text-raised-foreground dark:hover:bg-raised-hover dark:hover:text-raised-foreground";
 export const toolItemActive =
   "aria-pressed:bg-violet aria-pressed:font-bold aria-pressed:text-white data-pressed:bg-violet data-pressed:font-bold data-pressed:text-white data-active:bg-violet data-active:font-bold data-active:text-white dark:data-active:border-transparent dark:data-active:bg-violet dark:data-active:text-white dark:data-pressed:bg-violet dark:data-pressed:text-white";

@@ -37,7 +37,7 @@ interface EditToolsProps {
 // eraser, history, brush size and mask visibility.
 export function EditTools(p: EditToolsProps) {
   const key =
-    "h-5 min-w-5 rounded-[5px] bg-black/8 px-1 font-mono text-[11px] text-current group-aria-pressed:bg-white/20";
+    "h-5 min-w-5 rounded-sm bg-raised-key px-1 font-mono text-xs text-current group-aria-pressed:bg-white/20";
   return (
     <ToolPill data-brand="tool-pill">
       <ToggleGroup
@@ -78,12 +78,12 @@ export function EditTools(p: EditToolsProps) {
         Redo
       </ToolButton>
       <ToolDivider />
-      <div className="flex items-center gap-2.5 px-3">
+      <div className="flex items-center gap-2 px-3">
         <span id="brush-size" className="font-mono text-xs">
           size
         </span>
         {/* The Slider fills its parent (data-horizontal:w-full). */}
-        <div className="w-[110px]">
+        <div className="w-28">
           <Slider
             aria-labelledby="brush-size"
             min={2}

@@ -9,7 +9,6 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { NotFound } from "@/components/not-found";
 import { ThemeProvider } from "@/components/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import TanStackQueryDevtools from "@/integrations/tanstack-query/devtools";
 import { appName } from "@/lib/app";
 
@@ -46,9 +45,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <ThemeProvider>
-          <TooltipProvider>{children}</TooltipProvider>
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
         <TanStackDevtools
           config={{ position: "bottom-right" }}
           plugins={[

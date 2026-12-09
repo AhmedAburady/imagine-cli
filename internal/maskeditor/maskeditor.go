@@ -2,8 +2,8 @@
 // the /mask page of the web UI paints one or more masks over the image, each
 // with its prompt, and posts them here. The CLI then runs the edit and hands
 // the results back, which the page shows. From there the page can edit a
-// result again: each round is one Wait, one run and one Finish, until the
-// page is done or goes away.
+// result further or start over on the original: each round is one Wait, one
+// run and one Finish, until the page is done or goes away.
 package maskeditor
 
 import (
@@ -65,20 +65,15 @@ type Session struct {
 	state    string // editing, running, done, failed, cancelled
 	errText  string
 	results  []string // absolute paths of the saved files
-	round    int      // 1 for the first edit, +1 per "edit again"
+	round    int      // 1 for the first edit, +1 per round after it
+	source   Source   // what this round edits
+	original images.Reference
 	lastSeen time.Time
 }
 
 // Start opens the session's server; URL is the page to show.
 func Start(cfg Config) (*Session, error) {
-	s := &Session{
-		cfg:       cfg,
-		submitted: make(chan *providers.MaskedEdit, 1),
-		cancelled: make(chan struct{}),
-		closed:    make(chan struct{}),
-		state:     "editing",
-		round:     1,
-	}
+	s := newSession(cfg)
 	server, err := webui.Start(s.routes())
 	if err != nil {
 		return nil, err
@@ -86,6 +81,28 @@ func Start(cfg Config) (*Session, error) {
 	s.server = server
 	return s, nil
 }
+
+func newSession(cfg Config) *Session {
+	return &Session{
+		cfg:       cfg,
+		submitted: make(chan *providers.MaskedEdit, 1),
+		cancelled: make(chan struct{}),
+		closed:    make(chan struct{}),
+		state:     "editing",
+		round:     1,
+		source:    SourceOriginal,
+		original:  cfg.Image,
+	}
+}
+
+// Source is what a round edits.
+type Source string
+
+const (
+	SourceResult   Source = "result"   // a file the last round saved
+	SourceOriginal Source = "original" // the image the session opened on
+	SourceSame     Source = "same"     // this round's image, after a failure
+)
 
 // URL is the editor page, token included.
 func (s *Session) URL() string { return s.server.URL("/mask") }
@@ -95,6 +112,13 @@ func (s *Session) Round() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.round
+}
+
+// Source is what the round Wait returned last edits.
+func (s *Session) Source() Source {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.source
 }
 
 // Wait blocks until the page submits an edit, cancels, says it is done,
@@ -204,11 +228,13 @@ func (s *Session) handleImage(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(image.Data)
 }
 
-// handleAgain starts another round on a result of the last one ({"from": i})
-// or, after a failure, on the same image ({"from": -1}).
+// handleAgain starts another round: on a result of the last one
+// ({"from":"result","index":i}), on the original image ({"from":"original"})
+// or, after a failure, on the same image ({"from":"same"}).
 func (s *Session) handleAgain(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		From int `json:"from"`
+		From  Source `json:"from"`
+		Index int    `json:"index"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("read the request: %w", err))
@@ -220,18 +246,26 @@ func (s *Session) handleAgain(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, errors.New("the edit is not finished"))
 		return
 	}
-	if body.From >= 0 {
-		if body.From >= len(s.results) {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("no result %d", body.From))
+	switch body.From {
+	case SourceResult:
+		if body.Index < 0 || body.Index >= len(s.results) {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("no result %d", body.Index))
 			return
 		}
-		loaded, err := images.Load(s.results[body.From])
+		loaded, err := images.Load(s.results[body.Index])
 		if err != nil || len(loaded) != 1 {
-			writeError(w, http.StatusInternalServerError, fmt.Errorf("read %s: %v", s.results[body.From], err))
+			writeError(w, http.StatusInternalServerError, fmt.Errorf("read %s: %v", s.results[body.Index], err))
 			return
 		}
 		s.cfg.Image = loaded[0]
+	case SourceOriginal:
+		s.cfg.Image = s.original
+	case SourceSame:
+	default:
+		writeError(w, http.StatusBadRequest, fmt.Errorf("unknown source %q", body.From))
+		return
 	}
+	s.source = body.From
 	s.state, s.errText, s.results = "editing", "", nil
 	s.round++
 	w.WriteHeader(http.StatusNoContent)

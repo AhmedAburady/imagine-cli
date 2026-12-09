@@ -40,19 +40,12 @@ func pngBytes(t *testing.T, w, h int, white image.Rectangle) []byte {
 	return buf.Bytes()
 }
 
-func newSession(t *testing.T) *Session {
+func testSession(t *testing.T) *Session {
 	t.Helper()
-	return &Session{
-		cfg: Config{
-			Image: images.Reference{MimeType: "image/png", Data: pngBytes(t, 600, 500, image.Rectangle{}), Path: "/x/photo.png"},
-			Spec:  &providers.MaskSpec{Model: "m", MinTiles: 256, MaxTiles: 4096, MaxRatio: 8},
-		},
-		submitted: make(chan *providers.MaskedEdit, 1),
-		cancelled: make(chan struct{}),
-		closed:    make(chan struct{}),
-		state:     "editing",
-		round:     1,
-	}
+	return newSession(Config{
+		Image: images.Reference{MimeType: "image/png", Data: pngBytes(t, 600, 500, image.Rectangle{}), Path: "/x/photo.png"},
+		Spec:  &providers.MaskSpec{Model: "m", MinTiles: 256, MaxTiles: 4096, MaxRatio: 8},
+	})
 }
 
 func submit(t *testing.T, s *Session, base []byte, masks [][]byte, prompts []string) *httptest.ResponseRecorder {
@@ -92,12 +85,12 @@ func TestSubmit(t *testing.T) {
 		{"all black", [][]byte{pngBytes(t, 600, 500, image.Rectangle{})}, []string{"x"}, http.StatusBadRequest},
 	}
 	for _, c := range cases {
-		if rec := submit(t, newSession(t), base, c.masks, c.prompts); rec.Code != c.code {
+		if rec := submit(t, testSession(t), base, c.masks, c.prompts); rec.Code != c.code {
 			t.Errorf("%s: %d %s, want %d", c.name, rec.Code, rec.Body, c.code)
 		}
 	}
 
-	s := newSession(t)
+	s := testSession(t)
 	if rec := submit(t, s, base, [][]byte{spot, spot}, []string{"a cup", "a plant"}); rec.Code != http.StatusAccepted {
 		t.Fatalf("valid edit: %d %s", rec.Code, rec.Body)
 	}
@@ -112,7 +105,7 @@ func TestSubmit(t *testing.T) {
 }
 
 func TestCancel(t *testing.T) {
-	s := newSession(t)
+	s := testSession(t)
 	rec := httptest.NewRecorder()
 	s.routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/mask/cancel", nil))
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -123,7 +116,7 @@ func TestCancel(t *testing.T) {
 }
 
 func TestStatusAndResults(t *testing.T) {
-	s := newSession(t)
+	s := testSession(t)
 	file := filepath.Join(t.TempDir(), "out.png")
 	if err := os.WriteFile(file, pngBytes(t, 4, 4, image.Rectangle{}), 0o644); err != nil {
 		t.Fatal(err)
@@ -158,10 +151,10 @@ func post(t *testing.T, s *Session, path, body string) *httptest.ResponseRecorde
 	return rec
 }
 
-// Edit again swaps in the chosen result as the next round's image.
+// Another round edits a result, the original, or the same image again.
 func TestEditAgain(t *testing.T) {
-	s := newSession(t)
-	if rec := post(t, s, "/mask/again", `{"from":0}`); rec.Code != http.StatusConflict {
+	s := testSession(t)
+	if rec := post(t, s, "/mask/again", `{"from":"result","index":0}`); rec.Code != http.StatusConflict {
 		t.Errorf("again while editing: %d, want 409", rec.Code)
 	}
 	file := filepath.Join(t.TempDir(), "edited.png")
@@ -169,30 +162,39 @@ func TestEditAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Finish([]string{file}, nil)
-	if rec := post(t, s, "/mask/again", `{"from":3}`); rec.Code != http.StatusBadRequest {
-		t.Errorf("again from a missing result: %d, want 400", rec.Code)
+	for _, body := range []string{`{"from":"result","index":3}`, `{"from":"result","index":-1}`, `{"from":"elsewhere"}`} {
+		if rec := post(t, s, "/mask/again", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("again %s: %d, want 400", body, rec.Code)
+		}
 	}
-	if rec := post(t, s, "/mask/again", `{"from":0}`); rec.Code != http.StatusNoContent {
+	if rec := post(t, s, "/mask/again", `{"from":"result","index":0}`); rec.Code != http.StatusNoContent {
 		t.Fatalf("again: %d %s", rec.Code, rec.Body)
 	}
-	if s.Round() != 2 || s.cfg.Image.Path != file || s.state != "editing" {
-		t.Errorf("after again: round %d, image %s, state %s", s.Round(), s.cfg.Image.Path, s.state)
+	if s.Round() != 2 || s.Source() != SourceResult || s.cfg.Image.Path != file || s.state != "editing" {
+		t.Errorf("after again: round %d, source %s, image %s, state %s", s.Round(), s.Source(), s.cfg.Image.Path, s.state)
 	}
-	// After a failure, -1 keeps the same image.
+
+	// After a failure, the same image again.
 	s.Finish(nil, errors.New("boom"))
-	if rec := post(t, s, "/mask/again", `{"from":-1}`); rec.Code != http.StatusNoContent || s.cfg.Image.Path != file || s.Round() != 3 {
+	if rec := post(t, s, "/mask/again", `{"from":"same"}`); rec.Code != http.StatusNoContent || s.cfg.Image.Path != file || s.Round() != 3 {
 		t.Errorf("try again: %d, image %s, round %d", rec.Code, s.cfg.Image.Path, s.Round())
+	}
+
+	// From a result back to the image the session opened on.
+	s.Finish([]string{file}, nil)
+	if rec := post(t, s, "/mask/again", `{"from":"original"}`); rec.Code != http.StatusNoContent || s.cfg.Image.Path != "/x/photo.png" || s.Source() != SourceOriginal {
+		t.Errorf("original: %d, image %s, source %s", rec.Code, s.cfg.Image.Path, s.Source())
 	}
 }
 
 func TestWaitEnds(t *testing.T) {
-	s := newSession(t)
+	s := testSession(t)
 	post(t, s, "/mask/close", "")
 	if _, err := s.Wait(context.Background()); err != ErrDone {
 		t.Errorf("after Done: %v, want ErrDone", err)
 	}
 	// A page seen once and then quiet for pageTimeout has gone away.
-	s = newSession(t)
+	s = testSession(t)
 	s.lastSeen = time.Now().Add(-pageTimeout - time.Second)
 	if _, err := s.Wait(context.Background()); err != ErrGone {
 		t.Errorf("quiet page: %v, want ErrGone", err)

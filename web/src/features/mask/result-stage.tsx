@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Columns2, ImageIcon, Sparkles } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 
 import {
   ToolPill,
@@ -39,7 +39,7 @@ export function ResultStage({
     height: fit?.height,
     visibility: fit ? ("visible" as const) : ("hidden" as const),
   };
-  const frame = "rounded-[20px] shadow-sm";
+  const frame = "rounded-2xl";
   return (
     <div
       ref={boxRef}
@@ -75,7 +75,7 @@ export function ResultStage({
             />
             <span
               aria-hidden
-              className="text-ink relative z-10 flex size-12 items-center justify-center rounded-full bg-white shadow-md group-focus-visible/comparison-handle:ring-4 group-focus-visible/comparison-handle:ring-ring/60"
+              className="text-ink relative z-10 flex size-12 items-center justify-center rounded-full bg-white group-focus-visible/comparison-handle:ring-4 group-focus-visible/comparison-handle:ring-ring/60"
             >
               <ArrowLeftRight className="size-5" strokeWidth={2.5} />
             </span>
@@ -103,7 +103,7 @@ function Label({
   return (
     <span
       className={cn(
-        "absolute top-4 rounded-full px-3 py-1.5 font-heading text-[13px] leading-4 font-bold",
+        "absolute top-4 rounded-full px-3 py-1 font-heading text-xs font-bold",
         className,
       )}
     >
@@ -120,19 +120,19 @@ export function ViewTabs({
   view: ResultView;
   onView: (view: ResultView) => void;
 }) {
-  const item = cn(toolItem, toolItemActive, "flex-none gap-1.5 [&_svg]:size-4");
+  const item = cn(toolItem, toolItemActive, "flex-none");
   return (
     <ToolPill>
       <Tabs value={view} onValueChange={(v) => onView(v as ResultView)}>
         <TabsList className="h-auto gap-1 rounded-none bg-transparent p-0">
           <TabsTrigger value="compare" className={item}>
-            <Columns2 /> Compare
+            Compare
           </TabsTrigger>
           <TabsTrigger value="before" className={item}>
-            <ImageIcon /> Before
+            Before
           </TabsTrigger>
           <TabsTrigger value="after" className={item}>
-            <Sparkles /> After
+            After
           </TabsTrigger>
         </TabsList>
       </Tabs>

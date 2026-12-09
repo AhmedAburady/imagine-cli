@@ -60,12 +60,9 @@ export function Wordmark({
   return (
     <span className={cn("flex items-center gap-3", className)}>
       <Mark
-        className={cn(
-          "dark:text-lime size-[26px] text-foreground",
-          markClassName,
-        )}
+        className={cn("dark:text-lime size-6 text-foreground", markClassName)}
       />
-      <span className="font-heading text-[22px] leading-7 font-extrabold tracking-[-0.04em]">
+      <span className="font-heading text-xl font-extrabold tracking-tight">
         imagine
       </span>
     </span>

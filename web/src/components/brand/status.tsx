@@ -22,7 +22,7 @@ export function StatusPill({
   return (
     <output
       className={cn(
-        "text-ink flex h-14 items-center gap-3 rounded-[16px] px-[18px] font-heading text-[15px] leading-[18px] font-bold shadow-sm",
+        "text-ink flex h-12 items-center gap-3 rounded-xl px-4 font-heading text-sm font-bold",
         tones[tone],
         className,
       )}

@@ -1,22 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Mark } from "@/components/brand/mark";
 import { StatusPill } from "@/components/brand/status";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
+import {
+  Sidebar,
+  SidebarInset,
+  SidebarProvider,
+} from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 import {
   cancelEdit,
   closeSession,
-  editAgain,
   fetchImage,
   fetchResult,
   fetchSession,
   fetchStatus,
   type MaskSession,
+  type RoundSource,
+  startRound,
   submitEdit,
 } from "./api";
 import { EditTools } from "./edit-tools";
-import { EditorHeader, SessionChips } from "./editor-header";
+import { EditorBrand, EditorHeader, SessionChips } from "./editor-header";
 import { fitToLimits } from "./geometry";
 import { MaskStage } from "./mask-stage";
 import {
@@ -84,11 +99,18 @@ export function MaskEditor() {
   if (session.isError || base.isError) {
     return (
       <Page>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-          <StatusPill tone="failed">The editor could not open.</StatusPill>
-          <p className="text-soft max-w-md">
-            {(session.error ?? base.error)?.message}
-          </p>
+        <div className="bg-stage flex flex-1 items-center justify-center p-6">
+          <Item variant="outline" className="rounded-lg max-w-md bg-background">
+            <ItemMedia variant="icon" className="text-destructive">
+              <CircleAlert />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>The editor could not open</ItemTitle>
+              <ItemDescription className="line-clamp-none">
+                {(session.error ?? base.error)?.message}
+              </ItemDescription>
+            </ItemContent>
+          </Item>
         </div>
       </Page>
     );
@@ -96,7 +118,7 @@ export function MaskEditor() {
   if (!session.data || !base.data) {
     return (
       <Page>
-        <div className="flex flex-1 items-center justify-center">
+        <div className="bg-stage flex flex-1 items-center justify-center">
           <Mark spinning className="text-signal size-10" />
         </div>
       </Page>
@@ -197,8 +219,8 @@ function Editor({
   // Another round: the CLI swaps in the new image, and the page reloads the
   // session, which remounts the editor on it.
   const again = useMutation({
-    mutationFn: async (from: number) => {
-      await editAgain(from);
+    mutationFn: async (source: RoundSource) => {
+      await startRound(source);
       if (run.data) onNextRound(run.data.results);
       await queryClient.invalidateQueries({ queryKey: ["mask"] });
     },
@@ -248,8 +270,102 @@ function Editor({
     setRevision((n) => n + 1);
   };
 
+  const stage =
+    phase.kind === "done" ? (
+      <ResultStage
+        view={view}
+        focus={phase.focus}
+        result={phase.results[shown]}
+        original={originalSrc(base.canvas)}
+        width={base.width}
+        height={base.height}
+      />
+    ) : (
+      <MaskStage
+        base={base.canvas}
+        regions={regions}
+        activeId={active.id}
+        tool={tool}
+        size={size}
+        showMasks={showMasks}
+        disabled={!editing}
+        revision={revision}
+        onStrokeEnd={() => touch()}
+      />
+    );
+
+  const toolbar =
+    phase.kind === "done" ? (
+      <ViewTabs view={view} onView={setView} />
+    ) : (
+      <EditTools
+        tool={tool}
+        onTool={setTool}
+        size={size}
+        maxSize={maxBrush}
+        onSize={setSize}
+        canUndo={can.undo}
+        canRedo={can.redo}
+        onUndo={() => {
+          active.layer.undo();
+          touch();
+        }}
+        onRedo={() => {
+          active.layer.redo();
+          touch();
+        }}
+        showMasks={showMasks}
+        onShowMasks={setShowMasks}
+        disabled={!editing}
+      />
+    );
+
+  const sidebar =
+    phase.kind === "done" ? (
+      <ResultPanel
+        round={session.round}
+        results={phase.results}
+        seconds={phase.seconds}
+        regions={regions}
+        history={history}
+        shown={shown}
+        onShow={setShown}
+        finished={finished}
+        busy={again.isPending}
+        onEdit={(index) => again.mutate({ from: "result", index })}
+        onEditOriginal={() => again.mutate({ from: "original" })}
+        onDone={() => void closeSession().then(() => setFinished(true))}
+      />
+    ) : (
+      <RegionsPanel
+        base={base}
+        regions={regions}
+        activeId={active.id}
+        painted={painted}
+        maxRegions={session.maxRegions}
+        phase={phase}
+        busy={again.isPending}
+        onSelect={select}
+        onPrompt={(id, prompt) =>
+          setRegions((rs) =>
+            rs.map((r) => (r.id === id ? { ...r, prompt } : r)),
+          )
+        }
+        onClear={(r) => {
+          r.layer.clear();
+          touch(r.layer);
+        }}
+        onRemove={removeRegion}
+        onAdd={addRegion}
+        onCancel={() => void cancelEdit().then(() => setCancelled(true))}
+        onGenerate={() => run.mutate()}
+        onTryAgain={() => again.mutate({ from: "same" })}
+      />
+    );
+
   return (
     <Page
+      sidebar={sidebar}
       chips={
         <SessionChips
           modelName={session.modelName}
@@ -258,128 +374,53 @@ function Editor({
         />
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section className="bg-stage relative flex min-h-0 min-w-0 flex-1 flex-col p-6 pb-[100px]">
-          {phase.kind === "done" ? (
-            <ResultStage
-              view={view}
-              focus={phase.focus}
-              result={phase.results[shown]}
-              original={originalSrc(base.canvas)}
-              width={base.width}
-              height={base.height}
-            />
-          ) : (
-            <MaskStage
-              base={base.canvas}
-              regions={regions}
-              activeId={active.id}
-              tool={tool}
-              size={size}
-              showMasks={showMasks}
-              disabled={!editing}
-              revision={revision}
-              onStrokeEnd={() => touch()}
-            />
-          )}
-
-          <div className="absolute bottom-7 left-1/2 -translate-x-1/2">
-            {phase.kind === "done" ? (
-              <ViewTabs view={view} onView={setView} />
-            ) : (
-              <EditTools
-                tool={tool}
-                onTool={setTool}
-                size={size}
-                maxSize={maxBrush}
-                onSize={setSize}
-                canUndo={can.undo}
-                canRedo={can.redo}
-                onUndo={() => {
-                  active.layer.undo();
-                  touch();
-                }}
-                onRedo={() => {
-                  active.layer.redo();
-                  touch();
-                }}
-                showMasks={showMasks}
-                onShowMasks={setShowMasks}
-                disabled={!editing}
-              />
-            )}
+      <section className="bg-stage relative flex min-h-0 min-w-0 flex-1 flex-col p-6 pb-24">
+        {stage}
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2">
+          {toolbar}
+        </div>
+        {phase.kind === "running" && (
+          <div className="bg-stage/60 absolute inset-0 flex items-center justify-center backdrop-blur-sm">
+            <StatusPill tone="working">
+              {regions.length > 1
+                ? `Editing ${regions.length} regions, in order…`
+                : "Editing the masked area…"}
+            </StatusPill>
           </div>
-
-          {phase.kind === "running" && (
-            <div className="bg-stage/60 absolute inset-0 flex items-center justify-center backdrop-blur-sm">
-              <StatusPill tone="working">
-                {regions.length > 1
-                  ? `Editing ${regions.length} regions, in order…`
-                  : "Editing the masked area…"}
-              </StatusPill>
-            </div>
-          )}
-        </section>
-
-        <aside className="flex w-full shrink-0 flex-col border-t border-border bg-background lg:w-[380px] lg:border-t-0 lg:border-l">
-          {phase.kind === "done" ? (
-            <ResultPanel
-              round={session.round}
-              results={phase.results}
-              seconds={phase.seconds}
-              regions={regions}
-              history={history}
-              shown={shown}
-              onShow={setShown}
-              finished={finished}
-              busy={again.isPending}
-              onDone={() => void closeSession().then(() => setFinished(true))}
-              onAgain={() => again.mutate(shown)}
-            />
-          ) : (
-            <RegionsPanel
-              base={base}
-              regions={regions}
-              activeId={active.id}
-              painted={painted}
-              maxRegions={session.maxRegions}
-              phase={phase}
-              busy={again.isPending}
-              onSelect={select}
-              onPrompt={(id, prompt) =>
-                setRegions((rs) =>
-                  rs.map((r) => (r.id === id ? { ...r, prompt } : r)),
-                )
-              }
-              onClear={(r) => {
-                r.layer.clear();
-                touch(r.layer);
-              }}
-              onRemove={removeRegion}
-              onAdd={addRegion}
-              onCancel={() => void cancelEdit().then(() => setCancelled(true))}
-              onGenerate={() => run.mutate()}
-              onTryAgain={() => again.mutate(-1)}
-            />
-          )}
-        </aside>
-      </div>
+        )}
+      </section>
     </Page>
   );
 }
 
+// Page is the editor's frame: the sidebar on the left, the stage beside it.
+// The tooltip provider sits here, not in the root: the editor is the only
+// page with tooltips, and this keeps their code out of the entry chunk.
 function Page({
+  sidebar,
   chips,
   children,
 }: {
+  sidebar?: React.ReactNode;
   chips?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-svh flex-col bg-background text-foreground">
-      <EditorHeader>{chips}</EditorHeader>
-      {children}
-    </div>
+    <TooltipProvider>
+      <SidebarProvider
+        className="h-svh"
+        style={{ "--sidebar-width": "22rem" } as React.CSSProperties}
+      >
+        <Sidebar>
+          <EditorBrand />
+          {sidebar}
+        </Sidebar>
+        <SidebarInset className="min-h-0 min-w-0">
+          <EditorHeader>{chips}</EditorHeader>
+          {children}
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }
 

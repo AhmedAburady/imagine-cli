@@ -1,7 +1,33 @@
-import { Eraser, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import {
+  Ban,
+  Brush,
+  CircleAlert,
+  Eraser,
+  Info,
+  PenLine,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 
 import { Button } from "@/components/brand/button";
-import { StatusPill } from "@/components/brand/status";
+import { Button as IconButton } from "@/components/ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+} from "@/components/ui/sidebar";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -30,93 +56,136 @@ interface RegionsPanelProps {
   onTryAgain: () => void;
 }
 
-// RegionsPanel is the side panel while painting: one card per region, in
-// its colour, with what to paint there, then the actions.
+// RegionsPanel is the sidebar while painting: one card per region, with
+// what to paint there, notes on how the edit runs, then the actions.
 export function RegionsPanel(p: RegionsPanelProps) {
   const editing = p.phase.kind === "editing";
   const missing = p.regions.find((r) => !p.painted[r.id] || !r.prompt.trim());
+  const missingAt = missing ? p.regions.indexOf(missing) + 1 : 0;
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="font-heading text-lg leading-6 font-extrabold tracking-[-0.02em]">
-            Regions
-          </h2>
-          <Button
-            variant="neutral"
-            size="sm"
-            disabled={!editing || p.regions.length >= p.maxRegions}
-            onClick={p.onAdd}
-          >
-            <Plus /> Add region
-          </Button>
-        </div>
-
-        {p.regions.map((r, i) => (
-          <RegionCard
-            key={r.id}
-            index={i}
-            region={r}
-            active={r.id === p.activeId}
-            painted={!!p.painted[r.id]}
-            removable={p.regions.length > 1}
-            disabled={!editing}
-            onSelect={() => p.onSelect(r.id)}
-            onPrompt={(prompt) => p.onPrompt(r.id, prompt)}
-            onClear={() => p.onClear(r)}
-            onRemove={() => p.onRemove(r.id)}
-          />
-        ))}
-
-        {p.regions.length > 1 && (
-          <p className="text-sm text-muted-foreground">
-            Google takes one mask per edit, so the regions run one after
-            another, each on the previous result: {p.regions.length} calls.
-          </p>
-        )}
-        {p.base.scaled && (
-          <p className="text-sm text-muted-foreground">
-            The image is {p.base.original.width}×{p.base.original.height}; the
-            edit runs at {p.base.width}×{p.base.height}, the largest a mask edit
-            takes. Upscale the result afterwards with{" "}
-            <code className="font-mono text-foreground">imagine upscale</code>.
-          </p>
-        )}
-      </div>
-
-      <footer className="flex flex-col gap-3 p-6 pt-0">
-        {p.phase.kind === "failed" && (
-          <div className="flex flex-col gap-3">
-            <StatusPill tone="failed">The edit failed.</StatusPill>
-            <p className="text-soft text-sm">{p.phase.error}</p>
-            <Button
-              variant="neutral"
-              size="sm"
-              className="self-start"
-              disabled={p.busy}
-              onClick={p.onTryAgain}
+      <SidebarContent className="px-2">
+        <SidebarGroup>
+          <SidebarGroupLabel>Regions</SidebarGroupLabel>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <SidebarGroupAction
+                  aria-label="Add region"
+                  disabled={!editing || p.regions.length >= p.maxRegions}
+                  onClick={p.onAdd}
+                />
+              }
             >
-              <RotateCcw /> Try again
-            </Button>
-          </div>
+              <Plus />
+            </TooltipTrigger>
+            <TooltipContent>Add region</TooltipContent>
+          </Tooltip>
+          <SidebarGroupContent className="flex flex-col gap-2">
+            {p.regions.map((r, i) => (
+              <RegionCard
+                key={r.id}
+                index={i}
+                region={r}
+                active={r.id === p.activeId}
+                painted={!!p.painted[r.id]}
+                removable={p.regions.length > 1}
+                disabled={!editing}
+                onSelect={() => p.onSelect(r.id)}
+                onPrompt={(prompt) => p.onPrompt(r.id, prompt)}
+                onClear={() => p.onClear(r)}
+                onRemove={() => p.onRemove(r.id)}
+              />
+            ))}
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {(p.regions.length > 1 || p.base.scaled) && (
+          <SidebarGroup>
+            <SidebarGroupLabel>How it runs</SidebarGroupLabel>
+            <SidebarGroupContent className="flex flex-col gap-2">
+              {p.regions.length > 1 && (
+                <Note>
+                  Google takes one mask per edit, so the regions run in order,
+                  each on the last result: {p.regions.length} calls.
+                </Note>
+              )}
+              {p.base.scaled && (
+                <Note>
+                  The edit runs at {p.base.width} × {p.base.height}, the largest
+                  a mask edit takes, not the image's {p.base.original.width} ×{" "}
+                  {p.base.original.height}. Upscale the result with{" "}
+                  <code className="font-mono text-foreground">
+                    imagine upscale
+                  </code>
+                  .
+                </Note>
+              )}
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+      </SidebarContent>
+
+      <SidebarFooter className="gap-2 p-4">
+        {p.phase.kind === "failed" && (
+          <Item
+            variant="outline"
+            size="sm"
+            className="rounded-lg border-destructive/40"
+          >
+            <ItemMedia variant="icon" className="text-destructive">
+              <CircleAlert />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>The edit failed</ItemTitle>
+              <ItemDescription className="line-clamp-4">
+                {p.phase.error}
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Button
+                variant="subtle"
+                size="sm"
+                disabled={p.busy}
+                onClick={p.onTryAgain}
+              >
+                <RotateCcw /> Try again
+              </Button>
+            </ItemActions>
+          </Item>
         )}
         {p.phase.kind === "cancelled" ? (
-          <p className="text-signal font-heading font-bold">
-            Cancelled. Nothing was sent; you can close this tab.
-          </p>
+          <Item className="rounded-lg" variant="muted" size="sm">
+            <ItemMedia variant="icon">
+              <Ban />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>Cancelled</ItemTitle>
+              <ItemDescription>
+                Nothing was sent. You can close this tab.
+              </ItemDescription>
+            </ItemContent>
+          </Item>
         ) : (
           <>
             {editing && missing && (
-              <p className="text-sm text-muted-foreground">
-                {p.painted[missing.id]
-                  ? `Describe what to paint in region ${p.regions.indexOf(missing) + 1}.`
-                  : `Paint region ${p.regions.indexOf(missing) + 1} on the image.`}
-              </p>
+              <Item className="rounded-lg" variant="muted" size="xs">
+                <ItemMedia variant="icon">
+                  {p.painted[missing.id] ? <PenLine /> : <Brush />}
+                </ItemMedia>
+                <ItemContent>
+                  <ItemDescription>
+                    {p.painted[missing.id]
+                      ? `Describe what to paint in region ${missingAt}.`
+                      : `Paint region ${missingAt} on the image.`}
+                  </ItemDescription>
+                </ItemContent>
+              </Item>
             )}
-            <div className="flex gap-2.5">
+            <div className="flex gap-2">
               <Button
-                variant="neutral"
-                size="md"
+                variant="subtle"
+                size="lg"
                 className="flex-1"
                 disabled={!editing}
                 onClick={p.onCancel}
@@ -124,21 +193,38 @@ export function RegionsPanel(p: RegionsPanelProps) {
                 Cancel
               </Button>
               <Button
-                size="md"
-                className="flex-[2]"
+                size="lg"
+                className="flex-2"
                 disabled={!editing || !!missing}
                 onClick={p.onGenerate}
               >
-                <Sparkles /> Generate
+                Generate
               </Button>
             </div>
           </>
         )}
-      </footer>
+      </SidebarFooter>
     </>
   );
 }
 
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <Item variant="muted" size="xs" className="rounded-lg items-start">
+      <ItemMedia variant="icon">
+        <Info />
+      </ItemMedia>
+      <ItemContent>
+        <ItemDescription className="line-clamp-none">
+          {children}
+        </ItemDescription>
+      </ItemContent>
+    </Item>
+  );
+}
+
+// RegionCard is one region: its colour, whether it is painted, and its
+// prompt. The active one, which the brush paints, is outlined in its colour.
 function RegionCard({
   index,
   region,
@@ -163,29 +249,33 @@ function RegionCard({
   onRemove: () => void;
 }) {
   return (
-    <div
+    <Item
+      variant="outline"
+      size="sm"
       className={cn(
-        "flex flex-col gap-2.5 rounded-[16px] p-3.5 transition-shadow",
-        active && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+        "rounded-lg flex-col items-stretch gap-2 bg-background",
+        active && "border-(--region) ring-1 ring-(--region)",
       )}
-      style={{ background: region.color, color: region.ink }}
+      style={{ "--region": region.color } as React.CSSProperties}
     >
       <div className="flex items-center gap-2">
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-center gap-2 text-left font-heading text-sm leading-[18px] font-bold"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
           aria-pressed={active}
           disabled={disabled}
           onClick={onSelect}
         >
           <span
             aria-hidden
-            className="size-3 shrink-0 rounded-[4px] bg-current"
+            className="size-3 shrink-0 rounded-sm bg-(--region)"
           />
-          Region {index + 1}
-          {!painted && (
-            <span className="font-semibold opacity-60">· not painted</span>
-          )}
+          <span className="font-heading text-sm font-bold">
+            Region {index + 1}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {painted ? "painted" : "not painted"}
+          </span>
         </button>
         <CardAction
           label="Clear the mask"
@@ -209,12 +299,12 @@ function RegionCard({
         placeholder="What to paint here, e.g. a knitted lime beanie"
         aria-label={`Prompt for region ${index + 1}`}
         disabled={disabled}
-        rows={2}
+        rows={3}
         onFocus={onSelect}
         onChange={(e) => onPrompt(e.target.value)}
-        className="min-h-0 resize-none rounded-none border-0 bg-transparent p-0 font-sans text-[15px] leading-[22px] text-inherit shadow-none placeholder:text-current placeholder:opacity-55 focus-visible:ring-0 disabled:opacity-70 dark:bg-transparent"
+        className="min-h-0 resize-none rounded-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 disabled:bg-transparent dark:bg-transparent dark:disabled:bg-transparent"
       />
-    </div>
+    </Item>
   );
 }
 
@@ -227,10 +317,10 @@ function CardAction({
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
             aria-label={label}
-            className="flex size-7 items-center justify-center rounded-[8px] hover:bg-black/10 disabled:opacity-35 [&_svg]:size-4"
             {...props}
           />
         }

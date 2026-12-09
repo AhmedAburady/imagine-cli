@@ -105,7 +105,7 @@ export function MaskStage({
           height={base.height}
           aria-label="Image with the painted mask regions"
           data-revision={revision}
-          className="block touch-none rounded-[20px] shadow-sm select-none"
+          className="block touch-none rounded-2xl select-none"
           style={{
             cursor: disabled ? "default" : "none",
             width: fit?.width,

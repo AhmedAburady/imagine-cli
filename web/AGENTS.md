@@ -11,7 +11,7 @@ Same stack as create-at3ch-app: Bun, Vite+ (`vp`), TypeScript 7, Tailwind v4, sh
 | `src/routes/` | File-based routes. `/mask` is the `--mask` editor; `/` explains that pages open from the CLI. `src/routeTree.gen.ts` is generated: never edit it. |
 | `src/features/<name>/` | One folder per page's feature: its API calls, logic and components. |
 | `src/components/ui/` | shadcn components (preset `b1VlIugq`, base-luma). Add with `bunx --bun shadcn@latest add <name>`; never hand-edit, so `add --overwrite` and `shadcn apply` stay safe. |
-| `src/components/brand/` | The brand over them: `Button` (primary, secondary, neutral, danger, outline, ghost), `Chip`, `StatusPill`, `ToolPill`, `Mark`/`Wordmark`. Use these in pages, not the ui ones directly, where a brand version exists. |
+| `src/components/brand/` | The brand over them: `Button` (primary, secondary, neutral, subtle, danger, ghost: colour and type only, the preset's shape and sizes), `Chip`, `StatusPill`, `ToolPill`, `Mark`/`Wordmark`. Use these in pages, not the ui ones directly, where a brand version exists. |
 | `src/app.css` | The stylesheet entry: imports the preset's `styles.css`, then `brand.css`, so Tailwind compiles both as one. |
 | `src/styles.css` | The preset's tokens. Owned by `shadcn apply`; don't edit. |
 | `src/brand.css` | The brand: fonts, palette (`violet`, `lime`, `pink`, `green`, `ink`), theme roles (`stage`, `raised`, `contrast`, `signal`, `soft`) for light and dark, and the few `data-slot` part styles no className reaches. |
@@ -25,6 +25,8 @@ Same stack as create-at3ch-app: Bun, Vite+ (`vp`), TypeScript 7, Tailwind v4, sh
 ## Conventions
 
 - The brand starts from the Paper file "imagine-cli" (Brand page): dark is the Paper system, light is derived from it. Lime is a fill (ink text on it), never text on light; accent text uses `text-signal`, lime on dark and violet on light. Use theme roles (`bg-stage`, `bg-raised`, `bg-contrast`) instead of hard-coded greys.
+- The preset owns shape and spacing: keep its radius scale and component sizes, and use Tailwind's spacing and type scales rather than pixel values. Tall cards take `rounded-lg`, not the pill radii. The brand is flat: `brand.css` unsets the shadow scales, so add no shadows.
+- The preset's `styles.css` imports Figtree, which the brand replaces; `vite.config.ts` aliases that import to an empty sheet so the font doesn't ship.
 - Restyle a vendored component through its `className` (cn resolves conflicts in the caller's favour; repeat any `dark:` variant the component sets), or a brand wrapper; fall back to a scoped `data-slot` rule in `brand.css` only for parts with no className.
 
 - Finish with `bun run check` and `bun run test` passing, then `bun run build` and commit `internal/webui/dist`: the release workflow fails when the committed build is stale.

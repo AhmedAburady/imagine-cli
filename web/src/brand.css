@@ -33,20 +33,19 @@
   --color-raised: var(--raised); /* floating tool pills, file rows */
   --color-raised-foreground: var(--raised-foreground);
   --color-raised-line: var(--raised-line);
+  --color-raised-hover: var(--raised-hover);
+  --color-raised-divider: var(--raised-divider);
+  --color-raised-key: var(--raised-key);
+  --color-raised-track: var(--raised-track);
   --color-contrast: var(--contrast); /* the neutral button */
   --color-contrast-foreground: var(--contrast-foreground);
   --color-signal: var(
     --signal
   ); /* accent text: lime on dark, violet on light */
   --color-soft: var(--soft); /* body copy, one step below foreground */
-
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 24px;
 }
 
 :root {
-  --radius: 14px;
   --background: #ffffff;
   --foreground: #0a0a0a;
   --card: #ffffff;
@@ -67,10 +66,25 @@
   --input: #dddddd;
   --ring: #8b2cff;
 
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-primary: #8b2cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2f2f2;
+  --sidebar-accent-foreground: #0a0a0a;
+  --sidebar-border: #e6e6e6;
+  --sidebar-ring: #8b2cff;
+
   --stage: #f2f2f2;
-  --raised: #ffffff;
-  --raised-foreground: #0a0a0a;
-  --raised-line: #e2e2e2;
+  /* Raised parts invert against the stage in both themes: ink here, white
+     in dark. The brand draws no shadows, so the fill alone has to lift them. */
+  --raised: #0a0a0a;
+  --raised-foreground: #ffffff;
+  --raised-line: transparent;
+  --raised-hover: #262626;
+  --raised-divider: #333333;
+  --raised-key: rgb(255 255 255 / 0.14);
+  --raised-track: #3a3a3a;
   --contrast: #0a0a0a;
   --contrast-foreground: #ffffff;
   --signal: #8b2cff;
@@ -97,14 +111,36 @@
   --input: #2a2a2a;
   --ring: #dfff2e;
 
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #dfff2e;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1e1e1e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e1e1e;
+  --sidebar-ring: #dfff2e;
+
   --stage: #111111;
   --raised: #ffffff;
   --raised-foreground: #0a0a0a;
   --raised-line: transparent;
+  --raised-hover: #f0f0f0;
+  --raised-divider: #dddddd;
+  --raised-key: rgb(0 0 0 / 0.08);
+  --raised-track: #333333;
   --contrast: #ffffff;
   --contrast-foreground: #0a0a0a;
   --signal: #dfff2e;
   --soft: #e6e6e6;
+}
+
+/* The brand is flat: solid fills, no shadows. Unsetting the scales drops
+   every shadow utility, the vendored components' included. */
+@theme {
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
 }
 
 body {
@@ -123,7 +159,7 @@ body {
    black thumb, which the Slider's parts take no className for. */
 [data-brand="tool-pill"] [data-slot="slider-track"] {
   height: 4px;
-  background: #333333;
+  background: var(--raised-track);
 }
 [data-brand="tool-pill"] [data-slot="slider-range"] {
   background: var(--color-violet);
@@ -131,6 +167,5 @@ body {
 [data-brand="tool-pill"] [data-slot="slider-thumb"] {
   width: 14px;
   height: 14px;
-  background: var(--color-ink);
-  box-shadow: none;
+  background: var(--raised-foreground);
 }

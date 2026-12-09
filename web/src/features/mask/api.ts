@@ -47,8 +47,13 @@ export async function submitEdit(
 
 export const cancelEdit = () => post("/mask/cancel");
 
-// editAgain starts another round on result `from` of the last one, or on
-// the same image after a failure (from = -1).
-export const editAgain = (from: number) =>
-  post("/mask/again", JSON.stringify({ from }));
+// RoundSource is what another round edits: a result of the last round, the
+// image the session opened on, or, after a failure, the same image again.
+export type RoundSource =
+  | { from: "result"; index: number }
+  | { from: "original" }
+  | { from: "same" };
+
+export const startRound = (source: RoundSource) =>
+  post("/mask/again", JSON.stringify(source));
 export const closeSession = () => post("/mask/close");

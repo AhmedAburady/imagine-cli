@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -12,6 +14,7 @@ const ignorePatterns = [
   ".tanstack/**",
   "src/routeTree.gen.ts",
   "src/components/ui/**",
+  "src/hooks/use-mobile.ts",
   "**/*.md",
 ];
 
@@ -35,7 +38,21 @@ const config = defineConfig({
     forwardConsole: false,
     proxy: { "/api": "http://127.0.0.1:5174" },
   },
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    // The preset's styles.css imports its Figtree font, which brand.css
+    // replaces. Pointing the import at an empty sheet keeps 30 kB of unused
+    // font out of the binary while styles.css stays exactly as the preset
+    // writes it.
+    alias: [
+      {
+        find: /^@fontsource-variable\/figtree$/,
+        replacement: fileURLToPath(
+          new URL("./src/stubs/empty.css", import.meta.url),
+        ),
+      },
+    ],
+  },
   // The React Compiler runs natively through oxc-transform-react, not Babel.
   plugins: lazyPlugins(() => [
     devtools(),

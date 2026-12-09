@@ -29,8 +29,8 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex h-9 min-w-0 items-center gap-2 rounded-full pl-3.5 font-heading text-sm leading-[18px] font-bold tracking-[-0.01em] whitespace-nowrap",
-        tag ? "pr-[5px]" : "pr-3.5",
+        "inline-flex h-8 min-w-0 items-center gap-2 rounded-full pl-3 font-heading text-sm font-bold whitespace-nowrap",
+        tag ? "pr-1" : "pr-3",
         tones[tone].chip,
         className,
       )}
@@ -39,7 +39,7 @@ export function Chip({
       {tag && (
         <span
           className={cn(
-            "flex h-[26px] items-center rounded-full px-2.5 text-xs leading-4",
+            "flex h-6 items-center rounded-full px-2 text-xs",
             tones[tone].tag,
           )}
         >

@@ -1,22 +1,32 @@
 import { Chip } from "@/components/brand/chip";
 import { Wordmark } from "@/components/brand/mark";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Separator } from "@/components/ui/separator";
+import { SidebarHeader, SidebarTrigger } from "@/components/ui/sidebar";
 
-// EditorHeader is the bar over every mask page: where you are on the left,
-// what you are editing on the right.
+// The two halves of the bar across the top: the sidebar's own header holds
+// the wordmark, and the stage's says what is being edited. Both are h-16
+// with a bottom border, so they read as one bar.
+export function EditorBrand() {
+  return (
+    <SidebarHeader className="h-16 flex-row items-center border-b px-4">
+      <Wordmark />
+    </SidebarHeader>
+  );
+}
+
 export function EditorHeader({ children }: { children?: React.ReactNode }) {
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-6">
-      <div className="flex min-w-0 items-center gap-3">
-        <Wordmark />
-        <span aria-hidden className="font-heading font-semibold text-[#555555]">
-          /
-        </span>
-        <span className="truncate font-heading font-semibold text-muted-foreground">
-          Mask editor
-        </span>
-      </div>
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
+      <SidebarTrigger />
+      <Separator
+        orientation="vertical"
+        className="mx-2 data-vertical:h-4 data-vertical:self-center"
+      />
+      <h1 className="truncate font-heading text-sm font-semibold">
+        Mask editor
+      </h1>
+      <div className="ml-auto flex min-w-0 items-center gap-2">
         {children}
         <ModeToggle />
       </div>

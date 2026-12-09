@@ -1,13 +1,18 @@
 // The Go server that opened this page answers /api, and only for the
 // session token it put in the URL fragment. The fragment never reaches a
-// server or a Referer; it is read once and cleared from the address bar.
+// server or a Referer; it is read once and cleared from the address bar,
+// and kept in sessionStorage so a reload still has it. That storage is per
+// tab and per origin, and each session serves on its own port, so the
+// token goes away with the tab and no other session sees it.
 
+const storageKey = "imagine-token";
 let token = "";
 
 if (typeof window !== "undefined") {
   const params = new URLSearchParams(window.location.hash.slice(1));
-  token = params.get("token") ?? "";
-  if (token) {
+  token = params.get("token") ?? sessionStorage.getItem(storageKey) ?? "";
+  if (params.has("token")) {
+    sessionStorage.setItem(storageKey, token);
     history.replaceState(
       history.state,
       "",
