@@ -7,9 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
 
 	"github.com/AhmedAburady/imagine-cli/config"
@@ -78,12 +78,12 @@ func runProvidersShow(cmd *cobra.Command, _ []string) error {
 	visionDefault := cfg.VisionDefaultProvider
 
 	out := cmd.OutOrStdout()
-	fmt.Fprintln(out)
-	fmt.Fprintln(out, titleStyle.Render("PROVIDERS"))
-	fmt.Fprintln(out)
+	lipgloss.Fprintln(out)
+	lipgloss.Fprintln(out, titleStyle.Render("PROVIDERS"))
+	lipgloss.Fprintln(out)
 
 	if len(cfg.Providers) == 0 {
-		fmt.Fprintf(out, "  %s\n\n", dimStyle.Render("No providers configured. Edit "+config.DefaultConfigPath()))
+		lipgloss.Fprintf(out, "  %s\n\n", dimStyle.Render("No providers configured. Edit "+config.DefaultConfigPath()))
 		return nil
 	}
 
@@ -147,12 +147,12 @@ func runProvidersShow(cmd *cobra.Command, _ []string) error {
 			row.WriteString("   ")
 			row.WriteString(caps)
 		}
-		fmt.Fprintln(out, row.String())
+		lipgloss.Fprintln(out, row.String())
 	}
 
-	fmt.Fprintln(out)
+	lipgloss.Fprintln(out)
 	footer := fmt.Sprintf("%d configured  ·  %s", len(names), config.DefaultConfigPath())
-	fmt.Fprintf(out, "  %s\n\n", dimStyle.Render(footer))
+	lipgloss.Fprintf(out, "  %s\n\n", dimStyle.Render(footer))
 	return nil
 }
 
@@ -240,7 +240,7 @@ func newProvidersSelectCmd() *cobra.Command {
 				}
 				return noProvidersError()
 			case 1:
-				fmt.Fprintf(cmd.OutOrStdout(),
+				lipgloss.Fprintf(cmd.OutOrStdout(),
 					"  %s  Only one %s-eligible provider available (%s). Nothing to pick.\n",
 					bulletDim, kind, boldStyle.Render(choices[0]))
 				return nil
@@ -266,11 +266,11 @@ func newProvidersSelectCmd() *cobra.Command {
 			form := huh.NewForm(huh.NewGroup(sel)).
 				WithKeyMap(km).
 				WithShowHelp(true).
-				WithTheme(huh.ThemeCharm())
+				WithTheme(huh.ThemeFunc(huh.ThemeCharm))
 
 			if err := form.Run(); err != nil {
 				if errors.Is(err, huh.ErrUserAborted) {
-					fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", bulletDim, dimStyle.Render("cancelled"))
+					lipgloss.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", bulletDim, dimStyle.Render("cancelled"))
 					return nil
 				}
 				return err
@@ -291,28 +291,28 @@ func newProvidersSelectCmd() *cobra.Command {
 func applyDefault(cmd *cobra.Command, cfg *config.Config, name string) error {
 	out := cmd.OutOrStdout()
 	if cfg.DefaultProvider == name {
-		fmt.Fprintf(out, "  %s  default_provider is already %s\n", bulletDim, boldStyle.Render(name))
+		lipgloss.Fprintf(out, "  %s  default_provider is already %s\n", bulletDim, boldStyle.Render(name))
 		return nil
 	}
 	cfg.DefaultProvider = name
 	if err := saveOrExplain(cfg); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "  %s  default_provider set to %s\n", successStyle.Render("✓"), boldStyle.Render(name))
+	lipgloss.Fprintf(out, "  %s  default_provider set to %s\n", successStyle.Render("✓"), boldStyle.Render(name))
 	return nil
 }
 
 func applyVisionDefault(cmd *cobra.Command, cfg *config.Config, name string) error {
 	out := cmd.OutOrStdout()
 	if cfg.VisionDefaultProvider == name {
-		fmt.Fprintf(out, "  %s  vision_default_provider is already %s\n", bulletDim, boldStyle.Render(name))
+		lipgloss.Fprintf(out, "  %s  vision_default_provider is already %s\n", bulletDim, boldStyle.Render(name))
 		return nil
 	}
 	cfg.VisionDefaultProvider = name
 	if err := saveOrExplain(cfg); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "  %s  vision_default_provider set to %s\n", successStyle.Render("✓"), boldStyle.Render(name))
+	lipgloss.Fprintf(out, "  %s  vision_default_provider set to %s\n", successStyle.Render("✓"), boldStyle.Render(name))
 	return nil
 }
 

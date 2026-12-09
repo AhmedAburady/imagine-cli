@@ -7,8 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/huh"
+	"charm.land/bubbles/v2/key"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 
@@ -180,7 +181,7 @@ func runMultiAuthAdd(cmd *cobra.Command, name string, bundle providers.Bundle, a
 	method, err := selectAuthMethod(cmd, bundle, args)
 	if err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
-			fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", bulletDim, dimStyle.Render("cancelled"))
+			lipgloss.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", bulletDim, dimStyle.Render("cancelled"))
 			return nil
 		}
 		return err
@@ -268,7 +269,7 @@ func chooseAuthMethod(methods []providers.AuthMethod) (providers.AuthMethod, err
 	var picked string
 	form := huh.NewForm(huh.NewGroup(
 		huh.NewSelect[string]().Title("How do you want to authenticate?").Options(opts...).Value(&picked),
-	)).WithTheme(huh.ThemeCharm())
+	)).WithTheme(huh.ThemeFunc(huh.ThemeCharm))
 	if err := form.Run(); err != nil {
 		return providers.AuthMethod{}, err
 	}
@@ -304,7 +305,7 @@ func collectFields(cmd *cobra.Command, fields []providers.ConfigField) (map[stri
 		}
 		if err := wizardFill(fields, collected); err != nil {
 			if errors.Is(err, huh.ErrUserAborted) {
-				fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", bulletDim, dimStyle.Render("cancelled"))
+				lipgloss.Fprintf(cmd.OutOrStdout(), "  %s  %s\n", bulletDim, dimStyle.Render("cancelled"))
 				return nil, nil
 			}
 			return nil, err
@@ -343,9 +344,9 @@ func persistAndReport(cmd *cobra.Command, name string, fields map[string]string)
 		return fmt.Errorf("save config: %w", err)
 	}
 	out := cmd.OutOrStdout()
-	fmt.Fprintf(out, "\n  %s  %s added to %s\n",
+	lipgloss.Fprintf(out, "\n  %s  %s added to %s\n",
 		successStyle.Render("✓"), boldStyle.Render(name), dimStyle.Render(config.DefaultConfigPath()))
-	fmt.Fprintf(out, "  %s  %s\n\n",
+	lipgloss.Fprintf(out, "  %s  %s\n\n",
 		bulletDim, dimStyle.Render(fmt.Sprintf("run `imagine providers use %s` to make it the default", name)))
 	return nil
 }
@@ -395,7 +396,7 @@ func wizardFill(schema []providers.ConfigField, collected map[string]string) err
 	form := huh.NewForm(huh.NewGroup(inputs...)).
 		WithKeyMap(km).
 		WithShowHelp(true).
-		WithTheme(huh.ThemeCharm())
+		WithTheme(huh.ThemeFunc(huh.ThemeCharm))
 
 	if err := form.Run(); err != nil {
 		return err

@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/table"
 	"github.com/briandowns/spinner"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/lipgloss/table"
 
 	"github.com/AhmedAburady/imagine-cli/api"
 	"github.com/AhmedAburady/imagine-cli/providers"
@@ -92,7 +92,7 @@ func warnMetadataSkips(results []EntryResult) {
 		return
 	}
 	tag := lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true).Render("[WARNING]")
-	fmt.Printf("\n %s --embed-metadata supports PNG only; not embedded for: %s\n", tag, strings.Join(skipped, ", "))
+	lipgloss.Printf("\n %s --embed-metadata supports PNG only; not embedded for: %s\n", tag, strings.Join(skipped, ", "))
 }
 
 // --- Summary table (marina-style lipgloss) ----------------------------------
@@ -197,7 +197,7 @@ func printSummary(results []EntryResult, elapsed time.Duration) int {
 		t.Row(r.entry, r.provider, r.model, r.images, r.elapsed, r.status)
 	}
 
-	fmt.Println(t.String())
+	lipgloss.Println(t.String())
 
 	// Per-image failure detail goes below the table — the table tells
 	// you which entry failed; this tells you why, without bloating the

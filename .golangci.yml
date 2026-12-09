@@ -9,3 +9,8 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
+        - charm.land/lipgloss/v2.Fprint
+        - charm.land/lipgloss/v2.Fprintf
+        - charm.land/lipgloss/v2.Fprintln
+        - charm.land/lipgloss/v2.Printf
+        - charm.land/lipgloss/v2.Println
