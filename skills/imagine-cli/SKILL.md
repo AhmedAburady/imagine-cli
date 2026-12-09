@@ -51,10 +51,12 @@ OpenAI can also bill a ChatGPT plan instead of an API key: the user runs `imagin
 Values to offer when asking (rule 2). A flag the active provider doesn't have is an error.
 
 **Gemini and Vertex** (details: [references/gemini.md](references/gemini.md))
-- `-m pro` (default) / `flash` (Nano Banana 2.1) / `flash-lite`
-- `-s 1K` (default) / `2K` / `4K`; `flash-lite` is 1K only
+- `-m nb3` (default, Nano Banana 3) / `flash` (Nano Banana 2.1) / `pro` / `flash-lite`
+- `-s 1K` (default) / `2K` / `4K` / `8K`; `8K` is `nb3` only, `flash-lite` is 1K only
 - `-a` aspect ratio: `1:1 1:4 1:8 2:3 3:2 3:4 4:1 4:3 4:5 5:4 8:1 9:16 16:9 21:9`; omit for auto
-- `-g` web grounding (not `flash-lite`), `-I` image search (`flash` only), `-t minimal|medium|high` thinking (`flash`, `flash-lite`; `medium` is `flash` only)
+- `-g` web grounding (not `flash-lite`), `-I` image search (`nb3`, `flash`), `-t minimal|medium|high` thinking (not `pro`; `medium` is `nb3` and `flash` only)
+- `--background auto|opaque|transparent` (`nb3`; transparent needs PNG output), `--svg` editable layered SVG plus PNG preview (`nb3`; not with `-g`/`-I`)
+- Layer splits, cutouts and depth maps come from the prompt with `-i`; every returned image is saved (`name.png`, `name_part2.png`, ...)
 
 **OpenAI** (details: [references/openai.md](references/openai.md))
 - `-m flare` (default) / `sunburst` (best for precise edits) / `image2`
@@ -100,7 +102,7 @@ imagine describe -i ./refs/ --json -o style.json  # structured
 imagine describe -i photo.jpg -a "focus on lighting"
 ```
 
-`-m` overrides the vision model (defaults: `gemini-3.8-flash` on Gemini and Vertex, `gpt-6.1-sol` on OpenAI, `gpt-6-luna` on a Free or Go ChatGPT sign-in); `-e` sets the reasoning effort.
+`-m` overrides the vision model (defaults: `gemini-4-neon` on Gemini and Vertex, `gpt-6.1-sol` on OpenAI, `gpt-6-luna` on a Free or Go ChatGPT sign-in); `-e` sets the reasoning effort.
 
 ## When something fails
 

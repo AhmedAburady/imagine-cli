@@ -26,7 +26,7 @@ providers:
   # Or: imagine providers add gemini --api-key AIza-...
   gemini:
     api_key: AIza-paste-your-gemini-key-here
-    # vision_model: gemini-3.8-flash    # optional describe model override
+    # vision_model: gemini-4-neon    # optional describe model override
     # store: "false"                   # optional: keep requests out of Gemini API logs
 
   # OpenAI (GPT Image + GPT-6.1 Sol vision) — two auth methods, pick one:
@@ -47,4 +47,4 @@ providers:
   vertex:
     gcp_project: your-gcp-project-id
     location: global                   # optional — "global" is the default
-    # vision_model: gemini-3.8-flash  # optional describe model override
+    # vision_model: gemini-4-neon  # optional describe model override

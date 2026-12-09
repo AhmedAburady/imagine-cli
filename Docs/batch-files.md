@@ -13,8 +13,7 @@ Run multiple `imagine` jobs from a single file. One `-p` invocation; many images
 - [Common keys (every entry)](#common-keys-every-entry)
   - [Composing a prompt from parts](#composing-a-prompt-from-parts)
 - [Provider-private keys](#provider-private-keys)
-  - [Gemini](#gemini)
-  - [Vertex](#vertex)
+  - [Gemini and Vertex](#gemini-and-vertex)
   - [OpenAI](#openai)
 - [Map form vs list form](#map-form-vs-list-form)
 - [Filename behavior](#filename-behavior)
@@ -67,7 +66,7 @@ Output:
 │ ENTRY         │ PROVIDER │ MODEL                          │ IMAGES │ TIME  │ STATUS │
 ├───────────────┼──────────┼────────────────────────────────┼────────┼───────┼────────┤
 │ hero_shot     │ openai   │ gpt-image-2                    │ 1/1    │ 14.2s │ ok     │
-│ product_photo │ gemini   │ gemini-3-pro-image             │ 3/3    │ 18.7s │ ok     │
+│ product_photo │ gemini   │ gemini-nano-banana-3           │ 3/3    │ 18.7s │ ok     │
 ╰───────────────┴──────────┴────────────────────────────────┴────────┴───────┴────────╯
 
 Done: 4 success, 0 failed across 2 entries (18.7s)
@@ -177,27 +176,20 @@ dawn:
 
 Each provider has its own set. Setting a key for a provider that doesn't claim it produces a clear error.
 
-### Gemini
+### Gemini and Vertex
+
+Both read the same model table, so the keys and rules are identical.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `model` | string | `pro` | `pro`, `flash`, `flash-lite` (or `lite`), or full canonical ID |
-| `size` | string | `1K` | `1K` / `2K` / `4K` only. **`flash-lite` accepts `1K` only** |
+| `model` | string | `nb3` | `nb3` (or `banana3`), `flash`, `pro`, `flash-lite` (or `lite`), or full canonical ID |
+| `size` | string | `1K` | `1K` / `2K` / `4K` / `8K`. **`8K` is `nb3` only; `flash-lite` accepts `1K` only** |
 | `aspect-ratio` | string | (model picks) | One of `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9` |
 | `grounding` | bool | `false` | Enable Google Search grounding. **Not on `flash-lite`** |
-| `thinking` | string | (off) | `minimal`, `medium` or `high`. **`flash` and `flash-lite` only** (`medium`: `flash` only) — pro rejects |
-| `image-search` | bool | `false` | **`flash` only**; pro and flash-lite reject |
-
-### Vertex
-
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `model` | string | `pro` | `pro`, `flash`, `flash-lite` (or `lite`), or full canonical ID |
-| `size` | string | `1K` | `1K` / `2K` / `4K` only. **`flash-lite` accepts `1K` only** |
-| `aspect-ratio` | string | (model picks) | One of `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9` |
-| `grounding` | bool | `false` | Enable Google Search grounding. **Not on `flash-lite`** |
-| `thinking` | string | (off) | `minimal`, `medium` or `high`. **`flash` and `flash-lite` only** (`medium`: `flash` only) — pro rejects |
-| `image-search` | bool | `false` | **`flash` only**; pro and flash-lite reject |
+| `thinking` | string | (off) | `minimal`, `medium` or `high`. **Not on `pro`** (`medium`: `nb3` and `flash` only) |
+| `image-search` | bool | `false` | **`nb3` and `flash` only**; pro and flash-lite reject |
+| `background` | string | `auto` | `auto`, `opaque`, `transparent`. **`nb3` only**; `transparent` needs a png `filename` |
+| `svg` | bool | `false` | **`nb3` only.** Also writes an editable layered SVG (`<stem>.svg`) next to its PNG preview. Not with `grounding` or `image-search` |
 
 ### OpenAI
 
@@ -281,10 +273,14 @@ When `filename:` includes an extension, it picks the format:
 |---|---|
 | `.png` | PNG |
 | `.jpg` / `.jpeg` | JPEG (converted from PNG if the API returns PNG) |
-| `.webp` | WebP (OpenAI native; converted otherwise) |
+| `.webp` | WebP (OpenAI with an API key only; rejected up front on other providers) |
 | anything else | falls back to `.png` |
 
 When the entry-name stem is used (no explicit extension), it defaults to `.png`. If you need a different format with the entry-name stem, set `filename: hero.jpg` and you get `hero.jpg`.
+
+### Several files from one image
+
+A Nano Banana 3 call can return several images for one output: a layer split, multiple cutouts, or (with `svg: true`) a layered SVG and its PNG preview. imagine saves them all. The first keeps the resolved name; each later one keeps it too when its format differs (`hero.svg`, `hero.png`) and gets `_part2`, `_part3`, … otherwise (`hero.png`, `hero_part2.png`). With `count > 1` the parts follow the numbered name (`hero_1_part2.png`). The summary's IMAGES column counts outputs, not files.
 
 ### Collision detection
 
@@ -354,8 +350,8 @@ Per-entry `replace: true` is allowed. The single-input-file rule still applies p
 ```
 batch validation:
   - entry hero: prompt is required
-  - entry castle: invalid --size "8K" (valid: 1K, 2K, 4K)
-  - entry villa: --thinking is not supported by model "gemini-3-pro-image" (supported by: [flash flash-lite])
+  - entry castle: invalid --size "16K" (valid: 1K, 2K, 4K, 8K)
+  - entry villa: --thinking is not supported by model "gemini-3-pro-image" (supported by: [flash flash-lite nb3])
   - filename collision: entry a and entry b both produce /tmp/out/cover.png
 ```
 
@@ -395,7 +391,7 @@ Every entry runs in its own goroutine, all started together.
 
 A batch with two entries on Gemini, each `count: 5`, fires **10 parallel HTTP calls** (2 entries × 5 batches each). A batch with two entries on OpenAI, each `count: 5`, fires **2 parallel calls** (each returning 5 images).
 
-There's **no global concurrency cap**. A 50-entry Gemini batch with `count: 1` each fires 50 HTTP calls simultaneously. Watch for provider rate limits.
+There's **no concurrency cap by default**. A 50-entry Gemini batch with `count: 1` each fires 50 HTTP calls simultaneously. Pass `--max-parallel N` to cap in-flight provider calls across every entry and image, and stay under provider rate limits.
 
 ---
 
@@ -408,7 +404,7 @@ A summary table at the end:
 │ ENTRY         │ PROVIDER │ MODEL                          │ IMAGES │ TIME  │ STATUS │
 ├───────────────┼──────────┼────────────────────────────────┼────────┼───────┼────────┤
 │ hero_shot     │ openai   │ gpt-image-2                    │ 1/1    │ 14.2s │ ok     │
-│ product_photo │ gemini   │ gemini-3-pro-image             │ 2/3    │ 18.7s │ partial│
+│ product_photo │ gemini   │ gemini-nano-banana-3           │ 2/3    │ 18.7s │ partial│
 │ failed_one    │ openai   │ gpt-image-2                    │ 0/1    │  3.1s │ failed │
 ╰───────────────┴──────────┴────────────────────────────────┴────────┴───────┴────────╯
 
@@ -585,8 +581,10 @@ YAML `|` preserves newlines; `>` folds them into spaces. Both work; `|` is usual
 | `entry hero: separator cannot be empty` | `separator: ""` on an entry, or `--separator ""` on the CLI | Use at least a single space, or drop the key to keep the `\n\n` default |
 | `batch file scenes.yaml cannot be combined with other -p values` | A batch file passed alongside another `-p` | Pass the batch file alone; concatenate inside the entry's `prompt:` list instead |
 | `entry hero: unknown key(s) [bogus]` | Typo in a key name | Check the table for that entry's provider |
-| `entry hero: invalid --size "8K"` | Value not in the enum | Use `1K`/`2K`/`4K` for Gemini/Vertex, or accepted values for OpenAI |
-| `entry hero: --thinking is not supported by model "pro"` | Model-level rule | Set `model: flash` on the entry, or remove `thinking:` |
+| `entry hero: invalid --size "16K"` | Value not in the enum | Use `1K`/`2K`/`4K`/`8K` for Gemini/Vertex (`8K`: `nb3` only), or accepted values for OpenAI |
+| `entry hero: --thinking is not supported by model "gemini-3-pro-image"` | Model-level rule | Set `model: nb3` or `flash` on the entry, or remove `thinking:` |
+| `entry hero: --background is not supported by model "gemini-nano-banana-2.1"` | Model-level rule | `background` and `svg` are `nb3` only. Set `model: nb3`, or remove the key |
+| `entry hero: --background transparent needs a png output` | Transparent with a `.jpg` `filename` | Use a `.png` filename; JPEG has no alpha channel |
 | `entry hero: --size 4K is not supported by model "gemini-3.1-flash-lite-image"` | Per-model size rule | `flash-lite` renders 1K only. Drop `size:`, or use `model: flash` |
 | `entry hero: --grounding is not supported by model "gemini-3.1-flash-lite-image"` | Model-level rule | `flash-lite` has no Google Search grounding. Drop `grounding:`, or use `model: flash` |
 | `entry hero: invalid --aspect-ratio "9:21"` | Value not in the accepted set | Use one of the 14 listed ratios |

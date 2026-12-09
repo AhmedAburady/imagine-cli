@@ -173,7 +173,6 @@ const (
     ModelV2     = "example-v2"
     ModelV2Pro  = "example-v2-pro"
     ModelV2Lite = "example-v2-lite"
-    ModelV3     = "example-v3"
     ModelV4     = "example-v4"
 )
 
@@ -208,10 +207,6 @@ func (p *Provider) Info() providers.Info {
                 SupportedFlags: []string{"fast"}},
             {ID: ModelV2Lite, Aliases: []string{"lite"}, Description: "Cheapest; 1K only.",
                 Sizes: []string{"1K"}}, // narrows Capabilities.Sizes for this model alone
-            // DeprecatedAliases still resolve but are hidden from --help and
-            // from resolution errors — use them when a vendor renames a model
-            // so pinned configs keep working without advertising the old name.
-            {ID: ModelV3, Aliases: []string{"v3"}, DeprecatedAliases: []string{"example-v3-preview"}},
             // Snapshots are dated IDs: they resolve to themselves, so the
             // pinned version is sent, and they validate as the model above.
             {ID: ModelV4, Aliases: []string{"v4"}, Snapshots: []string{"example-v4-2026-09-08"}},
@@ -258,6 +253,9 @@ func (p *Provider) Generate(ctx context.Context, req providers.Request) (*provid
         if err != nil {
             return nil, err
         }
+        // One GeneratedImage per requested image. A call that returns several
+        // files for one image (layers, an SVG and its preview) puts the rest
+        // in Extra; the orchestrator saves them all.
         imgs = append(imgs, providers.GeneratedImage{Data: data, MimeType: "image/png"})
     }
     if len(imgs) == 0 {
@@ -568,7 +566,7 @@ func TestContract(t *testing.T) {
 }
 ```
 
-One line of code. Runs 12 invariants without any network:
+One line of code. Runs 14 invariants without any network:
 
 | Invariant | What it checks |
 |---|---|
@@ -577,7 +575,6 @@ One line of code. Runs 12 invariants without any network:
 | `DefaultModelResolvable` | `ResolveModel(DefaultModel)` round-trips |
 | `EmptyInputResolvesToDefault` | `ResolveModel("")` returns `DefaultModel` |
 | `AliasesRoundTrip` | Every alias resolves to its canonical ID |
-| `DeprecatedAliasesRoundTrip` | Every `DeprecatedAliases` entry resolves too, and isn't also listed in `Aliases` |
 | `SnapshotsResolveToThemselves` | Every `Snapshots` entry resolves to itself (so the dated ID is sent) and maps back to its model for validation |
 | `CanonicalIDsRoundTrip` | Every canonical ID resolves to itself |
 | `NoDuplicateModelIDs` | No two `ModelInfo`s share an ID |

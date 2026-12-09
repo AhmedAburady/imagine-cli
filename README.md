@@ -44,11 +44,11 @@
 
 ## Why imagine
 
-The best image models out there — Nano Banana, Nano Banana 2.1, and GPT-Image-2.5 — are stuck behind web UIs. There's no official way to reach them from a terminal.
+The best image models out there — Nano Banana 3, Nano Banana 2.1, and GPT-Image-2.5 — are stuck behind web UIs. There's no official way to reach them from a terminal.
 
 I built [banana-cli](https://github.com/AhmedAburady/banana-cli) first — a focused CLI for Google's image models. imagine is the next step: same idea, built to be extensible. One tool that can grow to support whatever good image models come next, across any provider.
 
-- **The models that matter** — Nano Banana (`gemini-3-pro-image`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), Nano Banana 2 Lite (`gemini-3.1-flash-lite-image`), GPT-Image-2.5 Flare and Sunburst (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`), and gpt-image-2. Direct API access, no middlemen.
+- **The models that matter** — Nano Banana 3 (`gemini-nano-banana-3`), Nano Banana 2.1 (`gemini-nano-banana-2.1`), Nano Banana Pro (`gemini-3-pro-image`), Nano Banana 2 Lite (`gemini-3.1-flash-lite-image`), GPT-Image-2.5 Flare and Sunburst (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`), and gpt-image-2. Direct API access, no middlemen.
 - **Built for workflows** — pipe into scripts, run inside loops, chain with other CLI tools. Anywhere a command runs, imagine runs.
 - **Concurrent generation** — `-n 10` fires off 10 images in one invocation. No clicking, no waiting for one to finish before starting the next.
 - **Batch runs from a file** — `imagine -p batch.yaml` describes many jobs in one file: different prompts, different providers, different sizes. Every entry runs in parallel; validation is exhaustive before any HTTP fires; results land in a styled summary table. Built for scripts and CI.
@@ -129,7 +129,7 @@ vision_default_provider: openai       # optional — describe default, falls bac
 providers:
   gemini:
     api_key: AIza-your-key-here
-    vision_model: gemini-3.8-flash   # optional — defaults to gemini-3.8-flash
+    vision_model: gemini-4-neon   # optional — defaults to gemini-4-neon
 
   openai:                             # two auth methods — pick one (see Credentials)
     auth_method: api_key              # "api_key" or "subscription" (ChatGPT sign-in)
@@ -139,7 +139,7 @@ providers:
   vertex:
     gcp_project: your-gcp-project-id
     location: us-central1             # optional, defaults to "global"
-    vision_model: gemini-3.8-flash
+    vision_model: gemini-4-neon
 ```
 
 | Field | Required | Notes |
@@ -151,8 +151,8 @@ providers:
 | `providers.openai.api_key` | For `api_key` | OpenAI platform API key. Not needed (or read) when `auth_method: subscription`. |
 | `providers.gemini.store` | No | `false` keeps generate and describe requests out of the Gemini API's Logs and Datasets. Unset follows the project setting (new paid projects log requests by default since 2026-10-26). |
 | `providers.vertex.gcp_project` | Yes | GCP project id with the Vertex AI API enabled. |
-| `providers.vertex.location` | No | Vertex region. Defaults to `global`. `flash` (Nano Banana 2.1) runs only in `global`. |
-| `providers.<name>.vision_model` | No | Model `imagine describe` uses for that provider. Defaults are `gemini-3.8-flash` (gemini and vertex), and `gpt-6.1-sol` (openai — same on both auth methods). |
+| `providers.vertex.location` | No | Vertex region. Defaults to `global`. `nb3` (Nano Banana 3) and `flash` (Nano Banana 2.1) run only in `global`; the describe default `gemini-4-neon` runs in `global`, `us` and `eu`. |
+| `providers.<name>.vision_model` | No | Model `imagine describe` uses for that provider. Defaults are `gemini-4-neon` (gemini and vertex), and `gpt-6.1-sol` (openai — same on both auth methods). |
 
 Older configs that nested Vertex credentials under `provider_options:` still load — they're auto-migrated to flat on the next `imagine providers` write.
 
@@ -284,7 +284,7 @@ Output:
 │ ENTRY             │ PROVIDER │ MODEL                      │ IMAGES │ TIME  │ STATUS │
 ├───────────────────┼──────────┼────────────────────────────┼────────┼───────┼────────┤
 │ hero              │ openai   │ gpt-image-2                │ 1/1    │ 14.2s │ ok     │
-│ panorama          │ gemini   │ gemini-3-pro-image         │ 1/1    │ 18.7s │ ok     │
+│ panorama          │ gemini   │ gemini-nano-banana-3       │ 1/1    │ 18.7s │ ok     │
 │ product_iterations│ openai   │ gpt-image-2                │ 3/3    │ 12.1s │ ok     │
 ╰───────────────────┴──────────┴────────────────────────────┴────────┴───────┴────────╯
 
@@ -387,18 +387,34 @@ Models and flags are shared between Gemini (direct REST) and Vertex (Gemini via 
 
 | Flag | Long | Description | Default |
 |---|---|---|---|
-| `-m` | `--model` | `pro`, `flash`, or `flash-lite` (aliases; or full ID) | `pro` |
-| `-s` | `--size` | `1K`, `2K`, or `4K` (`flash-lite`: `1K` only) | `1K` |
+| `-m` | `--model` | `nb3` (Nano Banana 3), `flash` (Nano Banana 2.1), `pro` (Nano Banana Pro), or `flash-lite` (aliases; or full ID) | `nb3` |
+| `-s` | `--size` | `1K`, `2K`, `4K`, or `8K` (`8K`: `nb3` only; `flash-lite`: `1K` only) | `1K` |
 | `-a` | `--aspect-ratio` | 14 values: `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9` | Auto |
 | `-g` | `--grounding` | Google Search grounding (not on `flash-lite`) | `false` |
-| `-t` | `--thinking` | `minimal`, `medium` or `high` (`flash` and `flash-lite`; `medium`: `flash` only) | Auto |
-| `-I` | `--image-search` | Image Search grounding (`flash` only) | `false` |
+| `-t` | `--thinking` | `minimal`, `medium` or `high` (not on `pro`; `medium`: `nb3` and `flash` only) | Auto |
+| `-I` | `--image-search` | Image Search grounding (`nb3` and `flash`) | `false` |
+|  | `--background` | `auto`, `opaque`, `transparent` (`nb3` only; `transparent`: png output only) | `auto` |
+|  | `--svg` | Also save an editable layered SVG next to its PNG preview (`nb3` only; not with `-g`/`-I`) | `false` |
+
+Nano Banana 3 can also split an image into layers, cut objects out onto transparent backgrounds, and draw depth or surface-normal maps: ask for it in the prompt and pass the image with `-i`. When one call returns several images imagine saves them all: `layers.png`, `layers_part2.png`, `layers_part3.png`, and the results table lists each file.
 
 **Examples**
 
 ```bash
 # Multi-image generation
 imagine -p "a sunset" -n 3 -s 2K -a 16:9
+
+# 8K poster with deep thinking
+imagine -p "an isometric city poster with tiny readable shop signs" -s 8K -t high -a 16:9
+
+# Transparent asset
+imagine -p "a brass compass game icon" --background transparent -s 2K
+
+# Split a photo into layers
+imagine -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" -i photo.png -a 4:3 -t high -f layers.png
+
+# Editable layered SVG (writes poster.svg and poster.png)
+imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4 -f poster.png
 
 # Flash model with high thinking
 imagine -p "futuristic city" -m flash -t high
@@ -412,8 +428,8 @@ imagine -p "a mountain range panorama" -m flash -a 8:1
 # Edit a photo, keep its filename
 imagine -p "add rain" -i photo.png -r
 
-# Image Search grounding (flash only)
-imagine -p "cat wearing a hoodie" -m flash -I
+# Image Search grounding
+imagine -p "cat wearing a hoodie" -I
 ```
 
 **Vertex** — same flags, add `--provider vertex`:
@@ -422,7 +438,7 @@ imagine -p "cat wearing a hoodie" -m flash -I
 imagine -p "a sunset" --provider vertex -n 3
 ```
 
-Vertex `flash` (Nano Banana 2.1) runs only in the `global` location.
+Vertex serves `nb3` and `flash` from the `global` location only. Nano Banana 3 has no Gemini API free tier.
 
 ### OpenAI
 
@@ -502,9 +518,10 @@ imagine describe -i <image-or-folder> [flags]
 | `-p` | Custom instruction (replaces default) | — |
 | `-a` | Additional context prepended to the default instruction | — |
 | `-m` | Override the provider's vision model for this invocation | config / provider default |
-|   | `--provider` | Override the describer provider for this invocation | — |
-|   | `--json` | Emit structured JSON (`StyleAnalysis` schema) | `false` |
-|   | `--show-instructions` | Print the built-in prompts for the active describer and exit | `false` |
+| `-e` | Reasoning effort (gemini/vertex: `low`, `medium`, `high`, `xhigh`; openai: `low`, `medium`, `high`, `xhigh`) | `medium` |
+| `--provider` | Override the describer provider for this invocation | — |
+| `--json` | Emit structured JSON (`StyleAnalysis` schema) | `false` |
+| `--show-instructions` | Print the built-in prompts for the active describer and exit | `false` |
 
 **Provider resolution** for describe:
 
@@ -524,8 +541,8 @@ Default vision models per provider:
 
 | Provider | Default | Override |
 |---|---|---|
-| gemini | `gemini-3.8-flash` | `providers.gemini.vision_model` OR `-m <id>` |
-| vertex | `gemini-3.8-flash` | `providers.vertex.vision_model` OR `-m <id>` |
+| gemini | `gemini-4-neon` | `providers.gemini.vision_model` OR `-m <id>` |
+| vertex | `gemini-4-neon` | `providers.vertex.vision_model` OR `-m <id>` |
 | openai | `gpt-6.1-sol` (`gpt-6-luna` on a Free/Go ChatGPT sign-in) | `providers.openai.vision_model` OR `-m <id>` |
 
 **Examples**
