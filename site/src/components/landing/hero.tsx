@@ -25,7 +25,7 @@ import { CommandLine, ProgressLine, RunResult, Window } from "./terminal";
 const FIRST = HERO.first.command;
 const MORE = FIRST + HERO.more.addition;
 const FINAL_ONLY =
-  "[data-final]{visibility:visible!important}[data-stage]{display:none!important}";
+  "[data-final]{visibility:visible!important}[data-intro]{display:none!important}";
 
 /**
  * The page opens on the mark. It spins up and opens into a terminal, where
@@ -50,7 +50,7 @@ export function Hero() {
         if (!found) throw new Error(`hero: no ${selector}`);
         return found;
       };
-      const stage = $("[data-stage]");
+      const stage = $("[data-intro]");
       const emblem = $("[data-emblem]");
       const terminal = $("[data-terminal]");
       const viewport = $("[data-viewport]");
@@ -207,7 +207,11 @@ export function Hero() {
       ref={root}
       className="relative isolate overflow-hidden bg-ink text-white"
     >
-      <Shader fragment={DOT_FIELD} className="absolute inset-0 -z-10" />
+      <Shader
+        fragment={DOT_FIELD}
+        continuous
+        className="absolute inset-0 -z-10"
+      />
       <Nav />
       {/* No intro without JavaScript or with reduced motion: the page
           itself shows from the first paint. */}
@@ -261,7 +265,7 @@ export function Hero() {
       </div>
 
       <div
-        data-stage
+        data-intro
         className="absolute inset-0 z-10 flex items-center justify-center px-3 pt-20 pb-12 sm:px-6"
       >
         <div

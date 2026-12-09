@@ -102,7 +102,8 @@ const config = defineConfig({
         resolve: { tsconfigPaths: true },
         test: {
           name: "unit",
-          include: ["src/**/*.test.ts"],
+          // Plus scripts the site serves, run as they would be (install.sh).
+          include: ["src/**/*.test.ts", "tests/**/*.unit.test.ts"],
           environment: "node",
         },
       },

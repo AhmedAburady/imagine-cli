@@ -114,11 +114,20 @@ function start(
   fragment: string,
   images: string[],
   uniforms: Uniforms,
+  continuous: boolean,
 ) {
   const gl = canvas.getContext("webgl", { antialias: false });
   if (!gl) return undefined;
 
-  const program = link(gl, fragment);
+  // A shader the GPU refuses gives its context back at once, rather than
+  // leave it for the browser to collect.
+  let program: WebGLProgram;
+  try {
+    program = link(gl, fragment);
+  } catch (error) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    throw error;
+  }
   gl.useProgram(program);
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -174,17 +183,24 @@ function start(
     gl.bindTexture(gl.TEXTURE_2D, texture ?? null);
   };
 
-  // With reduced motion the time stands still: what moves is only what a
-  // scene animates through the uniforms.
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const began = performance.now();
   let frame = 0;
+  // What the last frame drew from: a still picture is drawn again only when
+  // its size or a uniform changes. A continuous one is drawn every frame.
+  let drawn = "";
   const render = () => {
     frame = requestAnimationFrame(render);
     if (loading > 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * dpr);
     const height = Math.round(canvas.clientHeight * dpr);
+    if (!continuous) {
+      const state = `${width}x${height} ${Object.entries(uniforms)
+        .filter(([, value]) => typeof value === "number")
+        .join(" ")}`;
+      if (state === drawn) return;
+      drawn = state;
+    }
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -197,7 +213,7 @@ function start(
     const values: Uniforms = {
       ...uniforms,
       u_res: [width, height],
-      u_time: still ? 0 : (performance.now() - began) / 1000,
+      u_time: (performance.now() - began) / 1000,
       u_dpr: dpr,
       u_image_res: imageSize,
     };
@@ -223,12 +239,15 @@ export function Shader({
   fragment,
   images = [],
   initial = {},
+  continuous = false,
   className,
 }: {
   ref?: Ref<ShaderHandle>;
   fragment: string;
   images?: string[];
   initial?: Uniforms;
+  /** Draw every frame (a shader that moves on its own, in u_time). */
+  continuous?: boolean;
   className?: string;
 }) {
   const uniforms = useRef<Uniforms>(null);
@@ -243,7 +262,13 @@ export function Shader({
 
   useEffect(() => {
     const element = box.current;
-    if (!element) return;
+    // With reduced motion there is no canvas at all: what the owner renders
+    // underneath (the picture, or the plain background) is what shows.
+    if (
+      !element ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     const observer = new IntersectionObserver(
       ([entry]) => setNear(entry.isIntersecting),
       {
@@ -264,11 +289,12 @@ export function Shader({
         fragment,
         sources ? sources.split("\n") : [],
         uniforms.current,
+        continuous,
       );
     } catch (error) {
       console.error(error);
     }
-  }, [near, fragment, sources]);
+  }, [near, fragment, sources, continuous]);
 
   return (
     <div ref={box} aria-hidden className={cn("pointer-events-none", className)}>

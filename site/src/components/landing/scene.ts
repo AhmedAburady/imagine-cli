@@ -30,9 +30,11 @@ export function playOnEnter(
         image.decode().catch(() => undefined),
       );
       const patience = new Promise((done) => setTimeout(done, 1500));
-      void Promise.race([Promise.all(pictures), patience]).then(() =>
-        tl.play(),
-      );
+      // Gone from the page while it waited (the visitor navigated away):
+      // the scene was cleaned up, so it must not start.
+      void Promise.race([Promise.all(pictures), patience]).then(() => {
+        if (trigger.isConnected) tl.play();
+      });
     },
   });
 }

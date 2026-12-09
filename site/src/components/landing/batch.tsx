@@ -86,6 +86,7 @@ export function Batch() {
       // The pictures take turns once the run is over, while the editor is
       // on screen.
       let over = !motion;
+      let onScreen = false;
       const turn = contextSafe(() => {
         cycle.current = gsap.delayedCall(DWELL, () => {
           show.current?.((showing + 1) % ENTRIES.length);
@@ -98,6 +99,7 @@ export function Batch() {
           start: "top bottom",
           end: "bottom top",
           onToggle: ({ isActive }) => {
+            onScreen = isActive;
             cycle.current?.kill();
             if (over && isActive) turn();
           },
@@ -160,7 +162,9 @@ export function Batch() {
         () => {
           count.textContent = `${ENTRIES.length}/${ENTRIES.length} done`;
           over = true;
-          turn();
+          // Scrolled away before the run ended: the turns start when the
+          // editor is back on screen.
+          if (onScreen) turn();
         },
         [],
         "+=0.8",
