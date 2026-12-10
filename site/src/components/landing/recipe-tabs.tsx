@@ -51,7 +51,7 @@ export function RecipeTabs<Name extends string>({
       role="tablist"
       aria-label={label}
       className={cn(
-        "flex w-fit items-center gap-1 rounded-full bg-ink p-1.5",
+        "flex w-fit max-w-full items-center gap-1 rounded-full bg-ink p-1.5",
         className,
       )}
     >
@@ -73,7 +73,7 @@ export function RecipeTabs<Name extends string>({
             onClick={() => onChange(name)}
             onKeyDown={onKeyDown}
             className={cn(
-              "cursor-pointer rounded-full px-3.5 py-2 font-mono text-[14px] leading-6 font-bold outline-none focus-visible:ring-2 focus-visible:ring-lime sm:px-5 sm:py-2.5 sm:text-[18px]",
+              "cursor-pointer rounded-full px-2 py-2 font-mono text-[13px] leading-6 font-bold outline-none focus-visible:ring-2 focus-visible:ring-lime min-[380px]:px-3.5 min-[380px]:text-[14px] sm:px-5 sm:py-2.5 sm:text-[18px]",
               !selected && "text-white/70 hover:text-white",
               selected &&
                 (index === 0 ? "bg-white text-ink" : "bg-lime text-ink"),

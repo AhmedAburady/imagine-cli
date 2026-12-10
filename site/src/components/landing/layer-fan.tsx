@@ -49,7 +49,7 @@ export function openFan(fan: Element) {
       index === 0 ? "rgb(139 44 255 / 0)" : "rgb(139 44 255 / 0.07)",
     duration: reducedMotion() ? 0 : 0.9,
     ease: "power3.inOut",
-    stagger: 0.06,
+    stagger: reducedMotion() ? 0 : 0.06,
   });
 }
 
@@ -59,7 +59,7 @@ export function assembleFan(fan: Element) {
     ...ASSEMBLED,
     duration: reducedMotion() ? 0 : 0.7,
     ease: "power3.inOut",
-    stagger: { each: 0.05, from: "end" },
+    stagger: reducedMotion() ? 0 : { each: 0.05, from: "end" },
   });
 }
 

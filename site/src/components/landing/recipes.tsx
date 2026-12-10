@@ -91,17 +91,18 @@ export function Recipes() {
           <Lede>
             Save your flags and prompt once, then run
             <Pill>
-              <Highlighted text="imagine --recipe depth" />
+              <Highlighted text="imagine -i photo.png --recipe depth" />
             </Pill>
           </Lede>
         </div>
 
-        <div className="relative flex flex-col gap-3">
-          <Stage view={view} id={panelId} labelledBy={tabId(view)} />
-
-          {/* Under the stage on a phone, over its foot from sm up. */}
-          <div className="flex flex-col gap-3 sm:pointer-events-none sm:absolute sm:inset-x-7 sm:bottom-7 sm:flex-row sm:items-end sm:justify-between">
-            <div data-control data-enter className="sm:pointer-events-auto">
+        {/* The controls come first, so Tab goes from the tabs into the
+            panel, as the tabs pattern asks; flex-col-reverse puts them
+            back under the stage, and from lg up they sit over its foot,
+            once the tabs and the command fit side by side there. */}
+        <div className="relative flex flex-col-reverse gap-3">
+          <div className="flex flex-col gap-3 lg:pointer-events-none lg:absolute lg:inset-x-7 lg:bottom-7 lg:z-10 lg:flex-row lg:items-end lg:justify-between">
+            <div data-control data-enter className="lg:pointer-events-auto">
               <RecipeTabs
                 names={VIEWS}
                 value={view}
@@ -111,10 +112,12 @@ export function Recipes() {
                 panelId={panelId}
               />
             </div>
-            <div data-control data-enter className="sm:pointer-events-auto">
+            <div data-control data-enter className="lg:pointer-events-auto">
               <RunLine {...run(view)} />
             </div>
           </div>
+
+          <Stage view={view} id={panelId} labelledBy={tabId(view)} />
         </div>
       </div>
     </section>
@@ -229,7 +232,7 @@ function RunLine({ command, took }: { command: string; took: string }) {
   return (
     <p
       aria-live="polite"
-      className="flex w-fit max-w-full flex-wrap items-center gap-x-3.5 rounded-[18px] bg-ink px-4 py-2.5 font-mono text-[13px] leading-6 font-semibold sm:rounded-full sm:px-5 sm:py-3 sm:text-[17px]"
+      className="flex w-fit max-w-full flex-wrap items-center gap-x-3.5 rounded-[18px] bg-ink px-4 py-2.5 font-mono text-[13px] leading-6 font-semibold sm:px-5 sm:py-3 sm:text-[17px] lg:rounded-full"
     >
       <span className="whitespace-pre-wrap">
         <Highlighted text={command} />
