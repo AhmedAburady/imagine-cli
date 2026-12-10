@@ -87,9 +87,16 @@ imagine -p "a brass compass game icon" --background transparent -s 2K -f compass
 imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4 -f poster.png
 ```
 
-### Layer splits and cutouts (`nb3`)
+### Layer splits, depth maps, and cutouts (`nb3`)
 
-Ask for separate layers or cutouts in your prompt with `-i` (no flag needed). imagine saves every returned image as `layers.png`, `layers_part2.png`, and so on. See [Edit images and masks](/docs/guides/edit#split-an-image-into-layers).
+The `layers`, `depth`, and `normals` [recipes](/docs/guides/recipes) split an `-i` image into layers or turn it into a depth or surface normal map:
+
+```bash
+imagine -i poster.png --recipe layers -f poster.png
+imagine -i room.png --recipe depth -f room_depth.png
+```
+
+For cutouts, ask for them in your prompt with `-i`. imagine saves every returned image as `layers.png`, `layers_part2.png`, and so on.
 
 ## Good to know
 

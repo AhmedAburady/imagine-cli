@@ -15,7 +15,8 @@ imagine -p scenes.yaml -o ./out
 
 | Flag | Default | What it does |
 |---|---|---|
-| `-p`, `--prompt` | (required unless `--mask`) | Prompt text, file path, or sole YAML/JSON [batch file](/docs/guides/batch-files). Repeatable. |
+| `-p`, `--prompt` | (required unless `--mask`, or a `--recipe` with a prompt) | Prompt text, file path, or sole YAML/JSON [batch file](/docs/guides/batch-files). Repeatable. |
+| `--recipe` | none | Start from a [recipe](/docs/guides/recipes): saved flags and prompt. Your flags win and `-p` adds to its prompt. Not with a batch file; set `recipe:` on each entry. |
 | `--separator` | `\n\n` | Joins repeated `-p` parts (`\n`, `\t`, `\r`, `\\` supported). |
 | `-o`, `--output` | `.` | Output folder (`~` expanded; ignored if `-f` is absolute). |
 | `-f`, `--filename` | auto | Output filename; extension picks format (`.png`, `.jpg`, `.webp`). Can't be paired with `-r`. |
@@ -60,4 +61,4 @@ See [OpenAI](/docs/providers/openai) for size constraints and ChatGPT sign-in li
 
 ## Subcommands
 
-[`providers`](/docs/commands/providers), [`describe`](/docs/commands/describe), [`upscale`](/docs/commands/upscale), [`metadata`](/docs/commands/metadata), [`docs`](/docs/commands/docs), [`version`](/docs/commands/version), [`completion`](/docs/commands/completion).
+[`providers`](/docs/commands/providers), [`describe`](/docs/commands/describe), [`upscale`](/docs/commands/upscale), [`metadata`](/docs/commands/metadata), [`recipe`](/docs/commands/recipe), [`docs`](/docs/commands/docs), [`version`](/docs/commands/version), [`completion`](/docs/commands/completion).

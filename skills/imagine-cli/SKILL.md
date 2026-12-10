@@ -1,6 +1,6 @@
 ---
 name: imagine-cli
-description: imagine is a command-line tool that generates and edits images with Google Gemini, Vertex AI and OpenAI (gpt-image-2.5), describes images, and runs many jobs from one YAML/JSON batch file. Use it whenever the user wants images generated or edited from the terminal, mentions imagine or its providers, needs to set up a Gemini / OpenAI / Vertex key or a ChatGPT sign-in, or hands over a batch file of image jobs, even if they never say "imagine".
+description: imagine is a command-line tool that generates and edits images with Google Gemini, Vertex AI and OpenAI (gpt-image-2.5), upscales and describes images, runs many jobs from one YAML/JSON batch file, and saves flags as reusable recipes (built in: layer splits, depth maps, surface normal maps). Use it whenever the user wants images generated, edited, upscaled, split into layers or turned into depth maps from the terminal, mentions imagine, its recipes or its providers, needs to set up a Gemini / OpenAI / Vertex key or a ChatGPT sign-in, or hands over a batch file of image jobs, even if they never say "imagine".
 ---
 
 # imagine
@@ -11,7 +11,7 @@ description: imagine is a command-line tool that generates and edits images with
 
 1. **Use the default provider and model.** Don't add `--provider` or `-m` unless the user names a provider or model. `imagine providers` shows which one is active.
 2. **Ask before generating** when the request leaves out something that changes the result: size or aspect ratio, how many images, where to save, file name or format. Ask once, offer the valid values for the active provider (below), then run. Skip asking when the user already said, or told you to use defaults.
-3. **Never run interactive commands.** `imagine providers add <name>` without credential flags and `imagine providers add openai login` wait for a human. Ask the user to run them in their own terminal.
+3. **Never run interactive commands.** `imagine providers add <name>` without credential flags, `imagine providers add openai login` and `imagine recipe edit` wait for a human. Ask the user to run them in their own terminal.
 4. **Batch files:** the entry key is the file name, there is no `name:` key, and settings shared by every entry go on the command, not in each entry. See [Batch files](#batch-files).
 
 ## Setup
@@ -59,6 +59,7 @@ OpenAI can also bill a ChatGPT plan instead of an API key: the user runs `imagin
 | `-i` | Reference image or folder, repeatable. Switches to edit mode. |
 | `-r` | Name the output after the single `-i` file (not with `-f`) |
 | `--embed-metadata` | Store prompt, model and provider in the PNG (`imagine metadata file.png` reads them back) |
+| `--recipe` | Start from a saved recipe (see [Recipes](#recipes)); flags you pass win, `-p` adds to its prompt |
 
 ### Provider options
 
@@ -70,7 +71,7 @@ Values to offer when asking (rule 2). A flag the active provider doesn't have is
 - `-a` aspect ratio: `1:1 1:4 1:8 2:3 3:2 3:4 4:1 4:3 4:5 5:4 8:1 9:16 16:9 21:9`; omit for auto
 - `-g` web grounding (not `flash-lite`), `-I` image search (`nb3`, `flash`), `-t minimal|medium|high` thinking (not `pro`; `medium` is `nb3` and `flash` only)
 - `--background auto|opaque|transparent` (`nb3`; transparent needs PNG output), `--svg` editable layered SVG plus PNG preview (`nb3`; not with `-g`/`-I`)
-- Layer splits, cutouts and depth maps come from the prompt with `-i`; every returned image is saved (`name.png`, `name_part2.png`, ...)
+- Layer splits, depth maps and surface normal maps: use the official recipes (`--recipe layers|depth|normals` with `-i`, see [Recipes](#recipes)). Cutouts come from the prompt with `-i`. Every returned image is saved (`name.png`, `name_part2.png`, ...)
 - Edit only part of an image (`nb3`): `--mask-file mask.png` (a PNG of the `-i` image's size, white = edit) for scripts; `--mask` opens a browser editor for a person to paint, so don't run it unattended
 
 **OpenAI** (details: [references/openai.md](references/openai.md))
@@ -91,6 +92,23 @@ imagine upscale -i photo.png -s 8K -f poster.png
 ```
 
 `-s 2K|4K|8K`. `-f` only with one input. `8K` needs at least a 2K input: if imagine says the image is too small, upscale to `2K` first and run `-s 8K` on that file.
+
+## Recipes
+
+A recipe is saved flags, with or without a prompt. `--recipe <name>` starts a run from one on `imagine`, `imagine upscale` or `imagine describe`. Official: `layers` (split the `-i` image into full-canvas layers, background first), `depth` (metric depth map), `normals` (surface normal map); all need `-i`, run on Nano Banana 3, and should be saved as `.png`.
+
+```bash
+imagine -i room.png --recipe depth -f room_depth.png
+imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the title" -f poster.png
+```
+
+- Flags you pass win over the recipe's; on `imagine`, `-p` adds to its prompt. In a batch entry, `recipe: depth` (imagine recipes only): command-line flags still win over the recipe, and the entry's keys win over both.
+- The official recipes need Gemini or Vertex: with OpenAI as the default, add `--provider gemini` (imagine names the providers that can run a recipe when the active one can't).
+- `imagine recipe list` shows them all with their command; `show <name>` prints one; `reset <name>` drops edits; `update` downloads new official ones and keeps edited files.
+- `imagine recipe edit <name>` is interactive (it opens `$VISUAL`, `$EDITOR` or `vi`): don't run it. To create or change a recipe, write `~/.config/imagine/recipes/<name>.yaml` directly, or ask the user to run `edit`.
+- Files live in `~/.config/imagine/recipes/<name>.yaml`: any flag long name of the command except `input`, plus `description`, `command` (`imagine` default, `upscale`, `describe`), `prompt`, `requires-input`.
+
+Full guide: https://imagine-cli.com/docs/guides/recipes
 
 ## Batch files
 
@@ -113,8 +131,8 @@ imagine -p jobs.yaml -o renders/ -s 2K    # -o, -s and other flags apply to ever
 
 - **The key is the name.** `hero:` writes `hero.png`. Keys are bare stems (no `.png`, no dots). There is no `name:` key; use `filename:` only for a different name or a `.jpg`.
 - **Shared settings come from the command.** `-o`, `-n`, `-s`, `-m` and the rest are defaults for every entry. Don't repeat `output:` or any other shared value per entry; set a key in an entry only when that entry is different.
-- **Entry keys are long flag names.** Common: `prompt` (required), `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
-- `-r` is not allowed on a batch command; use `replace: true` in the entry.
+- **Entry keys are long flag names.** Common: `prompt` (required unless the `recipe` has one), `recipe`, `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
+- `-r` and `--recipe` are not allowed on a batch command; use `replace: true` or `recipe:` in the entry.
 - A relative prompt file path resolves from the batch file's folder; `input:` and `output:` paths resolve from the current directory.
 
 Full schema: https://imagine-cli.com/docs/guides/batch-files

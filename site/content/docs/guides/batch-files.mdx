@@ -39,7 +39,8 @@ Every key inside an entry is just the long name of a CLI flag. If `--aspect-rati
 
 | Key | Type | Notes |
 |---|---|---|
-| `prompt` | string or list | **Required.** Prompt text, file path (resolved relative to the batch file), or list of parts. |
+| `prompt` | string or list | **Required** unless the entry's `recipe` has a prompt. Prompt text, file path (resolved relative to the batch file), or list of parts. |
+| `recipe` | string | Start from a [recipe](/docs/guides/recipes). Flags you type on the command line win over it, the entry's keys win over both, and its `prompt` adds to the recipe's. |
 | `separator` | string | Joins list `prompt:` parts. Defaults to CLI `--separator` (`\n\n`). |
 | `provider` | string | `gemini`, `vertex`, or `openai`. Overrides CLI `--provider` and config default. |
 | `output` | string | Output folder. Defaults to CLI `-o` (`.`). |
@@ -64,6 +65,7 @@ imagine -p scenes.yaml -o ./out -s 2K --max-parallel 5
 - CLI flags become defaults; entry keys override them.
 - In a mixed-provider batch, a provider-specific CLI flag (like `--thinking high`) applies to entries whose provider supports it and skips the rest. If no entry supports it, validation fails.
 - Top-level `-r` is rejected in batch mode; set `replace: true` on individual entries.
+- Top-level `--recipe` is rejected too; set `recipe:` on each entry. A recipe's `max-parallel` is ignored in a batch, since `--max-parallel` caps the whole run.
 
 ## Name outputs with map form or list form
 

@@ -18,6 +18,10 @@ If you have [just](https://just.systems) installed, the repo's `justfile` wraps 
 
 | Recipe | What it does |
 |---|---|
+| `just setup` | Install the Go modules and the `web/` and `site/` packages |
+| `just check` | Run everything a release checks: Go tests and lint, `web/`, and the site |
+| `just test` | Run the Go tests |
+| `just lint` | Lint the Go code |
 | `just build` | Build `./imagine` in the repo root |
 | `just install` | Install `imagine` into `$GOBIN` / `$GOPATH/bin` |
 | `just web-install` | Install packages for the embedded `--mask` web UI (`web/`, Bun) |
@@ -34,6 +38,10 @@ The Go binary embeds `internal/webui/dist`. After any change in `web/`, run `jus
 Providers live in their own package under `providers/<name>/` and register via a single blank import in `providers/all/all.go`. The framework already handles flag binding, validation, HTTP helpers and contract tests. You shouldn't need to edit the core CLI packages.
 
 Follow the full walkthrough in **[Docs/adding-a-provider.md](https://github.com/AhmedAburady/imagine-cli/blob/main/Docs/adding-a-provider.md)** on GitHub.
+
+## Add an official recipe
+
+Official [recipes](/docs/guides/recipes) are the YAML files in [`recipes/`](https://github.com/AhmedAburady/imagine-cli/tree/main/recipes). Add one there and it ships two ways: built into the next release, and to everyone who runs `imagine recipe update` as soon as it reaches `main`. `go test ./internal/recipes` checks that every file parses and has a description.
 
 ## License
 

@@ -1,0 +1,121 @@
+---
+title: Save settings as recipes
+description: Save the flags you'd type, with or without a prompt, and start any run from them with --recipe, on imagine, upscale, or describe.
+---
+
+A recipe is a saved set of flags: a model, size, thinking level, provider, output folder, a prompt, or any mix of them. Start a run from one with `--recipe`:
+
+```bash
+imagine -i room.png --recipe depth -f room_depth.png
+```
+
+That runs the `depth` recipe's prompt with its model, size, and thinking level. `imagine recipe list` shows every recipe.
+
+## Official recipes
+
+| Recipe | What it makes |
+|---|---|
+| `layers` | Splits the `-i` image into full-canvas layers: the inpainted background first, then each subject, prop, and text group on a transparent background. Every layer is saved (`poster.png`, `poster_part2.png`, ...). |
+| `depth` | A metric depth map, color-coded on a rainbow scale from black at 0 m to white at infinity, so a script can read distances back from it. |
+| `normals` | A camera-space surface normal map: each color is the direction a surface faces. |
+
+All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location) at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colors a depth or normal map encodes. If your default provider is OpenAI, add `--provider gemini` or `--provider vertex`.
+
+## Adjust a run
+
+Flags you pass win over the recipe's, and `-p` adds to its prompt:
+
+```bash
+# Name the layers you want
+imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the title" -f poster.png
+
+# Measure the glass itself rather than the scene behind it, at 4K
+imagine -i window.png --recipe depth -s 4K -f window_depth.png \
+  -p "Treat glass as opaque and predict the depth of its surface."
+```
+
+`-f` and `-r` exclude each other, so passing one drops a recipe's value for the other.
+
+## Write your own
+
+```bash
+imagine recipe edit hero        # a new name starts your own
+imagine recipe edit depth       # change an official recipe
+```
+
+`edit` opens the file in `$VISUAL`, then `$EDITOR`, then `vi` (Notepad on Windows), and checks it when you close the editor: a typo in a key, a flag the command doesn't have, or a value of the wrong type is reported with the fix. Close it without a change and the built-in version stays in use. Recipes live in `~/.config/imagine/recipes/`, one YAML file each. Every key is the long name of a flag, as in a [batch file](/docs/guides/batch-files), plus a few of the recipe's own:
+
+```yaml
+description: Wide 4K hero banner on Nano Banana Pro, saved to ~/renders
+model: pro
+size: 4K
+aspect-ratio: "21:9"
+output: ~/renders
+```
+
+```bash
+imagine --recipe hero -p "A lighthouse in a storm" -f lighthouse.png
+```
+
+| Key | What it does |
+|---|---|
+| `description` | Shown in `imagine recipe list`. |
+| `command` | The command the recipe runs on: `imagine` (the default), `upscale`, or `describe`. |
+| `prompt` | On `imagine`, goes before your `-p` parts, so `-p` is optional. On `describe`, it's the `--prompt` instruction. |
+| `requires-input` | `true` stops a run without `-i` with a clear message. |
+| any flag | `model`, `size`, `aspect-ratio`, `thinking`, `provider`, `output`, `filename`, `count`, `quality`, ... |
+
+A recipe can set every flag of its command except `-i`, the image you apply it to.
+
+## Upscale and describe
+
+Give a recipe `command: upscale` or `command: describe` to use it there:
+
+```yaml
+# ~/.config/imagine/recipes/print.yaml
+description: 8K for print, with the model recorded in the PNG
+command: upscale
+size: 8K
+embed-metadata: true
+```
+
+```yaml
+# ~/.config/imagine/recipes/alt-text.yaml
+description: One-sentence alt text
+command: describe
+prompt: Write alt text for this image in one plain sentence.
+effort: low
+```
+
+```bash
+imagine upscale -i photo.png --recipe print
+imagine describe -i photo.png --recipe alt-text
+```
+
+## In batch files
+
+Give an entry `recipe:`. As on a single run, flags you type on the command line win over the recipe's values, the entry's own keys win over both, and its `prompt:` adds to the recipe's. Batch files run `imagine` recipes only.
+
+```yaml
+living_room:
+  recipe: depth
+  input: photos/living_room.jpg
+kitchen:
+  recipe: depth
+  input: photos/kitchen.jpg
+  size: 4K
+```
+
+## Keep recipes up to date
+
+```bash
+imagine recipe update
+```
+
+Downloads the newest official recipes from the [repository](https://github.com/AhmedAburady/imagine-cli/tree/main/recipes). A recipe you edited, or one of your own with the same name, is left alone. A recipe your version of imagine can't run is skipped, and so is one that sets where a run reads or writes, the provider, or the mask editor (`output`, `filename`, `replace`, `provider`, `mask`, `mask-file`): only your own recipes may set those. To drop your changes and go back to the official version:
+
+```bash
+imagine recipe reset depth
+```
+
+See all subcommands on [`imagine recipe`](/docs/commands/recipe).

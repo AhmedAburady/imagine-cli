@@ -1,0 +1,12 @@
+description: Split an image into full-canvas layers, background first (Nano Banana 3; needs -i)
+requires-input: true
+model: nb3
+size: 2K
+thinking: high
+prompt: |
+  Decompose this image into separate full-canvas registered layers, keeping every
+  element at its EXACT original pixel coordinates and scale (do not re-center,
+  enlarge, or crop any layer): first the clean, fully inpainted background with
+  all foreground subjects and text removed, then each foreground subject, prop and
+  text group isolated at its exact original position and size on a transparent
+  background, one per layer.

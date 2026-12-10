@@ -47,6 +47,11 @@ type Options struct {
 	// PromptFromEditor lets -p be empty: the --mask editor asks for the
 	// prompt in the browser.
 	PromptFromEditor bool
+
+	// Recipe is the --recipe name. RecipePrompt is that recipe's prompt,
+	// which Validate puts before the -p parts; it lets -p be empty.
+	Recipe       string
+	RecipePrompt string
 }
 
 // IsBatchPath returns true if path's extension marks it as a batch
@@ -71,9 +76,21 @@ var CommonFlagNames = map[string]bool{
 	"provider":       true,
 	"max-parallel":   true,
 	"embed-metadata": true,
+	"recipe":         true,
 	"help":           true,
 	"version":        true,
 }
+
+// excludes pairs flags that cannot both be set: an output name and
+// replacing the input, and the mask editor and a ready mask file.
+var excludes = map[string]string{
+	"filename": "replace", "replace": "filename",
+	"mask": "mask-file", "mask-file": "mask",
+}
+
+// Excludes names the flag that cannot be set together with name, or "".
+// A recipe's value for that flag gives way when the user sets name.
+func Excludes(name string) string { return excludes[name] }
 
 // IsCommonFlag reports whether name is a common (provider-agnostic) flag.
 func IsCommonFlag(name string) bool { return CommonFlagNames[name] }
@@ -131,14 +148,25 @@ func ResolvePromptParts(parts []string, separator, baseDir string) (string, erro
 		}
 		texts = append(texts, text)
 	}
-	if len(texts) < 2 {
-		return strings.Join(texts, ""), nil
+	return JoinPrompts(texts, separator)
+}
+
+// JoinPrompts joins prompt texts with the separator, dropping empty ones.
+func JoinPrompts(texts []string, separator string) (string, error) {
+	kept := make([]string, 0, len(texts))
+	for _, t := range texts {
+		if t != "" {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) < 2 {
+		return strings.Join(kept, ""), nil
 	}
 	sep, err := NormalizeSeparator(separator)
 	if err != nil {
 		return "", err
 	}
-	return strings.Join(texts, sep), nil
+	return strings.Join(kept, sep), nil
 }
 
 // Validate runs provider-agnostic checks:
@@ -161,12 +189,17 @@ func (opts *Options) Validate() error {
 	switch {
 	case batchPath != "" && len(opts.Prompts) > 1:
 		return fmt.Errorf("batch file %s cannot be combined with other -p values", batchPath)
+	case batchPath != "" && opts.Recipe != "":
+		return fmt.Errorf("--recipe applies to one run; in a batch file, set recipe: on each entry")
 	case batchPath != "":
 		opts.Prompt = batchPath // canonical path for the batch loader
 		opts.IsBatch = true
 	default:
 		text, err := ResolvePromptParts(opts.Prompts, opts.Separator, "")
 		if err != nil {
+			return err
+		}
+		if text, err = JoinPrompts([]string{opts.RecipePrompt, text}, opts.Separator); err != nil {
 			return err
 		}
 		if text == "" && !opts.PromptFromEditor {

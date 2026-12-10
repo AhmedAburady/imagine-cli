@@ -13,6 +13,8 @@ import (
 
 	"github.com/AhmedAburady/imagine-cli/config"
 	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/internal/paths"
+	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
@@ -35,6 +37,7 @@ func newDescribeCmd(describeHint string) *cobra.Command {
 		effort           string
 		jsonOutput       bool
 		showInstructions bool
+		recipe           string
 	)
 	cmd := &cobra.Command{
 		Use:           "describe",
@@ -43,12 +46,19 @@ func newDescribeCmd(describeHint string) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if _, err := applyRecipe(cmd, recipe, recipes.Describe); err != nil {
+				return err
+			}
+			output = paths.ExpandTilde(output) // a recipe's ~ reaches here unexpanded
 			if showInstructions {
 				return runShowInstructions(cmd, providerName)
 			}
 			// Bare invocation → show help and exit cleanly, same pattern
 			// as bare `imagine`.
 			if input == "" {
+				if recipe != "" {
+					return fmt.Errorf("recipe %s describes an image: add -i <image>", recipe)
+				}
 				return cmd.Help()
 			}
 			cfg, err := config.Load()
@@ -134,6 +144,7 @@ func newDescribeCmd(describeHint string) *cobra.Command {
 	f.StringVarP(&effort, "effort", "e", "", describeEffortUsage(describeHint))
 	f.BoolVar(&jsonOutput, "json", false, "Emit structured JSON (StyleAnalysis schema) instead of prose")
 	f.BoolVar(&showInstructions, "show-instructions", false, "Print the built-in describe prompts for the active provider and exit")
+	addRecipeFlag(cmd, &recipe, recipes.Describe)
 
 	return cmd
 }

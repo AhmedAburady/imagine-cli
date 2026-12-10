@@ -21,6 +21,7 @@ import (
 	"github.com/AhmedAburady/imagine-cli/config"
 	"github.com/AhmedAburady/imagine-cli/internal/images"
 	"github.com/AhmedAburady/imagine-cli/internal/paths"
+	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
@@ -48,6 +49,8 @@ type ResolveContext struct {
 	Cmd             *cobra.Command
 	Config          *config.Config
 	DefaultProvider string
+	// Recipes resolves entries' recipe: keys; nil means the user's.
+	Recipes *recipes.Store
 }
 
 // Resolve walks every entry, fills in defaults from the CLI invocation,
@@ -71,9 +74,11 @@ func Resolve(rc ResolveContext) ([]Resolved, error) {
 	// 100 entries × 5s timeout = 500s before all errors surface.
 	providerCache := map[string]providers.Provider{}
 	providerErrCache := map[string]error{}
+	// Entries naming the same recipe share one read of it.
+	recipeLoads := newRecipeCache(rc.Recipes)
 
 	for _, entry := range rc.Spec.Entries {
-		r, err := resolveOne(entry, rc, explicit, providerCache, providerErrCache)
+		r, err := resolveOne(entry, rc, explicit, recipeLoads, providerCache, providerErrCache)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("entry %s: %v", displayName(entry), err))
 			continue
@@ -133,8 +138,12 @@ func collectExplicitProviderFlags(cmd *cobra.Command) map[string]any {
 	return out
 }
 
-func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, providerCache map[string]providers.Provider, providerErrCache map[string]error) (Resolved, error) {
-	common, providerKeys, err := splitEntryRaw(entry.Raw)
+func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, recipeLoads *recipeCache, providerCache map[string]providers.Provider, providerErrCache map[string]error) (Resolved, error) {
+	raw, recipe, err := withRecipe(entry.Raw, recipeLoads, typedOnCLI(rc.Cmd))
+	if err != nil {
+		return Resolved{}, err
+	}
+	common, providerKeys, err := splitEntryRaw(raw)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -148,6 +157,11 @@ func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, provide
 	promptText, err := cli.ResolvePromptParts(common.prompt, effSeparator, filepath.Dir(rc.Spec.Path))
 	if err != nil {
 		return Resolved{}, err
+	}
+	if recipe != nil {
+		if promptText, err = cli.JoinPrompts([]string{recipe.Prompt, promptText}, effSeparator); err != nil {
+			return Resolved{}, err
+		}
 	}
 	if promptText == "" {
 		return Resolved{}, fmt.Errorf("prompt is required")
@@ -200,6 +214,9 @@ func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, provide
 	}
 	for i, ref := range effInputs {
 		effInputs[i] = paths.ExpandTilde(ref)
+	}
+	if recipe != nil && recipe.RequiresInput && len(effInputs) == 0 {
+		return Resolved{}, fmt.Errorf("recipe %s edits an image: add an input key to the entry", recipe.Name)
 	}
 	for _, ref := range effInputs {
 		info, err := os.Stat(ref)
@@ -363,6 +380,92 @@ func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, provide
 	}, nil
 }
 
+// recipeCache loads each recipe a batch names once.
+type recipeCache struct {
+	store  *recipes.Store
+	loaded map[string]*recipes.Recipe
+	failed map[string]error
+}
+
+func newRecipeCache(store *recipes.Store) *recipeCache {
+	if store == nil {
+		store = recipes.Open()
+	}
+	return &recipeCache{store: store, loaded: map[string]*recipes.Recipe{}, failed: map[string]error{}}
+}
+
+func (c *recipeCache) get(name string) (*recipes.Recipe, error) {
+	if r, ok := c.loaded[name]; ok {
+		return r, nil
+	}
+	if err, ok := c.failed[name]; ok {
+		return nil, err
+	}
+	r, err := c.store.Get(name)
+	if err != nil {
+		c.failed[name] = err
+		return nil, err
+	}
+	c.loaded[name] = r
+	return r, nil
+}
+
+// typedOnCLI reports the flags the user typed on the batch command.
+func typedOnCLI(cmd *cobra.Command) func(string) bool {
+	return func(name string) bool {
+		if cmd == nil || name == "" {
+			return false
+		}
+		fl := cmd.Flags().Lookup(name)
+		return fl != nil && fl.Changed
+	}
+}
+
+// withRecipe resolves an entry's recipe: key. As on a single run, a recipe
+// only fills what nobody set: a flag typed on the command line wins over the
+// recipe's value, and the entry's own keys win over both. Setting a key (or
+// typing its flag) also drops the recipe's value for the key it excludes
+// (filename and replace, mask and mask-file). The recipe's prompt is
+// returned for the caller to put before the entry's.
+func withRecipe(raw map[string]any, cache *recipeCache, typed func(string) bool) (map[string]any, *recipes.Recipe, error) {
+	v, ok := raw["recipe"]
+	if !ok {
+		return raw, nil, nil
+	}
+	name, err := asString(v)
+	if err != nil {
+		return nil, nil, fmt.Errorf("recipe: %w", err)
+	}
+	recipe, err := cache.get(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if recipe.Command != recipes.Imagine {
+		return nil, nil, fmt.Errorf("recipe %s is for imagine %s, which batch files don't run", name, recipe.Command)
+	}
+	merged := maps.Clone(recipe.Values)
+	// --max-parallel caps the whole batch, so it comes from the command,
+	// never from one entry's recipe.
+	delete(merged, "max-parallel")
+	for k := range merged {
+		if typed(k) || typed(cli.Excludes(k)) {
+			delete(merged, k)
+		}
+	}
+	for k, v := range raw {
+		if k == "recipe" {
+			continue
+		}
+		merged[k] = v
+		if other := cli.Excludes(k); other != "" {
+			if _, own := raw[other]; !own {
+				delete(merged, other)
+			}
+		}
+	}
+	return merged, recipe, nil
+}
+
 // commonOverrides holds entry overrides for common flags. Pointers
 // distinguish "key absent" from "key present, value zero".
 type commonOverrides struct {
@@ -377,8 +480,8 @@ type commonOverrides struct {
 	embedMetadata *bool
 }
 
-// commonKeys are the entry keys every provider accepts, in splitEntryRaw order.
-var commonKeys = []string{"prompt", "separator", "provider", "output", "filename", "count", "input", "replace", "embed-metadata"}
+// commonKeys are the entry keys every provider accepts.
+var commonKeys = []string{"prompt", "recipe", "separator", "provider", "output", "filename", "count", "input", "replace", "embed-metadata"}
 
 // checkEntryKeys rejects keys neither common nor claimed by the entry's
 // provider, listing both sets. "name" gets its own hint: the entry key is

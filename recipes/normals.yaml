@@ -1,0 +1,15 @@
+description: Camera-space 3D surface normal map, one color per direction (Nano Banana 3; needs -i)
+requires-input: true
+model: nb3
+size: 2K
+thinking: high
+prompt: |
+  Generate a camera-space 3D surface normal map aligned 1:1 with every pixel of
+  this image (+x right, +y up, +z toward viewer; R = (1 - nx)/2 * 255,
+  G = (1 + ny)/2 * 255, B = (1 + nz)/2 * 255): camera-facing (+Z) is light blue
+  (128, 128, 255), left-facing (-X) is pinkish red (255, 128, 128), right-facing
+  (+X) is teal (0, 128, 128), upward-facing (+Y) is light green (128, 255, 128),
+  downward-facing (-Y) is purple (128, 0, 128), tilted up+camera is pale cyan
+  (128, 218, 218), tilted left+camera is orchid pink (218, 128, 218), and tilted
+  right+camera is medium blue (37, 128, 218), blending smoothly across curves
+  while stripping away all lighting, shadows, and textures.
