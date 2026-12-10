@@ -497,6 +497,12 @@ func TestRecipeCommands(t *testing.T) {
 		if _, err := run(t, "recipe", "edit", "hero"); err == nil || !strings.Contains(err.Error(), "hero.yaml") {
 			t.Errorf("failing editor: %v", err)
 		}
+
+		// No draft is left behind.
+		drafts, err := filepath.Glob(filepath.Join(dir, ".*-edit-*"))
+		if err != nil || len(drafts) != 0 {
+			t.Errorf("drafts left: %v %v", drafts, err)
+		}
 	})
 
 	t.Run("list with a broken recipe", func(t *testing.T) {

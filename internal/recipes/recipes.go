@@ -179,6 +179,9 @@ var errNoDir = errors.New("cannot find your config folder to keep recipes in (se
 // path is where name's file lives in the user's folder.
 func (s *Store) path(name string) string { return filepath.Join(s.Dir, name+ext) }
 
+// Path is where the user's file for name lives, for messages.
+func (s *Store) Path(name string) string { return s.path(name) }
+
 // mkdir creates the user's folder, private to the user.
 func (s *Store) mkdir() error {
 	if s.Dir == "" {
@@ -343,6 +346,49 @@ func (s *Store) Prepare(name string) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// Draft prepares name for editing (see Prepare) and copies it to a draft
+// file beside it, for the editor: the recipe itself is only written by
+// Save, under the store's lock, so an update running while the editor is
+// open can't overwrite what the user saves. It returns the draft's path
+// and the recipe's contents as they were.
+func (s *Store) Draft(name string) (draft string, original []byte, err error) {
+	path, err := s.Prepare(name)
+	if err != nil {
+		return "", nil, err
+	}
+	original, err = os.ReadFile(path)
+	if err != nil {
+		return "", nil, err
+	}
+	// A leading dot keeps it out of List; .yaml keeps the editor's syntax.
+	f, err := os.CreateTemp(s.Dir, "."+name+"-edit-*"+ext)
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := f.Write(original); err != nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		return "", nil, err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(f.Name())
+		return "", nil, err
+	}
+	return f.Name(), original, nil
+}
+
+// Save writes data as the recipe name, under the store's lock. Its source
+// follows from its contents: official while it matches what update or
+// edit last wrote, edited once it doesn't.
+func (s *Store) Save(name string, data []byte) error {
+	if err := checkName(name); err != nil {
+		return err
+	}
+	return s.locked(func(map[string]string) error {
+		return writeFile(s.path(name), data)
+	})
 }
 
 // DropIfBuiltIn removes the user's copy of name while it is still exactly

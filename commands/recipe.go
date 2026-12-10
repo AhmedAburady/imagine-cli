@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -430,24 +431,37 @@ func runRecipeShow(cmd *cobra.Command, args []string) error {
 }
 
 func runRecipeEdit(cmd *cobra.Command, args []string) error {
+	name := args[0]
 	store := recipes.Open()
-	path, err := store.Prepare(args[0])
+	// The editor works on a draft; the recipe is written once, under the
+	// store's lock, when the editor closes.
+	draft, original, err := store.Draft(name)
 	if err != nil {
 		return err
 	}
-	editor := editorCommand(path)
+	defer func() { _ = os.Remove(draft) }()
+	editor := editorCommand(draft)
 	editor.Stdin, editor.Stdout, editor.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := editor.Run(); err != nil {
-		return fmt.Errorf("the editor exited with an error (%w); the recipe is at %s", err, path)
+		return fmt.Errorf("the editor exited with an error (%w); %s is unchanged", err, store.Path(name))
 	}
-	r, err := store.Get(args[0])
+	edited, err := os.ReadFile(draft)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(edited, original) {
+		if err := store.Save(name, edited); err != nil {
+			return err
+		}
+	}
+	r, err := store.Get(name)
 	if err == nil {
 		err = newRecipeValidator()(r)
 	}
 	if err != nil {
-		return fmt.Errorf("%w\nFix it with: imagine recipe edit %s", err, args[0])
+		return fmt.Errorf("%w\nFix it with: imagine recipe edit %s", err, name)
 	}
-	if dropped, err := store.DropIfBuiltIn(args[0]); err != nil {
+	if dropped, err := store.DropIfBuiltIn(name); err != nil {
 		return err
 	} else if dropped {
 		fmt.Fprintf(cmd.OutOrStdout(), "  %s %s %s\n", paint(uiCyanStyle, "✓"), r.Name, paint(uiPale, "unchanged: the built-in version stays in use"))
