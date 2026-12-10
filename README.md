@@ -2,13 +2,7 @@
 
 <h1 align="center">Imagine-cli</h1>
 
-<p align="center">
-  <a href="https://imagine-cli.com"><img src="https://img.shields.io/badge/website-imagine--cli.com-DFFF2E?style=flat&labelColor=1E1E1E" alt="Website" /></a>
-  <a href="https://imagine-cli.com/docs"><img src="https://img.shields.io/badge/docs-read-DFFF2E?style=flat&labelColor=1E1E1E" alt="Docs" /></a>
-  <a href="https://github.com/AhmedAburady/imagine-cli/releases"><img src="https://img.shields.io/github/v/release/AhmedAburady/imagine-cli?style=flat&label=release&color=DFFF2E&labelColor=1E1E1E" alt="Release" /></a>
-  <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.27-DFFF2E?style=flat&logo=go&logoColor=white&labelColor=1E1E1E" alt="Go" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-DFFF2E?style=flat&labelColor=1E1E1E" alt="License" /></a>
-</p>
+<p align="center"><a href="https://imagine-cli.com"><img src="https://img.shields.io/badge/website-imagine--cli.com-DFFF2E?style=flat-square&labelColor=1E1E1E" alt="Website" /></a> <a href="https://imagine-cli.com/docs"><img src="https://img.shields.io/badge/docs-read-DFFF2E?style=flat-square&labelColor=1E1E1E" alt="Docs" /></a> <a href="https://github.com/AhmedAburady/imagine-cli/releases"><img src="https://img.shields.io/github/v/release/AhmedAburady/imagine-cli?label=release&color=DFFF2E&style=flat-square&labelColor=1E1E1E" alt="Release" /></a> <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.27-DFFF2E?style=flat-square&labelColor=1E1E1E" alt="Go" /></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-DFFF2E?style=flat-square&labelColor=1E1E1E" alt="License" /></a></p>
 
 imagine makes and edits images from your terminal. Write a prompt and you get an image file. Add a photo with `-i` and the same command edits it instead. It works with Google's Nano Banana models, through Gemini or Vertex AI, and with OpenAI's GPT Image models, using an API key or your ChatGPT plan.
 
