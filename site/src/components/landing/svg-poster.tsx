@@ -1,6 +1,6 @@
-import "@fontsource/poppins/latin-900.css";
 import { useId, useRef } from "react";
 
+import { Mark } from "@/components/brand/mark";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 
@@ -13,13 +13,12 @@ const SELECTIONS = [
   { label: "<circle>", box: POSTER.circle.box },
   { label: "<path> flight-path", box: POSTER.path.box },
   { label: "<image> airplane", box: POSTER.airplane.box },
-  { label: "<text> imagine", box: POSTER.text.box },
 ];
 
 /**
  * Builds the poster the way the SVG stacks it, then selects it: the paper
  * shows, the sun pops in, the flight path draws itself, the airplane
- * lands at its end, the type comes up, and an editor's selection snaps
+ * lands at its end, the logo comes up, and an editor's selection snaps
  * onto each item in turn.
  */
 function sequence(root: HTMLElement) {
@@ -69,13 +68,12 @@ function sequence(root: HTMLElement) {
       1.45,
     )
     .from(
-      q("[data-type]"),
+      q("[data-logo]"),
       {
-        y: 60,
+        yPercent: 60,
         autoAlpha: 0,
         duration: 0.7,
         ease: "power3.out",
-        stagger: 0.08,
       },
       1.75,
     );
@@ -105,20 +103,24 @@ function sequence(root: HTMLElement) {
 
 /**
  * The poster as `--svg` returned it, drawn by the browser from its own
- * layers: the paper and the airplane are pictures, the sun, the flight
- * path and the type are the SVG's circle, path and live text. An editor's
- * selection frames each item. The scene plays once it is on screen.
+ * layers: the paper and the airplane are pictures, the sun and the flight
+ * path are the SVG's circle and path, and the brand's wordmark stands in
+ * for the type it set. An editor's selection frames each item. The scene
+ * plays once it is on screen and its pictures have loaded.
  */
 export function SvgPoster({ className }: { className?: string }) {
   const root = useRef<HTMLElement>(null);
   const mask = `svg-path-${useId().replace(/[^\w-]/g, "")}`;
-  const { width, height, circle, path, text } = POSTER;
+  const { width, height, circle, path, logo } = POSTER;
 
   useGSAP(
     () => {
       const figure = root.current;
       if (!figure) return;
-      playOnEnter(figure, sequence(figure), "top 70%");
+      playOnEnter(figure, sequence(figure), "top 70%", [
+        POSTER.background.src,
+        POSTER.airplane.src,
+      ]);
     },
     { scope: root },
   );
@@ -127,7 +129,7 @@ export function SvgPoster({ className }: { className?: string }) {
     <figure
       ref={root}
       data-enter
-      className={cn("relative aspect-[3/4]", className)}
+      className={cn("@container relative aspect-[3/4]", className)}
     >
       <svg
         role="img"
@@ -174,19 +176,6 @@ export function SvgPoster({ className }: { className?: string }) {
           height={height}
           preserveAspectRatio="xMidYMid slice"
         />
-        <g
-          fontFamily="Poppins, sans-serif"
-          fontWeight={900}
-          fontSize={text.size}
-          letterSpacing={text.tracking}
-        >
-          <text data-type x={text.x + 5} y={text.y + 5} fill={text.offset}>
-            {text.value}
-          </text>
-          <text data-type x={text.x} y={text.y} fill={text.fill}>
-            {text.value}
-          </text>
-        </g>
       </svg>
 
       {SELECTIONS.map((selection) => (
@@ -198,6 +187,39 @@ export function SvgPoster({ className }: { className?: string }) {
           label={selection.label}
         />
       ))}
+      <SelectionBox
+        box={{ x: logo.x, y: logo.y }}
+        width={width}
+        height={height}
+        label="<g> logo"
+      >
+        <PosterLogo offset={logo.offset} />
+      </SelectionBox>
     </figure>
+  );
+}
+
+/**
+ * The brand's wordmark as the poster sets it: the mark, the name and the
+ * cli badge, in ink with a pink print offset. Sized from the poster's
+ * width, so it scales with it.
+ */
+function PosterLogo({ offset }: { offset: string }) {
+  return (
+    <p
+      data-logo
+      aria-label="imagine cli"
+      style={{ filter: `drop-shadow(0.035em 0.035em 0 ${offset})` }}
+      className="flex items-center gap-[0.12em] pb-[0.2em] font-heading text-[11.5cqi] leading-[0.93] font-extrabold tracking-[-0.06em] text-ink"
+    >
+      <Mark large className="size-[0.8em]" />
+      <span aria-hidden>imagine</span>
+      <span
+        aria-hidden
+        className="flex h-[0.43em] items-center self-start rounded-full bg-ink px-[0.13em] tracking-[-0.02em] text-lime"
+      >
+        <span className="text-[0.27em] leading-none">cli</span>
+      </span>
+    </p>
   );
 }

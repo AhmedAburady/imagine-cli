@@ -241,8 +241,8 @@ export const RECIPES = {
 
 /**
  * The poster `--svg` gave back for a picture of a paper airplane, layer by
- * layer, in its own 900 × 1200 coordinates: two pictures, and the circle,
- * the path and the type as the SVG has them. `box` is each item's
+ * layer, in its own 900 × 1200 coordinates: two pictures, and the circle
+ * and the path as the SVG has them. `box` is each item's
  * selection box, as an editor would draw it.
  */
 export const SVG_POSTER = {
@@ -258,7 +258,7 @@ export const SVG_POSTER = {
     cx: 806,
     cy: 93,
     r: 44,
-    fill: "#7e22fb",
+    fill: "#ff7ad9",
     box: { x: 757, y: 44, width: 98, height: 98 },
   },
   path: {
@@ -268,14 +268,11 @@ export const SVG_POSTER = {
     dash: "23 15",
     box: { x: 62, y: 605, width: 422, height: 318 },
   },
-  text: {
-    value: "imagine",
+  // The type the SVG set is swapped for the brand's wordmark: placed by
+  // its top left, it sizes itself, and its selection fits it.
+  logo: {
     x: 48,
-    y: 1146,
-    size: 136,
-    tracking: -8.5,
-    fill: "#111111",
-    offset: "#7e22fb",
-    box: { x: 44, y: 1031, width: 508, height: 152 },
+    y: 1036,
+    offset: "#ff7ad9",
   },
 };
