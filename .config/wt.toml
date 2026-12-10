@@ -1,0 +1,5 @@
+[pre-start]
+setup = "just setup"
+
+[pre-merge]
+check = "just check"

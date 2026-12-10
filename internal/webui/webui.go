@@ -49,13 +49,16 @@ const (
 
 // Server is one page's local server.
 type Server struct {
-	srv    *http.Server
-	token  string
-	origin string // what the browser opens
-	hosts  []string
+	srv       *http.Server
+	listeners []net.Listener
+	mux       *http.ServeMux
+	token     string
+	origin    string // what the browser opens
+	hosts     []string
 }
 
-// Start serves the embedded app and api (mounted at /api/) until Close.
+// Start serves the embedded app and api (mounted at /api/) on a free
+// 127.0.0.1 port, or IMAGINE_WEB_PORT, until Close.
 func Start(api http.Handler) (*Server, error) {
 	addr := "127.0.0.1:0"
 	if port := os.Getenv(EnvPort); port != "" {
@@ -65,51 +68,95 @@ func Start(api http.Handler) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("start the local web server: %w", err)
 	}
-	token, err := newToken()
+	s, err := New([]net.Listener{ln})
 	if err != nil {
 		_ = ln.Close()
 		return nil, err
 	}
-	port := ln.Addr().(*net.TCPAddr).Port
+	s.Serve(api)
+	return s, nil
+}
+
+// New prepares a server on listeners the caller bound, all loopback and on
+// one port, for a page whose address is fixed (an OAuth redirect, say). Add
+// routes outside /api with Handle, then call Serve. Close closes the
+// listeners.
+func New(listeners []net.Listener) (*Server, error) {
+	if len(listeners) == 0 {
+		return nil, errors.New("no listener to serve on")
+	}
+	token, err := newToken()
+	if err != nil {
+		return nil, err
+	}
+	port := listeners[0].Addr().(*net.TCPAddr).Port
 	s := &Server{
-		token:  token,
-		origin: fmt.Sprintf("http://127.0.0.1:%d", port),
-		hosts:  []string{fmt.Sprintf("127.0.0.1:%d", port), fmt.Sprintf("localhost:%d", port)},
+		listeners: listeners,
+		mux:       http.NewServeMux(),
+		token:     token,
+		origin:    fmt.Sprintf("http://127.0.0.1:%d", port),
+		hosts: []string{
+			fmt.Sprintf("127.0.0.1:%d", port),
+			fmt.Sprintf("localhost:%d", port),
+			fmt.Sprintf("[::1]:%d", port),
+		},
 	}
 	if dev := os.Getenv(EnvDevURL); dev != "" {
 		u, err := url.Parse(dev)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			_ = ln.Close()
 			return nil, fmt.Errorf("%s must be an http(s) origin such as http://localhost:3000, not %q", EnvDevURL, dev)
 		}
 		s.origin = u.Scheme + "://" + u.Host
 		s.hosts = append(s.hosts, u.Host)
 	}
+	return s, nil
+}
 
+// Handle adds a route outside /api, such as an OAuth callback: behind the
+// Host check, without the token. Call it before Serve.
+func (s *Server) Handle(pattern string, h http.Handler) {
+	s.mux.Handle(pattern, h)
+}
+
+// Serve starts serving the embedded app, and api under /api/ for the
+// session token.
+func (s *Server) Serve(api http.Handler) {
 	static, err := fs.Sub(dist, "dist")
 	if err != nil {
-		_ = ln.Close()
-		return nil, err
+		panic(err) // dist is embedded: it is always there
 	}
-	mux := http.NewServeMux()
-	mux.Handle("/api/", s.authorized(http.StripPrefix("/api", api)))
-	mux.Handle("/", spa(static))
+	s.mux.Handle("/api/", s.authorized(http.StripPrefix("/api", api)))
+	s.mux.Handle("/", spa(static))
 	s.srv = &http.Server{
-		Handler:           s.sameHost(mux),
+		Handler:           s.sameHost(s.mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	go func() { _ = s.srv.Serve(ln) }()
-	return s, nil
+	for _, ln := range s.listeners {
+		go func() { _ = s.srv.Serve(ln) }()
+	}
+}
+
+// Link is route (such as "/mask") with the session token, for a redirect
+// from a route this server handles.
+func (s *Server) Link(route string) string {
+	return route + "#token=" + s.token
 }
 
 // URL is the page to open for route (such as "/mask"), token included.
 func (s *Server) URL(route string) string {
-	return s.origin + route + "#token=" + s.token
+	return s.origin + s.Link(route)
 }
 
 // Close stops the server, letting in-flight requests finish briefly, then
 // dropping any still open.
 func (s *Server) Close() error {
+	if s.srv == nil { // never served
+		var errs []error
+		for _, ln := range s.listeners {
+			errs = append(errs, ln.Close())
+		}
+		return errors.Join(errs...)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := s.srv.Shutdown(ctx); err != nil {

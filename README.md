@@ -103,6 +103,20 @@ The installer asks which agents you use. Agents that read docs over HTTP can als
 
 ## Contributing
 
+The repo uses [just](https://just.systems) with Go 1.27.5 and Bun. Install the Go modules and the `web/` and `site/` packages:
+
+```bash
+just setup
+```
+
+Before opening a pull request, run everything a release checks (Go tests and lint, the web UI and the site):
+
+```bash
+just check
+```
+
+`just` lists every recipe. With [Worktrunk](https://worktrunk.dev), `.config/wt.toml` runs `just setup` in each new worktree and `just check` before a merge.
+
 [Contributing](https://imagine-cli.com/docs/contributing) covers building, testing and the web UI. A new provider is one package under `providers/` and one import in `providers/all/all.go`; [Docs/adding-a-provider.md](Docs/adding-a-provider.md) walks through it.
 
 ## License
