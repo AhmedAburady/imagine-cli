@@ -175,9 +175,12 @@ function Stage({
       id={id}
       role="tabpanel"
       aria-labelledby={labelledBy}
+      // The panel holds nothing focusable, so it takes focus itself, as
+      // the WAI-ARIA tabs pattern asks.
+      tabIndex={0}
       data-stage
       data-enter
-      className="relative isolate aspect-[3/2] overflow-hidden rounded-[18px] bg-[#111111] sm:rounded-[26px]"
+      className="relative isolate aspect-[3/2] overflow-hidden rounded-[18px] bg-[#111111] outline-none focus-visible:ring-4 focus-visible:ring-violet sm:rounded-[26px]"
     >
       {/* The photo shows first; the rest wait, hidden, for their tab. */}
       <Shot {...RECIPES.photo} name="photo" shown={view === "photo"} />

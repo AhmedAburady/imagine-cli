@@ -89,14 +89,15 @@ function Panel({
       data-panel
       data-enter
       aria-pressed={active}
-      aria-label={`${model.model} by ${model.provider}`}
       onClick={onSelect}
       className={cn(
         "group relative aspect-[4/3] min-w-0 cursor-pointer overflow-hidden rounded-[18px] bg-[#161616] text-left outline-none focus-visible:ring-4 focus-visible:ring-violet sm:rounded-[26px] lg:aspect-auto",
         "transition-[flex-grow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+        // Zero basis only in the row: in the phone's column, a clipped
+        // panel with no basis would shrink to nothing.
+        "lg:basis-0",
         active ? "lg:grow-[2.4]" : "lg:grow",
       )}
-      style={{ flexBasis: 0 }}
     >
       <img
         src={model.src}

@@ -25,14 +25,12 @@ export function RecipeTabs<Name extends string>({
   panelId: string;
   className?: string;
 }) {
-  const list = useRef<HTMLDivElement>(null);
+  const tabs = useRef(new Map<Name, HTMLButtonElement>());
 
   const select = (index: number) => {
     const name = names[(index + names.length) % names.length];
     onChange(name);
-    list.current
-      ?.querySelector<HTMLElement>(`#${CSS.escape(tabId(name))}`)
-      ?.focus();
+    tabs.current.get(name)?.focus();
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -50,7 +48,6 @@ export function RecipeTabs<Name extends string>({
 
   return (
     <div
-      ref={list}
       role="tablist"
       aria-label={label}
       className={cn(
@@ -64,6 +61,10 @@ export function RecipeTabs<Name extends string>({
           <button
             key={name}
             id={tabId(name)}
+            ref={(tab) => {
+              if (tab) tabs.current.set(name, tab);
+              else tabs.current.delete(name);
+            }}
             type="button"
             role="tab"
             aria-selected={selected}
