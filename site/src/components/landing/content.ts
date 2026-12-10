@@ -196,3 +196,83 @@ export const AGENT = {
     alt: "A brutalist concrete greenhouse glowing with violet light at dusk in the rain",
   },
 };
+
+/**
+ * Recipes: one photo of a cook and what the three official recipes made of
+ * it, each a real run (`imagine -i kitchen.png --recipe <name>`) with the
+ * time it took. Layers is full-canvas, so its pictures stack back into the
+ * photo: the background first, then each cut-out where it stood.
+ */
+export const RECIPES = {
+  photo: {
+    src: "/landing/recipe-kitchen.webp",
+    alt: "A man in a violet hoodie cooking at night, reading a recipe book in one hand and stirring a pan with the other",
+  },
+  layers: {
+    seconds: 99,
+    pictures: [
+      {
+        src: "/landing/recipe-layers-1.webp",
+        alt: "Layer 1: the empty kitchen",
+      },
+      { src: "/landing/recipe-layers-2.webp", alt: "Layer 2: the laptop" },
+      { src: "/landing/recipe-layers-3.webp", alt: "Layer 3: the cook" },
+      {
+        src: "/landing/recipe-layers-4.webp",
+        alt: "Layer 4: the pan and its steam",
+      },
+      {
+        src: "/landing/recipe-layers-5.webp",
+        alt: "Layer 5: the cutting board",
+      },
+    ],
+  },
+  depth: {
+    seconds: 66,
+    src: "/landing/recipe-depth.webp",
+    alt: "A depth map of the kitchen: red up close, through yellow and green, to blue past the window",
+  },
+  normals: {
+    seconds: 72,
+    src: "/landing/recipe-normals.webp",
+    alt: "A surface normal map of the kitchen in pink, green and blue",
+  },
+};
+
+/**
+ * The poster `--svg` gave back for a picture of a paper airplane, layer by
+ * layer, in its own 900 × 1200 coordinates: two pictures, and the circle
+ * and the path as the SVG has them. `box` is each item's
+ * selection box, as an editor would draw it.
+ */
+export const SVG_POSTER = {
+  width: 900,
+  height: 1200,
+  alt: "A lime poster of a paper airplane folded from a dot-matrix printout, trailing a pink dashed loop, with the word imagine",
+  background: { src: "/landing/svg-background.webp" },
+  airplane: {
+    src: "/landing/svg-airplane.webp",
+    box: { x: 330, y: 247, width: 503, height: 426 },
+  },
+  circle: {
+    cx: 806,
+    cy: 93,
+    r: 44,
+    fill: "#ff7ad9",
+    box: { x: 757, y: 44, width: 98, height: 98 },
+  },
+  path: {
+    d: "M 68 914 C 175 910, 286 845, 348 745 C 384 690, 358 615, 290 615 C 228 615, 208 672, 224 714 C 242 758, 325 762, 392 732 C 435 712, 462 686, 478 660",
+    stroke: "#f774ce",
+    width: 11.5,
+    dash: "23 15",
+    box: { x: 62, y: 605, width: 422, height: 318 },
+  },
+  // The type the SVG set is swapped for the brand's wordmark: placed by
+  // its top left, it sizes itself, and its selection fits it.
+  logo: {
+    x: 48,
+    y: 1036,
+    offset: "#ff7ad9",
+  },
+};

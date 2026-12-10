@@ -4,16 +4,17 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 
 import { PROVIDERS } from "./content";
-import { Heading, rise } from "./heading";
+import { Heading, Lede, Pill, rise } from "./heading";
 import { playOnEnter, reducedMotion } from "./scene";
+import { Highlighted } from "./terminal";
 
 const MODELS = PROVIDERS.models;
 
 /**
- * Providers: one prompt, three models. The picture of the model picked
- * fills the right; on the left, the command that made it, set large, and
- * the three models to pick from. Picking one changes the flag and the
- * picture at once.
+ * Providers: one prompt, three models, side by side. Each answer is a
+ * panel; the picked one widens to show its picture whole, with its model,
+ * provider and time, and the command above takes its flag. On a phone the
+ * panels stack.
  */
 export function Providers() {
   const root = useRef<HTMLElement>(null);
@@ -25,115 +26,120 @@ export function Providers() {
       if (!section || reducedMotion()) return;
       rise(section);
       const tl = gsap.timeline({ paused: true });
-      tl.from(
-        "[data-command]",
-        { autoAlpha: 0, y: 24, duration: 0.7, ease: "power3.out" },
-        0.3,
-      )
-        .from(
-          "[data-model]",
-          {
-            autoAlpha: 0,
-            y: 16,
-            duration: 0.5,
-            ease: "power3.out",
-            stagger: 0.08,
-          },
-          0.5,
-        )
-        .set("[data-picture]", { autoAlpha: 1 }, 0.2)
-        .from(
-          "[data-picture]",
-          {
-            clipPath: "inset(0% 0% 100% 0% round 26px)",
-            duration: 1.1,
-            ease: "power4.inOut",
-          },
-          0.2,
-        );
+      tl.set("[data-panel]", { autoAlpha: 1 }, 0).from(
+        "[data-panel]",
+        {
+          clipPath: "inset(100% 0% 0% 0% round 26px)",
+          duration: 1,
+          ease: "power4.inOut",
+          stagger: 0.1,
+        },
+        0,
+      );
       playOnEnter(section, tl, "top 70%");
     },
     { scope: root },
   );
 
   return (
-    <section ref={root} className="bg-ink py-24 text-white sm:py-32">
-      <div className="mx-auto flex max-w-[1360px] flex-col gap-10 px-5 sm:px-8 lg:flex-row lg:items-stretch lg:gap-20 lg:px-10">
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-10">
-          <div className="@container flex flex-col gap-8">
-            <Heading
-              text="Providers are just flags"
-              className="text-[clamp(2.5rem,4.4vw,4rem)] leading-[1] tracking-[-0.045em]"
-            />
-            {/* Two lines, sized so the longest flag fits the column. */}
-            <p
-              data-command
-              data-enter
-              aria-live="polite"
-              className="flex flex-col font-mono text-[min(76px,calc(100cqi/10.2))] leading-[1.1] font-extrabold tracking-[-0.04em] whitespace-pre"
-            >
-              <span className="text-green">imagine</span>
-              <span className="text-pink">{MODELS[active].flag}</span>
-            </p>
-          </div>
-
-          <ul className="flex flex-col border-t border-white/15">
-            {MODELS.map((model, index) => (
-              <li key={model.flag} data-model data-enter>
-                <button
-                  type="button"
-                  aria-pressed={index === active}
-                  onClick={() => setActive(index)}
-                  className={cn(
-                    "flex w-full cursor-pointer items-center justify-between gap-4 border-b border-white/15 py-4 text-left font-mono text-[15px] font-bold outline-none focus-visible:bg-white/5 sm:py-5 sm:text-[18px]",
-                    index === active
-                      ? "text-green"
-                      : "text-white/55 hover:text-white",
-                  )}
-                >
-                  <span className="flex items-center gap-3.5">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-2.5 rounded-full",
-                        index === active ? "bg-green" : "bg-white/25",
-                      )}
-                    />
-                    {model.model}
-                  </span>
-                  <span className="font-heading text-[15px] font-semibold sm:text-[16px]">
-                    {model.provider}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+    <section ref={root} className="bg-white py-24 text-ink sm:py-32">
+      <div className="mx-auto flex max-w-[1360px] flex-col gap-12 px-5 sm:gap-14 sm:px-8 lg:px-10">
+        <div className="flex flex-col gap-7">
+          <Heading text="Providers are just flags" />
+          <Lede>
+            One prompt, three models. Pick one with
+            <Pill>
+              <span aria-live="polite">
+                <Highlighted text={`imagine ${MODELS[active].flag}`} />
+              </span>
+            </Pill>
+          </Lede>
         </div>
 
-        {/* All three load up front, so a pick shows at once. */}
-        <div
-          data-picture
-          data-enter
-          className="relative aspect-square w-full shrink-0 overflow-hidden rounded-[18px] bg-[#161616] sm:rounded-[26px] lg:w-[min(52%,640px)]"
-        >
+        <div className="flex flex-col gap-3 lg:h-[640px] lg:flex-row lg:gap-4">
           {MODELS.map((model, index) => (
-            <img
+            <Panel
               key={model.flag}
-              src={model.src}
-              alt={
-                index === active ? `${PROVIDERS.alt}, by ${model.model}` : ""
-              }
-              aria-hidden={index !== active || undefined}
-              draggable={false}
-              loading="lazy"
-              className={cn(
-                "absolute inset-0 size-full object-cover",
-                index !== active && "invisible",
-              )}
+              model={model}
+              alt={`${PROVIDERS.alt}, by ${model.model}`}
+              active={index === active}
+              onSelect={() => setActive(index)}
             />
           ))}
         </div>
       </div>
     </section>
+  );
+}
+
+function Panel({
+  model,
+  alt,
+  active,
+  onSelect,
+}: {
+  model: (typeof MODELS)[number];
+  alt: string;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-panel
+      data-enter
+      aria-pressed={active}
+      onClick={onSelect}
+      className={cn(
+        "group relative aspect-[4/3] min-w-0 cursor-pointer overflow-hidden rounded-[18px] bg-[#161616] text-left outline-none focus-visible:ring-4 focus-visible:ring-violet sm:rounded-[26px] lg:aspect-auto",
+        "transition-[flex-grow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+        // Zero basis only in the row: in the phone's column, a clipped
+        // panel with no basis would shrink to nothing.
+        "lg:basis-0",
+        active ? "lg:grow-[2.4]" : "lg:grow",
+      )}
+    >
+      <img
+        src={model.src}
+        alt={alt}
+        draggable={false}
+        loading="lazy"
+        className={cn(
+          "absolute inset-0 size-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          !active && "lg:group-hover:scale-[1.04]",
+        )}
+      />
+
+      <span className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
+        <span
+          className={cn(
+            "rounded-full px-3.5 py-1.5 font-mono text-[14px] leading-5 font-bold whitespace-nowrap sm:text-[15px]",
+            active ? "bg-lime text-ink" : "bg-ink text-white",
+          )}
+        >
+          {model.flag}
+        </span>
+      </span>
+
+      <span
+        className={cn(
+          "absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-[14px] bg-ink px-4 py-3 text-white sm:inset-x-4 sm:bottom-4 sm:px-5",
+          "transition-[opacity,translate] duration-500 motion-reduce:transition-none",
+          !active && "lg:pointer-events-none lg:translate-y-2 lg:opacity-0",
+        )}
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-mono text-[14px] leading-5 font-bold sm:text-[16px]">
+            {model.model}
+          </span>
+          <span className="font-heading text-[13px] leading-5 font-semibold text-white/60 sm:text-[14px]">
+            {model.provider}
+          </span>
+        </span>
+        <span className="shrink-0 font-mono text-[14px] leading-5 font-semibold text-lime sm:text-[16px]">
+          {model.seconds}s
+        </span>
+      </span>
+    </button>
   );
 }
