@@ -4,7 +4,7 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 
 import { PROVIDERS } from "./content";
-import { Heading, Lede, Pill, rise } from "./heading";
+import { DocsLink, Heading, Lede, Pill, SectionHead, rise } from "./heading";
 import { playOnEnter, reducedMotion } from "./scene";
 import { Highlighted } from "./terminal";
 
@@ -44,7 +44,9 @@ export function Providers() {
   return (
     <section ref={root} className="bg-white py-24 text-ink sm:py-32">
       <div className="mx-auto flex max-w-[1360px] flex-col gap-12 px-5 sm:gap-14 sm:px-8 lg:px-10">
-        <div className="flex flex-col gap-7">
+        <SectionHead
+          link={<DocsLink page="guides/providers">Providers guide</DocsLink>}
+        >
           <Heading text="Providers are just flags" />
           <Lede>
             One prompt, three models. Pick one with
@@ -54,7 +56,7 @@ export function Providers() {
               </span>
             </Pill>
           </Lede>
-        </div>
+        </SectionHead>
 
         <div className="flex flex-col gap-3 lg:h-[640px] lg:flex-row lg:gap-4">
           {MODELS.map((model, index) => (

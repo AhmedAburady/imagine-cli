@@ -4,7 +4,7 @@ import { type ReactNode, useRef } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 
 import { AGENT, SKILL_INSTALL } from "./content";
-import { Heading, Lede, Pill, rise } from "./heading";
+import { DocsLink, Heading, Lede, Pill, SectionHead, rise } from "./heading";
 import { Reveal } from "./reveal";
 import { playOnEnter } from "./scene";
 import type { ShaderHandle } from "./shader";
@@ -133,7 +133,13 @@ export function Agent() {
   return (
     <section ref={root} className="bg-violet py-24 text-white sm:py-32">
       <div className="mx-auto flex max-w-[1360px] flex-col gap-12 px-5 sm:gap-16 sm:px-8 lg:px-10">
-        <div className="flex flex-col gap-7">
+        <SectionHead
+          link={
+            <DocsLink onDark page="agent-skill">
+              Agent skill guide
+            </DocsLink>
+          }
+        >
           <Heading text="Your agent can use it too" />
           <Lede>
             Give it the skill with
@@ -141,7 +147,7 @@ export function Agent() {
               <Highlighted text={SKILL_INSTALL} />
             </Pill>
           </Lede>
-        </div>
+        </SectionHead>
 
         <div
           data-app

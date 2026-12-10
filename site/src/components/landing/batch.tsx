@@ -4,7 +4,7 @@ import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 
 import { BATCH } from "./content";
-import { Heading, Lede, Pill, rise } from "./heading";
+import { DocsLink, Heading, Lede, Pill, SectionHead, rise } from "./heading";
 import { playOnEnter, reducedMotion } from "./scene";
 import { Shader, type ShaderHandle } from "./shader";
 import { FIRE_DITHER } from "./shaders";
@@ -191,7 +191,11 @@ export function Batch() {
   return (
     <section ref={root} className="bg-pink py-24 text-ink sm:py-32">
       <div className="mx-auto flex max-w-[1360px] flex-col gap-12 px-5 sm:gap-16 sm:px-8 lg:px-10">
-        <div className="flex flex-col gap-7">
+        <SectionHead
+          link={
+            <DocsLink page="guides/batch-files">Batch files guide</DocsLink>
+          }
+        >
           <Heading text="Fire a batch" />
           <Lede>
             Write every picture into one file and run
@@ -199,7 +203,7 @@ export function Batch() {
               <Highlighted text={`imagine -p ${BATCH.file}`} />
             </Pill>
           </Lede>
-        </div>
+        </SectionHead>
 
         <div
           data-editor

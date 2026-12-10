@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { useGSAP } from "@/lib/gsap";
 
 import { GeminiBadge } from "./gemini-badge";
-import { Heading, Lede, rise } from "./heading";
+import { DocsLink, Heading, Lede, rise } from "./heading";
 import { reducedMotion } from "./scene";
 import { SvgPoster } from "./svg-poster";
 
@@ -38,7 +38,18 @@ export function Svg() {
               to a run
             </Lede>
           </div>
-          <GeminiBadge model="Nano Banana 3" />
+          {/* The poster fills the right, so the link sits at the column's
+              foot, beside the model it needs. */}
+          <div className="flex flex-wrap items-center gap-3">
+            <GeminiBadge model="Nano Banana 3" />
+            <DocsLink
+              onDark
+              page="providers/gemini"
+              hash="transparent-assets-and-layered-svg-nb3"
+            >
+              Layered SVG on Gemini
+            </DocsLink>
+          </div>
         </div>
 
         <SvgPoster className="w-full shrink-0 lg:w-[min(56%,780px)]" />

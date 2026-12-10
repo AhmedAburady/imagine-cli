@@ -4,7 +4,7 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 
 import { RECIPES } from "./content";
-import { Heading, Lede, Pill, rise } from "./heading";
+import { DocsLink, Heading, Lede, Pill, SectionHead, rise } from "./heading";
 import { LayerFan, assembleFan, openFan } from "./layer-fan";
 import { RecipeTabs } from "./recipe-tabs";
 import { playOnEnter, reducedMotion } from "./scene";
@@ -86,7 +86,9 @@ export function Recipes() {
   return (
     <section ref={root} className="bg-white py-24 text-ink sm:py-32">
       <div className="mx-auto flex max-w-[1360px] flex-col gap-12 px-5 sm:gap-14 sm:px-8 lg:px-10">
-        <div className="flex flex-col gap-7">
+        <SectionHead
+          link={<DocsLink page="guides/recipes">Recipes guide</DocsLink>}
+        >
           <Heading text="Cook from a recipe" />
           <Lede>
             Save your flags and prompt once, then run
@@ -94,7 +96,7 @@ export function Recipes() {
               <Highlighted text="imagine -i photo.png --recipe depth" />
             </Pill>
           </Lede>
-        </div>
+        </SectionHead>
 
         {/* The controls come first, so Tab goes from the tabs into the
             panel, as the tabs pattern asks; flex-col-reverse puts them

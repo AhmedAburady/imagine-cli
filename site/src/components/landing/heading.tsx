@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Book } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import { gsap } from "@/lib/gsap";
@@ -61,6 +63,67 @@ export function Lede({
   );
 }
 
+/**
+ * A section's head: its heading and lede on the left, and on the right,
+ * level with the lede's foot, the link to its docs. On a phone the link
+ * comes under the lede.
+ */
+export function SectionHead({
+  link,
+  children,
+}: {
+  link?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+      <div className="flex min-w-0 flex-col gap-7">{children}</div>
+      {link && <div className="lg:shrink-0 lg:pb-1">{link}</div>}
+    </div>
+  );
+}
+
+/**
+ * The way from a section to its page in the docs, beside the lede: a
+ * compact button in the finale's family, naming where it goes. Ink on the
+ * light sections, white on the dark ones (`onDark`). `page` is the docs
+ * path after /docs; `hash` a heading on it.
+ */
+export function DocsLink({
+  page,
+  hash,
+  onDark,
+  children,
+}: {
+  page: string;
+  hash?: string;
+  onDark?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to="/docs/$"
+      params={{ _splat: page }}
+      hash={hash}
+      data-docs-link
+      data-enter
+      className={cn(
+        "group flex h-11 w-fit items-center gap-2.5 rounded-[14px] px-4.5 font-heading text-[16px] leading-none font-bold outline-none focus-visible:ring-4",
+        onDark
+          ? "bg-white text-ink hover:bg-white/85 focus-visible:ring-white/30"
+          : "bg-ink text-white hover:bg-ink/85 focus-visible:ring-ink/30",
+      )}
+    >
+      <Book aria-hidden className="size-[18px]" />
+      {children}
+      <ArrowRight
+        aria-hidden
+        className="size-[18px] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+      />
+    </Link>
+  );
+}
+
 /** A command set inside a lede, on an ink pill. */
 export function Pill({ children }: { children: ReactNode }) {
   return (
@@ -72,8 +135,8 @@ export function Pill({ children }: { children: ReactNode }) {
 }
 
 /**
- * Raises a section's heading words into place, then brings its lede up,
- * when the heading comes into view. Call it inside the section's useGSAP.
+ * Raises a section's heading words into place, then brings its lede and
+ * its docs link up, when the heading comes into view. Call it inside the section's useGSAP.
  */
 export function rise(root: Element) {
   const heading = root.querySelector("h2");
@@ -92,6 +155,13 @@ export function rise(root: Element) {
       lede,
       { autoAlpha: 0, y: 16, duration: 0.6, ease: "power3.out" },
       "<0.25",
+    );
+  const docs = root.querySelector("[data-docs-link]");
+  if (docs)
+    tl.from(
+      docs,
+      { autoAlpha: 0, y: 12, duration: 0.5, ease: "power3.out" },
+      "<0.15",
     );
   playOnEnter(heading, tl, "top 85%");
 }
