@@ -27,6 +27,8 @@ Load the `at3ch-app` skill (`.agents/skills/at3ch-app/SKILL.md`) before changing
 
 `bun run dev` · `bun run check` · `bun run fix` · `bun run test` · `bun run build` · `bun run preview` (also `just site <recipe>` from the repo root; `just site` lists every recipe, in `site.just`). Bun is the package manager; `cf` and the Vite build run on Node, and the config loader refuses Bun. Load the `cf-cli` skill before running Cloudflare commands, and add no Wrangler file.
 
+From the repo root, `just setup` installs the Go modules and the `web/` and `site/` packages (a fresh worktree has no `node_modules`), and `just check` runs everything a release checks: Go tests and lint, `web/`, and this site's check and tests. Worktrunk's `.config/wt.toml` runs `just setup` when it creates a worktree and `just check` before a merge.
+
 ## Deploys
 
 `.github/workflows/release.yml` deploys after every `v*` release, and on a manual run for a docs fix between releases. `.github/workflows/site.yml` checks pull requests. Don't deploy from a laptop unless asked.
