@@ -196,3 +196,45 @@ export const AGENT = {
     alt: "A brutalist concrete greenhouse glowing with violet light at dusk in the rain",
   },
 };
+
+/**
+ * Recipes: one photo of a cook and what the three official recipes made of
+ * it, each a real run (`imagine -i kitchen.png --recipe <name>`) with the
+ * time it took. Layers is full-canvas, so its pictures stack back into the
+ * photo: the background first, then each cut-out where it stood.
+ */
+export const RECIPES = {
+  photo: {
+    src: "/landing/recipe-kitchen.webp",
+    alt: "A man in a violet hoodie cooking at night, reading a recipe book in one hand and stirring a pan with the other",
+  },
+  layers: {
+    seconds: 99,
+    pictures: [
+      {
+        src: "/landing/recipe-layers-1.webp",
+        alt: "Layer 1: the empty kitchen",
+      },
+      { src: "/landing/recipe-layers-2.webp", alt: "Layer 2: the laptop" },
+      { src: "/landing/recipe-layers-3.webp", alt: "Layer 3: the cook" },
+      {
+        src: "/landing/recipe-layers-4.webp",
+        alt: "Layer 4: the pan and its steam",
+      },
+      {
+        src: "/landing/recipe-layers-5.webp",
+        alt: "Layer 5: the cutting board",
+      },
+    ],
+  },
+  depth: {
+    seconds: 66,
+    src: "/landing/recipe-depth.webp",
+    alt: "A depth map of the kitchen: red up close, through yellow and green, to blue past the window",
+  },
+  normals: {
+    seconds: 72,
+    src: "/landing/recipe-normals.webp",
+    alt: "A surface normal map of the kitchen in pink, green and blue",
+  },
+};
