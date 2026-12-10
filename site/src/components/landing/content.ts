@@ -238,3 +238,44 @@ export const RECIPES = {
     alt: "A surface normal map of the kitchen in pink, green and blue",
   },
 };
+
+/**
+ * The poster `--svg` gave back for a picture of a paper airplane, layer by
+ * layer, in its own 900 × 1200 coordinates: two pictures, and the circle,
+ * the path and the type as the SVG has them. `box` is each item's
+ * selection box, as an editor would draw it.
+ */
+export const SVG_POSTER = {
+  width: 900,
+  height: 1200,
+  alt: "A lime poster of a paper airplane folded from a dot-matrix printout, trailing a pink dashed loop, with the word imagine",
+  background: { src: "/landing/svg-background.webp" },
+  airplane: {
+    src: "/landing/svg-airplane.webp",
+    box: { x: 330, y: 247, width: 503, height: 426 },
+  },
+  circle: {
+    cx: 806,
+    cy: 93,
+    r: 44,
+    fill: "#7e22fb",
+    box: { x: 757, y: 44, width: 98, height: 98 },
+  },
+  path: {
+    d: "M 68 914 C 175 910, 286 845, 348 745 C 384 690, 358 615, 290 615 C 228 615, 208 672, 224 714 C 242 758, 325 762, 392 732 C 435 712, 462 686, 478 660",
+    stroke: "#f774ce",
+    width: 11.5,
+    dash: "23 15",
+    box: { x: 62, y: 605, width: 422, height: 318 },
+  },
+  text: {
+    value: "imagine",
+    x: 48,
+    y: 1146,
+    size: 136,
+    tracking: -8.5,
+    fill: "#111111",
+    offset: "#7e22fb",
+    box: { x: 44, y: 1031, width: 508, height: 152 },
+  },
+};

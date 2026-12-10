@@ -8,6 +8,7 @@ import { Footer } from "@/components/landing/footer";
 import { Hero } from "@/components/landing/hero";
 import { Providers } from "@/components/landing/providers";
 import { Recipes } from "@/components/landing/recipes";
+import { Svg } from "@/components/landing/svg";
 import { homeStructuredData, seo } from "@/lib/seo";
 import { site } from "@/lib/shared";
 
@@ -31,6 +32,7 @@ function Home() {
       <Edit />
       <Recipes />
       <Batch />
+      <Svg />
       <Providers />
       <Agent />
       <Finale />
