@@ -1,6 +1,6 @@
 ---
-title: Recipes
-description: Save the flags you'd type, with or without a prompt, and start any run from them with --recipe, on imagine, upscale or describe.
+title: Save settings as recipes
+description: Save the flags you'd type, with or without a prompt, and start any run from them with --recipe, on imagine, upscale, or describe.
 ---
 
 A recipe is a saved set of flags: a model, size, thinking level, provider, output folder, a prompt, or any mix of them. Start a run from one with `--recipe`:
@@ -9,17 +9,17 @@ A recipe is a saved set of flags: a model, size, thinking level, provider, outpu
 imagine -i room.png --recipe depth -f room_depth.png
 ```
 
-That runs the `depth` recipe's prompt with its model, size and thinking level. `imagine recipe list` shows every recipe.
+That runs the `depth` recipe's prompt with its model, size, and thinking level. `imagine recipe list` shows every recipe.
 
 ## Official recipes
 
 | Recipe | What it makes |
 |---|---|
-| `layers` | Splits the `-i` image into full-canvas layers: the inpainted background first, then each subject, prop and text group on a transparent background. Every layer is saved (`poster.png`, `poster_part2.png`, ...). |
+| `layers` | Splits the `-i` image into full-canvas layers: the inpainted background first, then each subject, prop, and text group on a transparent background. Every layer is saved (`poster.png`, `poster_part2.png`, ...). |
 | `depth` | A metric depth map, colour-coded on a rainbow scale from black at 0 m to white at infinity, so a script can read distances back from it. |
 | `normals` | A camera-space surface normal map: each colour is the direction a surface faces. |
 
-All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location), at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colours a depth or normal map encodes.
+All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location) at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colours a depth or normal map encodes.
 
 ## Adjust a run
 
@@ -60,7 +60,7 @@ imagine --recipe hero -p "A lighthouse in a storm" -f lighthouse.png
 | Key | What it does |
 |---|---|
 | `description` | Shown in `imagine recipe list`. |
-| `command` | The command the recipe runs on: `imagine` (the default), `upscale` or `describe`. |
+| `command` | The command the recipe runs on: `imagine` (the default), `upscale`, or `describe`. |
 | `prompt` | On `imagine`, goes before your `-p` parts, so `-p` is optional. On `describe`, it's the `--prompt` instruction. |
 | `requires-input` | `true` stops a run without `-i` with a clear message. |
 | any flag | `model`, `size`, `aspect-ratio`, `thinking`, `provider`, `output`, `filename`, `count`, `quality`, ... |

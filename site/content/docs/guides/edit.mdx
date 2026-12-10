@@ -72,12 +72,10 @@ Any extra `-i` images after the first go along as references, so you can pass a 
 
 ## Split an image into layers
 
-Nano Banana 3 can decompose a photo into separate transparent layers with no extra flag. Just pass `-i` and ask in the prompt:
+Nano Banana 3 can decompose a photo into separate transparent layers. The `layers` [recipe](/docs/guides/recipes) sends the prompt and settings for it; add `-p` to name the layers you want:
 
 ```bash
-imagine \
-  -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" \
-  -i photo.png -a 4:3 -t high -f layers.png
+imagine -i photo.png --recipe layers -p "Layers: the background, the teapot, the cup" -f layers.png
 ```
 
-imagine saves every returned layer (`layers.png`, `layers_part2.png`, `layers_part3.png`).
+imagine saves every returned layer (`layers.png`, `layers_part2.png`, `layers_part3.png`). The `depth` and `normals` recipes turn a photo into a depth map or a surface normal map the same way.

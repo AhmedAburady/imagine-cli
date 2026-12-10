@@ -1,6 +1,6 @@
 ---
 name: imagine-cli
-description: imagine is a command-line tool that generates and edits images with Google Gemini, Vertex AI and OpenAI (gpt-image-2.5), describes images, and runs many jobs from one YAML/JSON batch file. Use it whenever the user wants images generated or edited from the terminal, mentions imagine or its providers, needs to set up a Gemini / OpenAI / Vertex key or a ChatGPT sign-in, or hands over a batch file of image jobs, even if they never say "imagine".
+description: imagine is a command-line tool that generates and edits images with Google Gemini, Vertex AI and OpenAI (gpt-image-2.5), upscales and describes images, runs many jobs from one YAML/JSON batch file, and saves flags as reusable recipes (built in: layer splits, depth maps, surface normal maps). Use it whenever the user wants images generated, edited, upscaled, split into layers or turned into depth maps from the terminal, mentions imagine, its recipes or its providers, needs to set up a Gemini / OpenAI / Vertex key or a ChatGPT sign-in, or hands over a batch file of image jobs, even if they never say "imagine".
 ---
 
 # imagine
@@ -59,6 +59,7 @@ OpenAI can also bill a ChatGPT plan instead of an API key: the user runs `imagin
 | `-i` | Reference image or folder, repeatable. Switches to edit mode. |
 | `-r` | Name the output after the single `-i` file (not with `-f`) |
 | `--embed-metadata` | Store prompt, model and provider in the PNG (`imagine metadata file.png` reads them back) |
+| `--recipe` | Start from a saved recipe (see [Recipes](#recipes)); flags you pass win, `-p` adds to its prompt |
 
 ### Provider options
 
@@ -70,7 +71,7 @@ Values to offer when asking (rule 2). A flag the active provider doesn't have is
 - `-a` aspect ratio: `1:1 1:4 1:8 2:3 3:2 3:4 4:1 4:3 4:5 5:4 8:1 9:16 16:9 21:9`; omit for auto
 - `-g` web grounding (not `flash-lite`), `-I` image search (`nb3`, `flash`), `-t minimal|medium|high` thinking (not `pro`; `medium` is `nb3` and `flash` only)
 - `--background auto|opaque|transparent` (`nb3`; transparent needs PNG output), `--svg` editable layered SVG plus PNG preview (`nb3`; not with `-g`/`-I`)
-- Layer splits, cutouts and depth maps come from the prompt with `-i`; every returned image is saved (`name.png`, `name_part2.png`, ...)
+- Layer splits, depth maps and surface normal maps: use the official recipes (`--recipe layers|depth|normals` with `-i`, see [Recipes](#recipes)). Cutouts come from the prompt with `-i`. Every returned image is saved (`name.png`, `name_part2.png`, ...)
 - Edit only part of an image (`nb3`): `--mask-file mask.png` (a PNG of the `-i` image's size, white = edit) for scripts; `--mask` opens a browser editor for a person to paint, so don't run it unattended
 
 **OpenAI** (details: [references/openai.md](references/openai.md))

@@ -54,6 +54,15 @@ imagine -p style.md -p "a fox in the snow"
 imagine -i kitchen.png --mask
 ```
 
+### Save your settings as recipes
+
+A recipe is the flags you'd type, saved under a name. The built-in ones split an image into layers or turn it into a depth or surface normal map.
+
+```bash
+imagine -i room.png --recipe depth -f room_depth.png
+imagine recipe edit hero
+```
+
 ### Upscale and describe
 
 Make an image bigger without changing it, or turn a picture into a prompt you can reuse.

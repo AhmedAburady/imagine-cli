@@ -34,6 +34,22 @@ imagine upscale -i photo.png -s 2K
 imagine upscale -i photo_2K.png -s 8K -f photo_8K.png
 ```
 
+## Save your settings as a recipe
+
+Upscale the same way every time with a [recipe](/docs/guides/recipes) for `upscale`:
+
+```yaml
+# ~/.config/imagine/recipes/print.yaml
+description: 8K for print, with the model recorded in the PNG
+command: upscale
+size: 8K
+embed-metadata: true
+```
+
+```bash
+imagine upscale -i photo.png --recipe print
+```
+
 ## Good to know
 
 - Input limits are checked locally before any API call: each side 16 to 16,384 px, up to 8192x8192 total pixels, and aspect ratio between 1:8 and 8:1.

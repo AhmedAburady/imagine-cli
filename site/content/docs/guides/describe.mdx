@@ -70,4 +70,20 @@ Want a different permanent default for `describe` than for generating images?
 imagine providers use openai --vision
 ```
 
+## Save an instruction as a recipe
+
+Keep an instruction you use often in a [recipe](/docs/guides/recipes) for `describe`. Its `prompt` becomes the `--prompt` instruction:
+
+```yaml
+# ~/.config/imagine/recipes/alt-text.yaml
+description: One-sentence alt text
+command: describe
+prompt: Write alt text for this image in one plain sentence.
+effort: low
+```
+
+```bash
+imagine describe -i photo.png --recipe alt-text
+```
+
 See every flag on [`imagine describe`](/docs/commands/describe).

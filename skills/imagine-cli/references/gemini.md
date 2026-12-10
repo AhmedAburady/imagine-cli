@@ -51,13 +51,13 @@ Because `MaxBatchN=1`, imagine's orchestrator issues `-n` parallel API calls —
 
 ## Nano Banana 3 workflows
 
-Layer splits, cutouts and depth or normal maps need no flag: ask for them in the prompt and pass the image with `-i`. When one call returns several images, imagine saves them all. The first keeps the plain name and the rest get `_part2`, `_part3`, … (`layers.png`, `layers_part2.png`, `layers_part3.png`); with `-n` they follow the numbered name (`layers_1_part2.png`). A file in a format the output has not used yet keeps the plain name (`poster.svg` and `poster.png` with `--svg`). The results table lists every file.
+Layer splits, depth maps and surface normal maps have official recipes: `--recipe layers`, `--recipe depth` and `--recipe normals` with `-i` send Google's prompt with `-s 2K -t high` (add `-p` to name the layers). Cutouts need no flag: ask for them in the prompt and pass the image with `-i`. When one call returns several images, imagine saves them all. The first keeps the plain name and the rest get `_part2`, `_part3`, … (`layers.png`, `layers_part2.png`, `layers_part3.png`); with `-n` they follow the numbered name (`layers_1_part2.png`). A file in a format the output has not used yet keeps the plain name (`poster.svg` and `poster.png` with `--svg`). The results table lists every file.
 
 - **Transparent asset:** `imagine -p "a brass compass game icon" --background transparent -s 2K`. Leave background words such as "white background" or "checkerboard" out of the prompt.
 - **Edit a transparent PNG and keep the alpha:** `imagine -p "turn the brass into verdigris copper" -i icon.png --background transparent`.
-- **Layer split** (3 to 6 full-canvas PNGs, background first, then transparent foreground layers): name each layer in the prompt, match the source ratio with `-a`, and use `-t high`.
+- **Layer split** (3 to 6 full-canvas PNGs, background first, then transparent foreground layers): `imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the title" -f poster.png`.
 - **Cutouts:** ask for one transparent cutout per object and add `--background transparent`; every returned image is transparent.
-- **Depth, normals, segmentation maps:** describe the colour encoding in the prompt (see Google's "promptable visual perception" guide) and keep PNG output.
+- **Depth and normal maps:** `--recipe depth` or `--recipe normals` with `-i`, saved as `.png`. For segmentation maps, describe the colour encoding in the prompt (see Google's "promptable visual perception" guide) and keep PNG output.
 - **Layered SVG:** `imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4`.
 
 Complex layer splits, 4K and 8K at `-t high`, and SVG can take several minutes; imagine waits up to 10 minutes per call.
