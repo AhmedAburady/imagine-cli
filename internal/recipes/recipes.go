@@ -50,8 +50,6 @@ const (
 	Describe = "describe"
 )
 
-
-
 // Source says where the recipe in use comes from.
 type Source string
 
@@ -94,12 +92,21 @@ func checkName(name string) error {
 // whether the others are flags of its command is for the caller to check
 // (see Validator), since only the commands know their flags.
 func parse(name string, data []byte) (*Recipe, error) {
+	// Recipes are printed (list, show, update) and may come from the
+	// network: no escape sequences that would drive the terminal.
+	if i := slices.IndexFunc([]rune(string(data)), isControl); i >= 0 {
+		return nil, fmt.Errorf("recipe %s: contains a control character (%U); recipes are plain text", name, []rune(string(data))[i])
+	}
 	var raw map[string]any
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("recipe %s: %w", name, err)
 	}
 	r := &Recipe{Name: name, Command: Imagine, Values: map[string]any{}}
 	for k, v := range raw {
+		// YAML escapes ("\e") decode to control characters too.
+		if text, ok := v.(string); strings.ContainsFunc(k, isControl) || ok && strings.ContainsFunc(text, isControl) {
+			return nil, fmt.Errorf("recipe %s: %q contains a control character; recipes are plain text", name, k)
+		}
 		switch k {
 		case "description", "command", "prompt":
 			s, ok := v.(string)
@@ -129,10 +136,10 @@ func parse(name string, data []byte) (*Recipe, error) {
 			return nil, fmt.Errorf("recipe %s: %s is not a setting", name, k)
 		default:
 			switch v.(type) {
-			case string, bool, int, float64:
+			case string, bool, int:
 				r.Values[k] = v
 			default:
-				return nil, fmt.Errorf("recipe %s: %s must be a single value", name, k)
+				return nil, fmt.Errorf("recipe %s: %q must be text, a whole number, or true or false", name, k)
 			}
 		}
 	}
@@ -194,10 +201,12 @@ func (s *Store) Get(name string) (*Recipe, error) {
 }
 
 func (s *Store) get(name string, manifest map[string]string) (*Recipe, error) {
-	path := s.path(name)
-	data, err := os.ReadFile(path)
-	if s.Dir == "" {
-		err = fs.ErrNotExist
+	var path string
+	var data []byte
+	err := fs.ErrNotExist // no user folder: only the built-ins
+	if s.Dir != "" {
+		path = s.path(name)
+		data, err = os.ReadFile(path)
 	}
 	switch {
 	case err == nil:
@@ -325,7 +334,11 @@ func (s *Store) Prepare(name string) (string, error) {
 	data, err := fs.ReadFile(s.Official, name+ext)
 	switch {
 	case err == nil:
-		if err := s.writeOfficial(name, data); err != nil {
+		manifest, err := s.readManifest()
+		if err != nil {
+			return "", err
+		}
+		if err := s.writeOfficial(name, data, manifest); err != nil {
 			return "", err
 		}
 	case errors.Is(err, fs.ErrNotExist):
@@ -374,16 +387,13 @@ func (s *Store) Reset(name string) (*Recipe, error) {
 	return s.get(name, manifest)
 }
 
-// writeOfficial writes an official recipe's file and records its hash.
-func (s *Store) writeOfficial(name string, data []byte) error {
+// writeOfficial writes an official recipe's file and records its hash in
+// manifest, the store's manifest as read, which it then saves.
+func (s *Store) writeOfficial(name string, data []byte, manifest map[string]string) error {
 	if err := s.mkdir(); err != nil {
 		return err
 	}
 	if err := writeFile(s.path(name), data); err != nil {
-		return err
-	}
-	manifest, err := s.readManifest()
-	if err != nil {
 		return err
 	}
 	manifest[name] = hash(data)
@@ -404,6 +414,9 @@ func (s *Store) readManifest() (map[string]string, error) {
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, fmt.Errorf("read %s: %w", filepath.Join(s.Dir, manifestName), err)
+	}
+	if m == nil { // the file held null
+		m = map[string]string{}
 	}
 	return m, nil
 }
@@ -444,6 +457,16 @@ func writeFile(path string, data []byte) (err error) {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// isControl reports characters that would drive a terminal: C0 and C1
+// controls and DEL, except tab and line breaks.
+func isControl(r rune) bool {
+	switch r {
+	case '\t', '\n', '\r':
+		return false
+	}
+	return r < 0x20 || (r >= 0x7f && r <= 0x9f)
 }
 
 func hash(data []byte) string {

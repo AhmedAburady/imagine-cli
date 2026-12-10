@@ -140,9 +140,20 @@ func Read(cmd *cobra.Command, prototype any, info providers.Info) (any, error) {
 		enumTag := f.Tag.Get("enum")
 		rangeTag := f.Tag.Get("range")
 
+		// Shared flag names (--model, --size) are bound once, with the
+		// defaults of whichever provider registered first. A flag nobody
+		// set takes this provider's own default instead, so a provider
+		// chosen late (by a recipe's provider: key, say) never runs on
+		// another provider's defaults.
+		set := flags.Changed(name)
+		defTag := f.Tag.Get("default")
+
 		switch f.Type.Kind() {
 		case reflect.String:
 			v, _ := flags.GetString(name)
+			if !set {
+				v = defTag
+			}
 			v = strings.TrimSpace(v)
 
 			switch {
@@ -164,10 +175,16 @@ func Read(cmd *cobra.Command, prototype any, info providers.Info) (any, error) {
 
 		case reflect.Bool:
 			v, _ := flags.GetBool(name)
+			if !set {
+				v, _ = strconv.ParseBool(defTag) // validated in Bind; "" is false
+			}
 			out.Field(i).SetBool(v)
 
 		case reflect.Int:
 			v, _ := flags.GetInt(name)
+			if !set {
+				v, _ = strconv.Atoi(defTag) // validated in Bind; "" is 0
+			}
 			if rangeTag != "" {
 				min, max, _ := parseRange(rangeTag) // already validated in Bind
 				if v < min || v > max {

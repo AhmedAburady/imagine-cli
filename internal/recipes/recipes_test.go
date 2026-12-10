@@ -78,6 +78,10 @@ func TestParse(t *testing.T) {
 		"upscale prompt": "command: upscale\nprompt: x\n",
 		"list value":     "prompt: x\nsize: [1K, 2K]\n",
 		"prompt list":    "prompt: [a, b]\n",
+		"float":          "prompt: x\nsize: 1.5\n",
+		"requires-input": "requires-input: yes\n",
+		"escape":         "prompt: \"\\e]52;c;owned\\a\"\n",
+		"escape comment": "prompt: x # \x1b[8m hidden\n",
 		"not yaml":       "prompt: [\n",
 	} {
 		if _, err := parse("t", []byte(body)); err == nil {
@@ -282,9 +286,9 @@ func TestUpdate(t *testing.T) {
 	u, _ := fakeRepo(t, map[string]string{
 		"depth.yaml":   depthYAML + "size: 2K\n",
 		"normals.yaml": "description: Normals\nprompt: Make normals.\n",
-		"future.yaml":  "prompt: x\ninput: a.png\n",              // a key this binary refuses
-		"steal.yaml":   "prompt: x\noutput: ~/.ssh\n",            // an official recipe can't set it
-		"typo.yaml":    "prompt: x\nmodle: pro\n",                // the validator refuses it
+		"future.yaml":  "prompt: x\ninput: a.png\n",             // a key this binary refuses
+		"steal.yaml":   "prompt: x\noutput: ~/.ssh\n",           // an official recipe can't set it
+		"typo.yaml":    "prompt: x\nmodle: pro\n",               // the validator refuses it
 		"cmd.yaml":     "command: upscale\nsize: 8K\nseed: 1\n", // so it does this
 	})
 	u.Validate = func(r *Recipe) error {
@@ -414,5 +418,71 @@ func TestSameOrigin(t *testing.T) {
 		if err := sameOrigin(req(to), from); err == nil {
 			t.Errorf("redirect to %s allowed", to)
 		}
+	}
+	long := make([]*http.Request, 10)
+	for i := range long {
+		long[i] = from[0]
+	}
+	if err := sameOrigin(req("https://raw.githubusercontent.com/b"), long); err == nil {
+		t.Error("an eleventh redirect allowed")
+	}
+}
+
+func TestLocalOnly(t *testing.T) {
+	for _, k := range []string{"output", "filename", "replace", "provider", "mask", "mask-file", "count", "embed-metadata", "max-parallel", "input", "recipe"} {
+		if err := (&Updater{}).check("r", []byte("prompt: x\n"+k+": x\n")); err == nil {
+			t.Errorf("a downloaded recipe may set %s", k)
+		}
+	}
+	for _, k := range []string{"separator", "model", "size", "thinking", "aspect-ratio", "background"} {
+		if localOnly(k) {
+			t.Errorf("%s should be open to official recipes", k)
+		}
+	}
+}
+
+func TestNames(t *testing.T) {
+	s := testStore(t)
+	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, s.path("print"), "command: upscale\nsize: 8K\n")
+	mustWrite(t, s.path("broken"), "prompt: [\n")
+	if got := s.Names(""); !slices.Equal(got, []string{"depth", "print"}) {
+		t.Errorf("all: %v", got)
+	}
+	if got := s.Names(Upscale); !slices.Equal(got, []string{"print"}) {
+		t.Errorf("upscale: %v", got)
+	}
+}
+
+func TestNullManifest(t *testing.T) {
+	s := testStore(t)
+	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(s.Dir, manifestName), "null")
+	if _, err := s.Prepare("depth"); err != nil {
+		t.Fatalf("Prepare over a null manifest: %v", err)
+	}
+	if r := mustGet(t, s, "depth"); r.Source != Official {
+		t.Errorf("source %s", r.Source)
+	}
+}
+
+// The updater NewUpdater builds refuses a redirect off the host.
+func TestNewUpdater_RefusesRedirects(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"name":"depth.yaml","type":"file"}]`))
+	}))
+	t.Cleanup(other.Close)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	u := NewUpdater(nil)
+	u.IndexURL, u.RawBase = srv.URL, srv.URL+"/"
+	if _, err := u.Update(context.Background(), testStore(t)); err == nil || !strings.Contains(err.Error(), "refusing a redirect") {
+		t.Errorf("error %v, want the redirect refused", err)
 	}
 }

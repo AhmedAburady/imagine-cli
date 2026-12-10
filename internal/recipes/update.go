@@ -1,16 +1,21 @@
 package recipes
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/AhmedAburady/imagine-cli/cli"
 )
 
 // The repository's recipes folder on its main branch: the API lists it, and
@@ -21,11 +26,20 @@ const (
 	rawBase  = "https://raw.githubusercontent.com/AhmedAburady/imagine-cli/main/recipes/"
 )
 
-// downloadOnly are keys a downloaded recipe may not set: where a run reads
-// and writes, which provider (and account) it bills, and the browser
-// editor. A recipe of the user's own may set them; an official one only
-// shapes the image.
-var downloadOnly = []string{"output", "filename", "replace", "provider", "mask", "mask-file"}
+// localOnly reports keys only the user's own recipes may set. A downloaded
+// recipe only shapes the image: it may not set a common flag (where a run
+// reads and writes, how many images it bills, which provider, what the
+// PNG records, and any common flag added later), except the prompt
+// separator, nor the browser mask editor or a mask file.
+func localOnly(key string) bool {
+	switch key {
+	case "separator":
+		return false
+	case "mask", "mask-file":
+		return true
+	}
+	return cli.IsCommonFlag(key)
+}
 
 // maxRecipeSize caps a downloaded recipe; real ones are a few KB.
 const maxRecipeSize = 256 << 10
@@ -119,7 +133,7 @@ func (u *Updater) Update(ctx context.Context, s *Store) ([]UpdateResult, error) 
 			results = append(results, UpdateResult{Name: name, Outcome: Invalid, Err: err})
 			continue
 		}
-		outcome, err := s.update(name, data, manifest[name])
+		outcome, err := s.update(name, data, manifest)
 		if err != nil {
 			return results, err
 		}
@@ -135,9 +149,9 @@ func (u *Updater) check(name string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	for _, k := range downloadOnly {
-		if _, ok := r.Values[k]; ok {
-			return fmt.Errorf("recipe %s: an official recipe cannot set %s", name, k)
+	for _, k := range slices.Sorted(maps.Keys(r.Values)) {
+		if localOnly(k) {
+			return fmt.Errorf("recipe %s: an official recipe cannot set %q", name, k)
 		}
 	}
 	if u.Validate != nil {
@@ -147,24 +161,24 @@ func (u *Updater) check(name string, data []byte) error {
 }
 
 // update writes an official recipe unless the user's file would be lost.
-func (s *Store) update(name string, data []byte, recorded string) (Outcome, error) {
+func (s *Store) update(name string, data []byte, manifest map[string]string) (Outcome, error) {
 	current, err := os.ReadFile(s.path(name))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return Added, s.writeOfficial(name, data)
+		return Added, s.writeOfficial(name, data, manifest)
 	case err != nil:
 		return "", err
 	}
-	switch classify(current, recorded) {
+	switch classify(current, manifest[name]) {
 	case Custom:
 		return KeptOwn, nil
 	case Edited:
 		return KeptEdit, nil
 	}
-	if string(current) == string(data) {
+	if bytes.Equal(current, data) {
 		return Unchanged, nil
 	}
-	return Updated, s.writeOfficial(name, data)
+	return Updated, s.writeOfficial(name, data, manifest)
 }
 
 func (u *Updater) getJSON(ctx context.Context, url string, v any) error {

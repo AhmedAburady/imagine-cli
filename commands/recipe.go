@@ -35,89 +35,107 @@ func applyRecipe(cmd *cobra.Command, name, command string) (*recipes.Recipe, err
 	if r.Command != command {
 		return nil, fmt.Errorf("recipe %s is for %s: run it as %s --recipe %s", r.Name, commandLine(r.Command), commandLine(r.Command), r.Name)
 	}
+	flags, err := recipeFlags(cmd.Flags(), r)
+	if err != nil {
+		return nil, err
+	}
 	// What the user typed, before the recipe sets anything.
 	typed := map[string]bool{}
 	cmd.Flags().Visit(func(fl *pflag.Flag) { typed[fl.Name] = true })
-
-	values := recipeValues(r)
-	for _, key := range slices.Sorted(maps.Keys(values)) {
-		fl := cmd.Flags().Lookup(key)
-		if fl == nil {
-			return nil, fmt.Errorf("recipe %s: %s has no --%s flag", r.Name, commandLine(command), key)
-		}
-		if typed[key] || typed[cli.Excludes(key)] {
+	for _, f := range flags {
+		if typed[f.name] || typed[cli.Excludes(f.name)] {
 			continue
 		}
-		value, err := flagValue(fl, values[key])
-		if err != nil {
-			return nil, fmt.Errorf("recipe %s: %w", r.Name, err)
-		}
-		if err := cmd.Flags().Set(key, value); err != nil {
-			return nil, fmt.Errorf("recipe %s: %s: %w", r.Name, key, err)
+		if err := cmd.Flags().Set(f.name, f.value); err != nil {
+			return nil, fmt.Errorf("recipe %s: %s: %w", r.Name, f.name, err)
 		}
 	}
 	return r, nil
 }
 
-// recipeValues are the flags a recipe sets: its values, plus on describe
-// its prompt as the --prompt instruction.
-func recipeValues(r *recipes.Recipe) map[string]any {
+// recipeFlag is one flag a recipe sets, with its value as text.
+type recipeFlag struct{ name, value string }
+
+// recipeFlags checks a recipe against its command's flags and returns what
+// it sets, in name order: every key must be a flag, every value of the
+// flag's type, and no two keys may exclude each other. Running a recipe and
+// validating one share it.
+func recipeFlags(flags *pflag.FlagSet, r *recipes.Recipe) ([]recipeFlag, error) {
 	values := maps.Clone(r.Values)
 	if r.Prompt != "" && r.Command == recipes.Describe {
-		values["prompt"] = r.Prompt
+		values["prompt"] = r.Prompt // describe's prompt is its --prompt instruction
 	}
-	return values
+	out := make([]recipeFlag, 0, len(values))
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		fl := flags.Lookup(key)
+		if fl == nil {
+			return nil, fmt.Errorf("recipe %s: %s has no --%s flag", r.Name, commandLine(r.Command), key)
+		}
+		if other := cli.Excludes(key); other != "" && key < other {
+			if _, both := values[other]; both {
+				return nil, fmt.Errorf("recipe %s: sets both %s and %s, which exclude each other", r.Name, key, other)
+			}
+		}
+		value, err := flagValue(fl, values[key])
+		if err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", r.Name, err)
+		}
+		out = append(out, recipeFlag{key, value})
+	}
+	return out, nil
 }
 
-// flagValue renders a recipe value for fl, refusing the wrong type as a
-// batch file does: true or false for a switch, a whole number for a count,
-// text for the rest.
+// flagValue renders a recipe value for fl as a batch file does: true or
+// false for a switch, a whole number for a count, and for text, any value
+// written as text.
 func flagValue(fl *pflag.Flag, v any) (string, error) {
 	switch fl.Value.Type() {
 	case "bool":
 		if b, ok := v.(bool); ok {
 			return strconv.FormatBool(b), nil
 		}
-		return "", fmt.Errorf("%s takes true or false, not %v", fl.Name, v)
+		return "", fmt.Errorf("%s takes true or false, not %q", fl.Name, fmt.Sprint(v))
 	case "int":
 		if n, ok := v.(int); ok {
 			return strconv.Itoa(n), nil
 		}
-		return "", fmt.Errorf("%s takes a whole number, not %v", fl.Name, v)
-	case "string":
-		if s, ok := v.(string); ok {
-			return s, nil
-		}
-		return "", fmt.Errorf("%s takes text, not %v: put it in quotes", fl.Name, v)
+		return "", fmt.Errorf("%s takes a whole number, not %q", fl.Name, fmt.Sprint(v))
 	default:
 		return fmt.Sprint(v), nil
 	}
 }
 
-// validateRecipe checks every key of a recipe against a fresh copy of its
-// command's flags, so recipe edit and recipe update catch a typo or a flag
-// from a newer imagine before a run does.
-func validateRecipe(r *recipes.Recipe) error {
-	var cmd *cobra.Command
-	switch r.Command {
+// recipeCommand is a fresh copy of the command a recipe runs on.
+func recipeCommand(command string) (*cobra.Command, error) {
+	switch command {
+	case recipes.Imagine:
+		return NewRootCmd("", "", ""), nil
 	case recipes.Upscale:
-		cmd = newUpscaleCmd()
+		return newUpscaleCmd(), nil
 	case recipes.Describe:
-		cmd = newDescribeCmd("")
-	default:
-		cmd = NewRootCmd("", "", "")
+		return newDescribeCmd(""), nil
 	}
-	values := recipeValues(r)
-	for _, key := range slices.Sorted(maps.Keys(values)) {
-		fl := cmd.Flags().Lookup(key)
-		if fl == nil {
-			return fmt.Errorf("recipe %s: %s has no --%s flag", r.Name, commandLine(r.Command), key)
+	return nil, fmt.Errorf("no command %q", command)
+}
+
+// newRecipeValidator checks recipes against their command's flags, so
+// recipe edit and recipe update catch a typo, or a flag from a newer
+// imagine, before a run does. It builds each command once.
+func newRecipeValidator() recipes.Validator {
+	sets := map[string]*pflag.FlagSet{}
+	return func(r *recipes.Recipe) error {
+		flags, ok := sets[r.Command]
+		if !ok {
+			cmd, err := recipeCommand(r.Command)
+			if err != nil {
+				return fmt.Errorf("recipe %s: %w", r.Name, err)
+			}
+			flags = cmd.Flags()
+			sets[r.Command] = flags
 		}
-		if _, err := flagValue(fl, values[key]); err != nil {
-			return fmt.Errorf("recipe %s: %w", r.Name, err)
-		}
+		_, err := recipeFlags(flags, r)
+		return err
 	}
-	return nil
 }
 
 // commandLine is how a recipe's command is typed.
@@ -279,7 +297,7 @@ func runRecipeEdit(cmd *cobra.Command, args []string) error {
 	}
 	r, err := store.Get(args[0])
 	if err == nil {
-		err = validateRecipe(r)
+		err = newRecipeValidator()(r)
 	}
 	if err != nil {
 		return fmt.Errorf("%w\nFix it with: imagine recipe edit %s", err, args[0])
@@ -325,7 +343,7 @@ func runRecipeReset(cmd *cobra.Command, args []string) error {
 
 func runRecipeUpdate(cmd *cobra.Command, _ []string) error {
 	store := recipes.Open()
-	results, err := recipes.NewUpdater(validateRecipe).Update(cmd.Context(), store)
+	results, err := recipes.NewUpdater(newRecipeValidator()).Update(cmd.Context(), store)
 	printUpdate(cmd.OutOrStdout(), results)
 	if err != nil {
 		return err

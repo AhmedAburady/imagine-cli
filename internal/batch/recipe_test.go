@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -150,5 +151,80 @@ func TestResolve_RecipeExcludedKey(t *testing.T) {
 	}
 	if opts := r.ProviderOpts.(*gemini.Options); opts.Size != "4K" {
 		t.Errorf("size %s: want the recipe's", opts.Size)
+	}
+}
+
+// countFS counts the opens of each file.
+type countFS struct {
+	fs.FS
+	opens map[string]int
+}
+
+func (c countFS) Open(name string) (fs.File, error) {
+	c.opens[name]++
+	return c.FS.Open(name)
+}
+
+// Entries naming one recipe read it once, and one entry's keys don't leak
+// into the next.
+func TestResolve_RecipeReadOnceAndIsolated(t *testing.T) {
+	store := recipeStore(t)
+	counted := countFS{FS: store.Official, opens: map[string]int{}}
+	store.Official = counted
+	img := writePNG(t)
+	spec := &batch.Spec{Entries: []batch.Entry{
+		{Key: "a", Index: 0, Raw: map[string]any{"recipe": "named", "input": img, "replace": true}},
+		{Key: "b", Index: 1, Raw: map[string]any{"recipe": "named", "input": img, "size": "4K"}},
+		{Key: "c", Index: 2, Raw: map[string]any{"recipe": "nope", "prompt": "x"}},
+		{Key: "d", Index: 3, Raw: map[string]any{"recipe": "nope", "prompt": "x"}},
+	}}
+	_, err := batch.Resolve(batch.ResolveContext{
+		Spec: spec, CLIOptions: defaultCLI(), Cmd: stubCmd(t), Config: stubConfig(),
+		DefaultProvider: "gemini", Recipes: store,
+	})
+	if err == nil || strings.Count(err.Error(), `no recipe "nope"`) != 2 {
+		t.Fatalf("error %v, want both nope entries reported", err)
+	}
+	if counted.opens["named.yaml"] != 1 || counted.opens["nope.yaml"] != 1 {
+		t.Errorf("opens %v, want each recipe read once", counted.opens)
+	}
+
+	spec.Entries = spec.Entries[:2]
+	resolved, err := batch.Resolve(batch.ResolveContext{
+		Spec: spec, CLIOptions: defaultCLI(), Cmd: stubCmd(t), Config: stubConfig(),
+		DefaultProvider: "gemini", Recipes: store,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := resolved[1]; b.Params.OutputFilename != "fixed.png" || b.Params.PreserveFilename {
+		t.Errorf("entry b %+v: entry a's replace leaked into it", b.Params)
+	}
+}
+
+func TestResolve_RecipeMaxParallelIgnored(t *testing.T) {
+	store := recipeStore(t)
+	store.Official = fstest.MapFS{"fast.yaml": {Data: []byte("prompt: x\nmax-parallel: 2\n")}}
+	_, err := batch.Resolve(batch.ResolveContext{
+		Spec:       &batch.Spec{Entries: []batch.Entry{{Key: "e", Raw: map[string]any{"recipe": "fast"}}}},
+		CLIOptions: defaultCLI(), Cmd: stubCmd(t), Config: stubConfig(),
+		DefaultProvider: "gemini", Recipes: store,
+	})
+	if err != nil {
+		t.Errorf("a recipe's max-parallel in a batch: %v", err)
+	}
+}
+
+func TestResolve_RecipeMaskFileDropsMask(t *testing.T) {
+	store := recipeStore(t)
+	store.Official = fstest.MapFS{"inpaint.yaml": {Data: []byte("model: nb3\nmask: true\n")}}
+	merged := map[string]any{"recipe": "inpaint", "input": writePNG(t), "mask-file": "m.png", "prompt": "x"}
+	_, err := batch.Resolve(batch.ResolveContext{
+		Spec:       &batch.Spec{Entries: []batch.Entry{{Key: "e", Raw: merged}}},
+		CLIOptions: defaultCLI(), Cmd: stubCmd(t), Config: stubConfig(),
+		DefaultProvider: "gemini", Recipes: store,
+	})
+	if err != nil && strings.Contains(err.Error(), "mask: true opens") {
+		t.Errorf("the entry's mask-file should drop the recipe's mask: %v", err)
 	}
 }

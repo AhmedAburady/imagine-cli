@@ -57,7 +57,7 @@ Layer splits, depth maps and surface normal maps have official recipes: `--recip
 - **Edit a transparent PNG and keep the alpha:** `imagine -p "turn the brass into verdigris copper" -i icon.png --background transparent`.
 - **Layer split** (3 to 6 full-canvas PNGs, background first, then transparent foreground layers): `imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the title" -f poster.png`.
 - **Cutouts:** ask for one transparent cutout per object and add `--background transparent`; every returned image is transparent.
-- **Depth and normal maps:** `--recipe depth` or `--recipe normals` with `-i`, saved as `.png`. For segmentation maps, describe the colour encoding in the prompt (see Google's "promptable visual perception" guide) and keep PNG output.
+- **Depth and normal maps:** `--recipe depth` or `--recipe normals` with `-i`, saved as `.png`. For segmentation maps, describe the color encoding in the prompt (see Google's "promptable visual perception" guide) and keep PNG output.
 - **Layered SVG:** `imagine -p "a mid-century jazz poster titled PARIS JAZZ 2026" --svg -a 3:4`.
 
 Complex layer splits, 4K and 8K at `-t high`, and SVG can take several minutes; imagine waits up to 10 minutes per call.
@@ -93,7 +93,7 @@ imagine -p "an isometric city poster with tiny readable shop signs" -s 8K -t hig
 imagine -p "a ceramic coffee mug product shot" --background transparent
 
 # Split a photo into layers
-imagine -p "Decompose this image into 3 full-canvas layers: (1) the inpainted background, (2) the teapot on transparent, (3) the cup on transparent" -i photo.png -a 4:3 -t high -f layers.png
+imagine -i photo.png --recipe layers -p "Layers: the background, the teapot, the cup" -f layers.png
 
 # Layered, editable SVG plus PNG preview
 imagine -p "a flat logo with the words LUMA ROASTERS" --svg -f logo.png

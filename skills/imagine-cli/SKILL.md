@@ -11,7 +11,7 @@ description: imagine is a command-line tool that generates and edits images with
 
 1. **Use the default provider and model.** Don't add `--provider` or `-m` unless the user names a provider or model. `imagine providers` shows which one is active.
 2. **Ask before generating** when the request leaves out something that changes the result: size or aspect ratio, how many images, where to save, file name or format. Ask once, offer the valid values for the active provider (below), then run. Skip asking when the user already said, or told you to use defaults.
-3. **Never run interactive commands.** `imagine providers add <name>` without credential flags and `imagine providers add openai login` wait for a human. Ask the user to run them in their own terminal.
+3. **Never run interactive commands.** `imagine providers add <name>` without credential flags, `imagine providers add openai login` and `imagine recipe edit` wait for a human. Ask the user to run them in their own terminal.
 4. **Batch files:** the entry key is the file name, there is no `name:` key, and settings shared by every entry go on the command, not in each entry. See [Batch files](#batch-files).
 
 ## Setup
@@ -103,7 +103,8 @@ imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the t
 ```
 
 - Flags you pass win over the recipe's; on `imagine`, `-p` adds to its prompt. In a batch entry, `recipe: depth` (imagine recipes only).
-- `imagine recipe list` shows them all with their command; `show <name>` prints one; `edit <name>` opens it in `$EDITOR` (a new name starts a custom one); `reset <name>` drops edits; `update` downloads new official ones and keeps edited files.
+- `imagine recipe list` shows them all with their command; `show <name>` prints one; `reset <name>` drops edits; `update` downloads new official ones and keeps edited files.
+- `imagine recipe edit <name>` is interactive (it opens `$VISUAL`, `$EDITOR` or `vi`): don't run it. To create or change a recipe, write `~/.config/imagine/recipes/<name>.yaml` directly, or ask the user to run `edit`.
 - Files live in `~/.config/imagine/recipes/<name>.yaml`: any flag long name of the command except `input`, plus `description`, `command` (`imagine` default, `upscale`, `describe`), `prompt`, `requires-input`.
 
 Full guide: https://imagine-cli.com/docs/guides/recipes
@@ -130,7 +131,7 @@ imagine -p jobs.yaml -o renders/ -s 2K    # -o, -s and other flags apply to ever
 - **The key is the name.** `hero:` writes `hero.png`. Keys are bare stems (no `.png`, no dots). There is no `name:` key; use `filename:` only for a different name or a `.jpg`.
 - **Shared settings come from the command.** `-o`, `-n`, `-s`, `-m` and the rest are defaults for every entry. Don't repeat `output:` or any other shared value per entry; set a key in an entry only when that entry is different.
 - **Entry keys are long flag names.** Common: `prompt` (required unless the `recipe` has one), `recipe`, `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
-- `-r` is not allowed on a batch command; use `replace: true` in the entry.
+- `-r` and `--recipe` are not allowed on a batch command; use `replace: true` or `recipe:` in the entry.
 - A relative prompt file path resolves from the batch file's folder; `input:` and `output:` paths resolve from the current directory.
 
 Full schema: https://imagine-cli.com/docs/guides/batch-files

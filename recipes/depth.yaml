@@ -1,4 +1,4 @@
-description: Metric depth map, colour-coded from black at 0 m to white at infinity (Nano Banana 3; needs -i)
+description: Metric depth map, color-coded from black at 0 m to white at infinity (Nano Banana 3; needs -i)
 requires-input: true
 model: nb3
 size: 2K

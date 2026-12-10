@@ -81,8 +81,12 @@ var CommonFlagNames = map[string]bool{
 	"version":        true,
 }
 
-// excludes pairs common flags that cannot both be set.
-var excludes = map[string]string{"filename": "replace", "replace": "filename"}
+// excludes pairs flags that cannot both be set: an output name and
+// replacing the input, and the mask editor and a ready mask file.
+var excludes = map[string]string{
+	"filename": "replace", "replace": "filename",
+	"mask": "mask-file", "mask-file": "mask",
+}
 
 // Excludes names the flag that cannot be set together with name, or "".
 // A recipe's value for that flag gives way when the user sets name.

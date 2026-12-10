@@ -431,6 +431,9 @@ func withRecipe(raw map[string]any, cache *recipeCache) (map[string]any, *recipe
 		return nil, nil, fmt.Errorf("recipe %s is for imagine %s, which batch files don't run", name, recipe.Command)
 	}
 	merged := maps.Clone(recipe.Values)
+	// --max-parallel caps the whole batch, so it comes from the command,
+	// never from one entry's recipe.
+	delete(merged, "max-parallel")
 	for k, v := range raw {
 		if k == "recipe" {
 			continue

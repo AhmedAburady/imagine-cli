@@ -1,4 +1,4 @@
-description: Camera-space 3D surface normal map, one colour per direction (Nano Banana 3; needs -i)
+description: Camera-space 3D surface normal map, one color per direction (Nano Banana 3; needs -i)
 requires-input: true
 model: nb3
 size: 2K

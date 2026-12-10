@@ -16,10 +16,10 @@ That runs the `depth` recipe's prompt with its model, size, and thinking level. 
 | Recipe | What it makes |
 |---|---|
 | `layers` | Splits the `-i` image into full-canvas layers: the inpainted background first, then each subject, prop, and text group on a transparent background. Every layer is saved (`poster.png`, `poster_part2.png`, ...). |
-| `depth` | A metric depth map, colour-coded on a rainbow scale from black at 0 m to white at infinity, so a script can read distances back from it. |
-| `normals` | A camera-space surface normal map: each colour is the direction a surface faces. |
+| `depth` | A metric depth map, color-coded on a rainbow scale from black at 0 m to white at infinity, so a script can read distances back from it. |
+| `normals` | A camera-space surface normal map: each color is the direction a surface faces. |
 
-All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location) at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colours a depth or normal map encodes.
+All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location) at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colors a depth or normal map encodes.
 
 ## Adjust a run
 
