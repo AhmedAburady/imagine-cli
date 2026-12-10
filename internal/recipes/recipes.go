@@ -322,30 +322,24 @@ func (s *Store) Prepare(name string) (string, error) {
 	if err := checkName(name); err != nil {
 		return "", err
 	}
-	if err := s.mkdir(); err != nil {
-		return "", err
-	}
 	path := s.path(name)
-	if _, err := os.Stat(path); err == nil {
-		return path, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return "", err
-	}
-	data, err := fs.ReadFile(s.Official, name+ext)
-	switch {
-	case err == nil:
-		manifest, err := s.readManifest()
-		if err != nil {
-			return "", err
+	err := s.locked(func(manifest map[string]string) error {
+		if _, err := os.Stat(path); err == nil {
+			return nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
 		}
-		if err := s.writeOfficial(name, data, manifest); err != nil {
-			return "", err
+		data, err := fs.ReadFile(s.Official, name+ext)
+		switch {
+		case err == nil:
+			return s.writeOfficial(name, data, manifest)
+		case errors.Is(err, fs.ErrNotExist):
+			return writeFile(path, []byte(starter))
+		default:
+			return err
 		}
-	case errors.Is(err, fs.ErrNotExist):
-		if err := writeFile(path, []byte(starter)); err != nil {
-			return "", err
-		}
-	default:
+	})
+	if err != nil {
 		return "", err
 	}
 	return path, nil
@@ -358,26 +352,27 @@ func (s *Store) DropIfBuiltIn(name string) (bool, error) {
 	if s.Dir == "" || checkName(name) != nil {
 		return false, nil
 	}
-	data, err := os.ReadFile(s.path(name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
 	builtIn, err := fs.ReadFile(s.Official, name+ext)
-	if err != nil || !bytes.Equal(data, builtIn) {
-		return false, nil
-	}
-	manifest, err := s.readManifest()
 	if err != nil {
-		return false, err
+		return false, nil // not a built-in
 	}
-	if err := os.Remove(s.path(name)); err != nil {
-		return false, err
-	}
-	delete(manifest, name)
-	return true, s.writeManifest(manifest)
+	dropped := false
+	err = s.locked(func(manifest map[string]string) error {
+		data, err := os.ReadFile(s.path(name))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil || !bytes.Equal(data, builtIn) {
+			return err
+		}
+		if err := os.Remove(s.path(name)); err != nil {
+			return err
+		}
+		delete(manifest, name)
+		dropped = true
+		return nil
+	})
+	return dropped, err
 }
 
 // Reset removes the user's copy of an official recipe and returns the
@@ -390,43 +385,35 @@ func (s *Store) Reset(name string) (*Recipe, error) {
 	if s.Dir == "" {
 		return nil, errNoDir
 	}
-	manifest, err := s.readManifest()
-	if err != nil {
-		return nil, err
-	}
 	_, statErr := fs.Stat(s.Official, name+ext)
 	builtIn := statErr == nil
-	_, recorded := manifest[name]
-	if !builtIn && !recorded {
-		if _, err := os.Stat(s.path(name)); err == nil {
-			return nil, fmt.Errorf("recipe %s is your own, not an official one; delete %s to remove it", name, s.path(name))
+	err := s.locked(func(manifest map[string]string) error {
+		if _, recorded := manifest[name]; !builtIn && !recorded {
+			if _, err := os.Stat(s.path(name)); err == nil {
+				return fmt.Errorf("recipe %s is your own, not an official one; delete %s to remove it", name, s.path(name))
+			}
+			return fmt.Errorf("no recipe %q (see imagine recipe list)", name)
 		}
-		return nil, fmt.Errorf("no recipe %q (see imagine recipe list)", name)
+		if err := os.Remove(s.path(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		delete(manifest, name)
+		return nil
+	})
+	if err != nil || !builtIn {
+		return nil, err // only update delivers it: the next update brings it back
 	}
-	if err := os.Remove(s.path(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	delete(manifest, name)
-	if err := s.writeManifest(manifest); err != nil {
-		return nil, err
-	}
-	if !builtIn {
-		return nil, nil // only update delivers it: the next update brings it back
-	}
-	return s.get(name, manifest)
+	return s.Get(name)
 }
 
 // writeOfficial writes an official recipe's file and records its hash in
-// manifest, the store's manifest as read, which it then saves.
+// manifest. Call it inside locked, which saves the manifest.
 func (s *Store) writeOfficial(name string, data []byte, manifest map[string]string) error {
-	if err := s.mkdir(); err != nil {
-		return err
-	}
 	if err := writeFile(s.path(name), data); err != nil {
 		return err
 	}
 	manifest[name] = hash(data)
-	return s.writeManifest(manifest)
+	return nil
 }
 
 func (s *Store) readManifest() (map[string]string, error) {

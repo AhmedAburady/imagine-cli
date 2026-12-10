@@ -115,10 +115,6 @@ func (u *Updater) Update(ctx context.Context, s *Store) ([]UpdateResult, error) 
 	} else if err != nil {
 		return nil, fmt.Errorf("list the official recipes: %w", err)
 	}
-	manifest, err := s.readManifest()
-	if err != nil {
-		return nil, err
-	}
 	var results []UpdateResult
 	for _, e := range index {
 		name, ok := strings.CutSuffix(e.Name, ext)
@@ -133,7 +129,7 @@ func (u *Updater) Update(ctx context.Context, s *Store) ([]UpdateResult, error) 
 			results = append(results, UpdateResult{Name: name, Outcome: Invalid, Err: err})
 			continue
 		}
-		outcome, err := s.update(name, data, manifest)
+		outcome, err := s.update(name, data)
 		if err != nil {
 			return results, err
 		}
@@ -161,24 +157,35 @@ func (u *Updater) check(name string, data []byte) error {
 }
 
 // update writes an official recipe unless the user's file would be lost.
-func (s *Store) update(name string, data []byte, manifest map[string]string) (Outcome, error) {
-	current, err := os.ReadFile(s.path(name))
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return Added, s.writeOfficial(name, data, manifest)
-	case err != nil:
-		return "", err
-	}
-	switch classify(current, manifest[name]) {
-	case Custom:
-		return KeptOwn, nil
-	case Edited:
-		return KeptEdit, nil
-	}
-	if bytes.Equal(current, data) {
-		return Unchanged, nil
-	}
-	return Updated, s.writeOfficial(name, data, manifest)
+// The check and the write happen under the store's lock, on the manifest
+// as it stands then.
+func (s *Store) update(name string, data []byte) (Outcome, error) {
+	var outcome Outcome
+	err := s.locked(func(manifest map[string]string) error {
+		current, err := os.ReadFile(s.path(name))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			outcome = Added
+			return s.writeOfficial(name, data, manifest)
+		case err != nil:
+			return err
+		}
+		switch classify(current, manifest[name]) {
+		case Custom:
+			outcome = KeptOwn
+		case Edited:
+			outcome = KeptEdit
+		default:
+			if bytes.Equal(current, data) {
+				outcome = Unchanged
+				return nil
+			}
+			outcome = Updated
+			return s.writeOfficial(name, data, manifest)
+		}
+		return nil
+	})
+	return outcome, err
 }
 
 func (u *Updater) getJSON(ctx context.Context, url string, v any) error {

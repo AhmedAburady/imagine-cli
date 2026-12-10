@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -271,6 +272,14 @@ func TestValidateRecipe(t *testing.T) {
 		"prompt: x\nembed-metadata: \"yes\"\n":        "true or false",
 		"prompt: x\nfilename: a.png\nreplace: true\n": "exclude each other",
 		"prompt: x\nmask: true\nmask-file: m.png\n":   "exclude each other",
+		// Values a run would refuse.
+		"command: upscale\nsize: 16K\n":                              "16K",
+		"prompt: x\nmodel: banana9\n":                                "banana9",
+		"prompt: x\nmodel: pro\nthinking: high\n":                    "thinking",
+		"prompt: x\nprovider: openai\nthinking: high\n":              "doesn't take --thinking",
+		"prompt: x\ncount: 50\n":                                     "between 1 and 20",
+		"command: describe\neffort: ludicrous\n":                     "ludicrous",
+		"prompt: x\nprovider: openai\nmodel: flare\nquality: high\n": "",
 	} {
 		r, err := recipesParse(t, body)
 		if err != nil {
@@ -386,9 +395,7 @@ func useEditor(t *testing.T, text string, fail bool) {
 		t.Fatal(err)
 	}
 	if runtime.GOOS == "windows" {
-		if strings.ContainsAny(exe, " \t") {
-			t.Skip("Windows splits $VISUAL on spaces")
-		}
+		exe = `"` + exe + `"`
 	} else {
 		exe = "'" + strings.ReplaceAll(exe, "'", `'\''`) + "'" // sh -c reads it
 	}
@@ -532,6 +539,20 @@ func TestPrintUpdate(t *testing.T) {
 	for _, want := range []string{"depth  added", "layers  unchanged", "normals  kept your edits", "future  skipped: recipe future: no --seed flag"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestSplitCommandLine(t *testing.T) {
+	for in, want := range map[string][]string{
+		`notepad`:     {"notepad"},
+		`code --wait`: {"code", "--wait"},
+		`"C:\Program Files\Notepad++\notepad++.exe" -multiInst`: {`C:\Program Files\Notepad++\notepad++.exe`, "-multiInst"},
+		`  "a b"  c  `: {"a b", "c"},
+		`x""y`:         {"xy"},
+	} {
+		if got := splitCommandLine(in); !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
 }

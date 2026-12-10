@@ -197,9 +197,90 @@ func newRecipeValidator() recipes.Validator {
 			flags = cmd.Flags()
 			sets[r.Command] = flags
 		}
-		_, err := recipeFlags(flags, r)
+		if _, err := recipeFlags(flags, r); err != nil {
+			return err
+		}
+		return checkRecipeValues(r)
+	}
+}
+
+// checkRecipeValues runs a recipe's values through the checks a run makes
+// (sizes, models, enums, model gates), on each provider that could run it:
+// the one it names, or else any registered one. It passes when one accepts
+// it, so update skips a recipe with a value this imagine doesn't know, an
+// upscale size: 16K say, rather than install it.
+func checkRecipeValues(r *recipes.Recipe) error {
+	candidates := providers.List()
+	if name, ok := r.Values["provider"]; ok {
+		candidates = []string{fmt.Sprint(name)}
+	}
+	if n, ok := r.Values["count"].(int); ok && (n < 1 || n > 20) {
+		return fmt.Errorf("recipe %s: count must be between 1 and 20, not %d", r.Name, n)
+	}
+	var firstErr error
+	for _, name := range candidates {
+		b, ok := providers.Get(name)
+		if !ok {
+			return fmt.Errorf("recipe %s: no provider %q (available: %v)", r.Name, name, providers.List())
+		}
+		err := recipeRunsOn(r, b)
+		if err == nil {
+			return nil
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+	return fmt.Errorf("recipe %s: %w", r.Name, firstErr)
+}
+
+// recipeRunsOn checks a recipe's values against one provider.
+func recipeRunsOn(r *recipes.Recipe, b providers.Bundle) error {
+	switch r.Command {
+	case recipes.Upscale:
+		if b.Upscale == nil {
+			return fmt.Errorf("%s cannot upscale", b.Info.Name)
+		}
+		if size, ok := r.Values["size"]; ok {
+			_, err := b.Upscale.NormalizeSize(fmt.Sprint(size))
+			return err
+		}
+		return nil
+	case recipes.Describe:
+		if b.Vision == nil {
+			return fmt.Errorf("%s cannot describe images", b.Info.Name)
+		}
+		if effort, ok := r.Values["effort"]; ok {
+			model, _ := r.Values["model"].(string)
+			_, err := b.Vision.NormalizeEffortForModel(fmt.Sprint(effort), model)
+			return err
+		}
+		return nil
+	}
+	values := map[string]any{}
+	var keys []string
+	for k, v := range r.Values {
+		if cli.IsCommonFlag(k) {
+			continue
+		}
+		if !slices.Contains(b.SupportedFlags, k) {
+			return fmt.Errorf("%s doesn't take --%s", b.Info.Name, k)
+		}
+		values[k] = v
+		keys = append(keys, k)
+	}
+	if b.ParseOptions == nil {
+		return nil
+	}
+	filename, _ := r.Values["filename"].(string)
+	opts, err := b.ParseOptions(values, providers.Common{Filename: filename})
+	if err != nil {
 		return err
 	}
+	if errs := providers.CheckModel(keys, b, opts); len(errs) > 0 {
+		return errs[0]
+	}
+	return nil
 }
 
 // commandLine is how a recipe's command is typed.
@@ -388,13 +469,42 @@ func editorCommand(path string) *exec.Cmd {
 		if editor == "" {
 			return exec.Command("notepad", path)
 		}
-		fields := strings.Fields(editor)
+		fields := splitCommandLine(editor)
 		return exec.Command(fields[0], append(fields[1:], path)...)
 	}
 	if editor == "" {
 		editor = "vi"
 	}
 	return exec.Command("sh", "-c", editor+` "$@"`, "imagine-editor", path)
+}
+
+// splitCommandLine splits a Windows command line into words: spaces
+// separate them except inside double quotes, which are removed, so
+// "C:\Program Files\Notepad++\notepad++.exe" -multiInst is two words.
+func splitCommandLine(line string) []string {
+	var words []string
+	var word strings.Builder
+	inWord, quoted := false, false
+	for _, r := range line {
+		switch {
+		case r == '"':
+			quoted = !quoted
+			inWord = true
+		case (r == ' ' || r == '\t') && !quoted:
+			if inWord {
+				words = append(words, word.String())
+				word.Reset()
+				inWord = false
+			}
+		default:
+			word.WriteRune(r)
+			inWord = true
+		}
+	}
+	if inWord {
+		words = append(words, word.String())
+	}
+	return words
 }
 
 func runRecipeReset(cmd *cobra.Command, args []string) error {
