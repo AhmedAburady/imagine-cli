@@ -65,6 +65,7 @@ imagine upscale -i city_winter.png -s 4K
 - **Make many at once.** `-n 10` makes ten variations in parallel. A [batch file](https://imagine-cli.com/docs/guides/batch-files) runs dozens of different jobs, across providers, in one command.
 - **Build prompts from files.** Repeat `-p` to combine a saved style with a one-off line, as in `-p style.md -p "at night"`.
 - **Edit only part of a picture.** With Nano Banana 3, `--mask` opens a small editor in your browser where you paint the area to change. Scripts can pass a mask image with `--mask-file`.
+- **Save your flags as recipes.** A recipe is the flags you'd type, with or without a prompt, for `imagine`, `upscale` or `describe`. `--recipe depth` turns a photo into a depth map, and `layers` and `normals` split an image into layers or map its surfaces. `imagine recipe edit` saves your own, and `imagine recipe update` fetches new official ones.
 - **Upscale, describe and read back prompts.** `imagine upscale` enlarges up to 8K, `imagine describe` turns a picture into a prompt you can reuse, and `imagine metadata` shows the prompt saved in a PNG.
 - **Keep keys out of your config.** Credentials can be API keys, environment variables (`${VAR}`), 1Password references (`op://`), Vertex AI default credentials or your ChatGPT sign-in.
 

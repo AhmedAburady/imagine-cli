@@ -92,6 +92,21 @@ imagine upscale -i photo.png -s 8K -f poster.png
 
 `-s 2K|4K|8K`. `-f` only with one input. `8K` needs at least a 2K input: if imagine says the image is too small, upscale to `2K` first and run `-s 8K` on that file.
 
+## Recipes
+
+A recipe is saved flags, with or without a prompt. `--recipe <name>` starts a run from one on `imagine`, `imagine upscale` or `imagine describe`. Official: `layers` (split the `-i` image into full-canvas layers, background first), `depth` (metric depth map), `normals` (surface normal map); all need `-i`, run on Nano Banana 3, and should be saved as `.png`.
+
+```bash
+imagine -i room.png --recipe depth -f room_depth.png
+imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the title" -f poster.png
+```
+
+- Flags you pass win over the recipe's; on `imagine`, `-p` adds to its prompt. In a batch entry, `recipe: depth` (imagine recipes only).
+- `imagine recipe list` shows them all with their command; `show <name>` prints one; `edit <name>` opens it in `$EDITOR` (a new name starts a custom one); `reset <name>` drops edits; `update` downloads new official ones and keeps edited files.
+- Files live in `~/.config/imagine/recipes/<name>.yaml`: any flag long name of the command except `input`, plus `description`, `command` (`imagine` default, `upscale`, `describe`), `prompt`, `requires-input`.
+
+Full guide: https://imagine-cli.com/docs/guides/recipes
+
 ## Batch files
 
 `-p jobs.yaml` (or `.yml`, `.json`) runs every entry in parallel after validating them all.
@@ -113,7 +128,7 @@ imagine -p jobs.yaml -o renders/ -s 2K    # -o, -s and other flags apply to ever
 
 - **The key is the name.** `hero:` writes `hero.png`. Keys are bare stems (no `.png`, no dots). There is no `name:` key; use `filename:` only for a different name or a `.jpg`.
 - **Shared settings come from the command.** `-o`, `-n`, `-s`, `-m` and the rest are defaults for every entry. Don't repeat `output:` or any other shared value per entry; set a key in an entry only when that entry is different.
-- **Entry keys are long flag names.** Common: `prompt` (required), `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
+- **Entry keys are long flag names.** Common: `prompt` (required unless `recipe` is set), `recipe`, `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
 - `-r` is not allowed on a batch command; use `replace: true` in the entry.
 - A relative prompt file path resolves from the batch file's folder; `input:` and `output:` paths resolve from the current directory.
 

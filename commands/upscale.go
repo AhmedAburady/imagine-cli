@@ -12,6 +12,7 @@ import (
 	"github.com/AhmedAburady/imagine-cli/api"
 	"github.com/AhmedAburady/imagine-cli/config"
 	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
@@ -29,6 +30,7 @@ func newUpscaleCmd() *cobra.Command {
 		providerName  string
 		embedMetadata bool
 		maxParallel   int
+		recipe        string
 	)
 	cmd := &cobra.Command{
 		Use:   "upscale -i <image-or-folder> [flags]",
@@ -45,7 +47,13 @@ and inputs before any call.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			inputs = append(inputs, args...) // shell-glob residuals of -i *.png
 			if len(inputs) == 0 {
+				if recipe != "" {
+					return fmt.Errorf("recipe %s upscales an image: add -i <image>", recipe)
+				}
 				return cmd.Help()
+			}
+			if _, err := applyRecipe(cmd, recipe, recipes.Upscale); err != nil {
+				return err
 			}
 
 			active, err := resolveProvider(providerName)
@@ -125,6 +133,7 @@ and inputs before any call.`,
 	f.StringVar(&providerName, "provider", "", fmt.Sprintf("Override the active provider (%s)", strings.Join(providers.ProvidersSupportingUpscale(), " or ")))
 	f.BoolVar(&embedMetadata, "embed-metadata", false, "Store the model and provider in the PNG")
 	f.IntVar(&maxParallel, "max-parallel", 0, "Cap concurrent provider calls (0 = unlimited)")
+	addRecipeFlag(cmd, &recipe, recipes.Upscale)
 	return cmd
 }
 

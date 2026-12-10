@@ -1,0 +1,33 @@
+---
+title: imagine recipe
+description: "Every subcommand of imagine recipe, which lists, shows, edits, resets and updates the recipes --recipe runs."
+---
+
+Manage the recipes that `--recipe` starts a run from, on `imagine`, `imagine upscale` and `imagine describe`. Running bare `imagine recipe` lists them.
+
+```bash
+imagine recipe list
+imagine recipe edit depth
+imagine recipe update
+```
+
+## Subcommands
+
+| Subcommand | What it does |
+|---|---|
+| `list` | Every recipe, the command it runs on, where it comes from, and its description. |
+| `show <name>` | Print a recipe's YAML. |
+| `edit <name>` | Open a recipe in `$VISUAL`, `$EDITOR` or `vi` (Notepad on Windows), then check it. An official recipe is copied into your folder first; a new name starts your own. |
+| `reset <name>` | Discard your changes to an official recipe. |
+| `update` | Download the newest official recipes, keeping the ones you edited or wrote. |
+
+`list` shows where each recipe comes from:
+
+| Source | Meaning |
+|---|---|
+| `built-in` | The version built into imagine. |
+| `official` | An official recipe in your folder, as `update` or `edit` wrote it. `update` keeps it current. |
+| `edited` | An official recipe you changed. `update` leaves it alone; `reset` restores the official one. |
+| `custom` | A recipe of your own. |
+
+Recipes live in `~/.config/imagine/recipes/` (`%AppData%\imagine\recipes\` on Windows). See the [Recipes guide](/docs/guides/recipes) for the file format.

@@ -22,6 +22,7 @@
 //	metadata.go      — metadata subcommand (reads embedded PNG details)
 //	providers.go     — providers subcommand (list, show, use)
 //	providers_add.go — providers add, from each provider's ConfigSchema
+//	recipe.go        — recipe subcommand, and --recipe on every command
 //	version.go       — version subcommand
 package commands
 
@@ -33,6 +34,7 @@ import (
 	"github.com/AhmedAburady/imagine-cli/api"
 	"github.com/AhmedAburady/imagine-cli/cli"
 	"github.com/AhmedAburady/imagine-cli/config"
+	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
@@ -46,6 +48,8 @@ func NewRootCmd(version, activeHint, describeHint string) *cobra.Command {
 	// ReadFlags call and consumed by RunE. Opaque at this layer — only the
 	// provider's Generate type-asserts it.
 	var providerOptions any
+	// recipe is the --recipe in use, loaded in PreRunE.
+	var recipe *recipes.Recipe
 
 	longDesc := `imagine is a CLI for generating and editing images through multiple AI providers.
 
@@ -69,8 +73,18 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			// and flag reads that would otherwise populate nil options.
 			// --mask asks for the prompt in the browser instead.
 			opts.PromptFromEditor = maskEditorRequested(cmd)
-			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
+			if len(opts.Prompts) == 0 && !opts.PromptFromEditor && opts.Recipe == "" {
 				return nil
+			}
+
+			// A recipe fills the flags the user left unset, so every check
+			// below sees its values as if they were typed.
+			var err error
+			if recipe, err = applyRecipe(cmd, opts.Recipe, recipes.Imagine); err != nil {
+				return err
+			}
+			if recipe != nil {
+				opts.RecipePrompt = recipe.Prompt
 			}
 
 			// Validate first so batch detection can short-circuit the
@@ -81,6 +95,9 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 
 			if opts.IsBatch {
 				return nil
+			}
+			if recipe != nil && recipe.RequiresInput && len(opts.RefInputs) == 0 {
+				return fmt.Errorf("recipe %s edits an image: add -i <image>", recipe.Name)
 			}
 
 			active, err := resolveProvider(providerName)
@@ -102,7 +119,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Bare invocation (no -p) → print help and exit cleanly.
-			if len(opts.Prompts) == 0 && !opts.PromptFromEditor {
+			if len(opts.Prompts) == 0 && !opts.PromptFromEditor && opts.Recipe == "" {
 				return cmd.Help()
 			}
 
@@ -177,6 +194,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 	f.StringVar(&providerName, "provider", "", "Override the active provider (else: config default, else: first under providers:)")
 	f.IntVar(&opts.MaxParallel, "max-parallel", 0, "Cap concurrent provider HTTP requests (0 = unlimited)")
 	f.BoolVar(&opts.EmbedMetadata, "embed-metadata", false, "Embed prompt/model/provider into PNG output (PNG only)")
+	addRecipeFlag(root, &opts.Recipe, recipes.Imagine)
 
 	// Attach each registered provider's private flags. BindFlags is idempotent,
 	// so whichever provider registers a shared flag name (-m, -s) first wins
@@ -200,6 +218,7 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 		newProvidersCmd(),
 		newMetadataCmd(),
 		newDocsCmd(),
+		newRecipeCmd(),
 	)
 
 	return root

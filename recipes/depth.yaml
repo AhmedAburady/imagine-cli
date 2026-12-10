@@ -1,0 +1,13 @@
+description: Metric depth map, colour-coded from black at 0 m to white at infinity (Nano Banana 3; needs -i)
+requires-input: true
+model: nb3
+size: 2K
+thinking: high
+prompt: |
+  Produce a metric depth map of this image using a continuous rainbow gradient:
+  black at 0m, dark red at 0.38m, red at 0.80m, orange at 1.28m, yellow at 1.83m,
+  yellow-green at 2.47m, green at 3.23m, aquamarine at 4.14m, cyan at 5.28m,
+  sky blue at 6.73m, blue at 8.71m, violet at 11.6m, magenta at 16.5m,
+  pink at 27.4m, pale pink at 50m, and white at infinity. Blend depth smoothly
+  without original colors, textures, or shadows. For transparent surfaces like
+  glass, ignore them and predict the depth of the scene behind them.
