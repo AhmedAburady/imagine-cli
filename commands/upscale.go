@@ -12,6 +12,7 @@ import (
 	"github.com/AhmedAburady/imagine-cli/api"
 	"github.com/AhmedAburady/imagine-cli/config"
 	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/internal/paths"
 	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
@@ -46,15 +47,16 @@ and inputs before any call.`,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			inputs = append(inputs, args...) // shell-glob residuals of -i *.png
-			if len(inputs) == 0 {
-				if recipe != "" {
-					return fmt.Errorf("recipe %s upscales an image: add -i <image>", recipe)
-				}
+			if len(inputs) == 0 && recipe == "" {
 				return cmd.Help()
 			}
 			if _, err := applyRecipe(cmd, recipe, recipes.Upscale); err != nil {
 				return err
 			}
+			if len(inputs) == 0 {
+				return fmt.Errorf("recipe %s upscales an image: add -i <image>", recipe)
+			}
+			output = paths.ExpandTilde(output) // a recipe's ~ reaches here unexpanded
 
 			active, err := resolveProvider(providerName)
 			if err != nil {

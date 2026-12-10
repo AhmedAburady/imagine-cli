@@ -43,7 +43,7 @@ imagine recipe edit hero        # a new name starts your own
 imagine recipe edit depth       # change an official recipe
 ```
 
-`edit` opens the file in `$VISUAL`, then `$EDITOR`, then `vi` (Notepad on Windows), and checks it when you close the editor. Recipes live in `~/.config/imagine/recipes/`, one YAML file each. Every key is the long name of a flag, as in a [batch file](/docs/guides/batch-files), plus a few of the recipe's own:
+`edit` opens the file in `$VISUAL`, then `$EDITOR`, then `vi` (Notepad on Windows), and checks it when you close the editor: a typo in a key, a flag the command doesn't have, or a value of the wrong type is reported with the fix. Recipes live in `~/.config/imagine/recipes/`, one YAML file each. Every key is the long name of a flag, as in a [batch file](/docs/guides/batch-files), plus a few of the recipe's own:
 
 ```yaml
 description: Wide 4K hero banner on Nano Banana Pro, saved to ~/renders
@@ -112,7 +112,7 @@ kitchen:
 imagine recipe update
 ```
 
-Downloads the newest official recipes from the [repository](https://github.com/AhmedAburady/imagine-cli/tree/main/recipes). A recipe you edited, or one of your own with the same name, is left alone. To drop your changes and go back to the official version:
+Downloads the newest official recipes from the [repository](https://github.com/AhmedAburady/imagine-cli/tree/main/recipes). A recipe you edited, or one of your own with the same name, is left alone. A recipe your version of imagine can't run is skipped, and so is one that sets where a run reads or writes, the provider, or the mask editor (`output`, `filename`, `replace`, `provider`, `mask`, `mask-file`): only your own recipes may set those. To drop your changes and go back to the official version:
 
 ```bash
 imagine recipe reset depth

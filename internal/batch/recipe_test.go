@@ -23,7 +23,10 @@ func recipeStore(t *testing.T) *recipes.Store {
 			"depth.yaml": {Data: []byte(
 				"description: Depth\nrequires-input: true\nmodel: nb3\nsize: 2K\nthinking: high\nprompt: Make a depth map.\n")},
 			"keep.yaml":  {Data: []byte("replace: true\nsize: 4K\n")},
+			"named.yaml": {Data: []byte("filename: fixed.png\nprompt: A poster.\n")},
+			"hq.yaml":    {Data: []byte("model: pro\nsize: 4K\n")},
 			"print.yaml": {Data: []byte("command: upscale\nsize: 8K\n")},
+			"alt.yaml":   {Data: []byte("command: describe\nprompt: alt text\n")},
 		},
 	}
 }
@@ -65,25 +68,67 @@ func TestResolve_RecipeUnderEntry(t *testing.T) {
 	}
 }
 
+func resolveOne(t *testing.T, raw map[string]any) (batch.Resolved, error) {
+	t.Helper()
+	resolved, err := batch.Resolve(batch.ResolveContext{
+		Spec:       &batch.Spec{Entries: []batch.Entry{{Key: "e", Raw: raw}}},
+		CLIOptions: defaultCLI(), Cmd: stubCmd(t), Config: stubConfig(),
+		DefaultProvider: "gemini", Recipes: recipeStore(t),
+	})
+	if err != nil {
+		return batch.Resolved{}, err
+	}
+	return resolved[0], nil
+}
+
 func TestResolve_RecipeErrors(t *testing.T) {
-	for name, raw := range map[string]map[string]any{
-		"needs input": {"recipe": "depth"},
-		"missing":     {"recipe": "nope", "prompt": "x"},
-		"upscale":     {"recipe": "print", "prompt": "x"},
+	for name, tc := range map[string]struct {
+		raw  map[string]any
+		want string
+	}{
+		"needs input":   {map[string]any{"recipe": "depth"}, "edits an image"},
+		"missing":       {map[string]any{"recipe": "nope", "prompt": "x"}, `no recipe "nope"`},
+		"upscale":       {map[string]any{"recipe": "print", "prompt": "x"}, "imagine upscale, which batch files don't run"},
+		"describe":      {map[string]any{"recipe": "alt", "prompt": "x"}, "imagine describe, which batch files don't run"},
+		"not text":      {map[string]any{"recipe": 123, "prompt": "x"}, "recipe:"},
+		"settings only": {map[string]any{"recipe": "hq"}, "prompt is required"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := batch.Resolve(batch.ResolveContext{
-				Spec:       &batch.Spec{Entries: []batch.Entry{{Key: "e", Raw: raw}}},
-				CLIOptions: defaultCLI(), Cmd: stubCmd(t), Config: stubConfig(),
-				DefaultProvider: "gemini", Recipes: recipeStore(t),
-			})
-			if err == nil {
-				t.Fatal("resolved, want an error")
-			}
-			if name == "needs input" && !strings.Contains(err.Error(), "edits an image") {
-				t.Errorf("error %v", err)
+			if _, err := resolveOne(t, tc.raw); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestResolve_RecipePromptOnly(t *testing.T) {
+	r, err := resolveOne(t, map[string]any{"recipe": "depth", "input": writePNG(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Request.Prompt != "Make a depth map." {
+		t.Errorf("prompt %q, want the recipe's alone", r.Request.Prompt)
+	}
+}
+
+func TestResolve_RecipeCustomSeparator(t *testing.T) {
+	r, err := resolveOne(t, map[string]any{"recipe": "depth", "input": writePNG(t), "prompt": "glass", "separator": "---"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Make a depth map.\n---\nglass"; r.Request.Prompt != want {
+		t.Errorf("prompt %q, want %q", r.Request.Prompt, want)
+	}
+}
+
+// An entry's replace drops the recipe's filename.
+func TestResolve_RecipeExcludedKeyReversed(t *testing.T) {
+	r, err := resolveOne(t, map[string]any{"recipe": "named", "input": writePNG(t), "replace": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Params.PreserveFilename || r.Params.OutputFilename == "fixed.png" {
+		t.Errorf("params %+v: the entry's replace should win over the recipe's filename", r.Params)
 	}
 }
 

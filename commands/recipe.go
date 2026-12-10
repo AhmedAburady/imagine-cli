@@ -8,17 +8,16 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
+	"github.com/AhmedAburady/imagine-cli/cli"
 	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 )
-
-// excludes pairs flags that cannot both be set: when the user sets one, a
-// recipe's value for the other is dropped.
-var excludes = map[string]string{"filename": "replace", "replace": "filename"}
 
 // applyRecipe loads the recipe name for command and sets each of its values
 // on the flag of that name, unless the user set that flag or one it
@@ -36,26 +35,89 @@ func applyRecipe(cmd *cobra.Command, name, command string) (*recipes.Recipe, err
 	if r.Command != command {
 		return nil, fmt.Errorf("recipe %s is for %s: run it as %s --recipe %s", r.Name, commandLine(r.Command), commandLine(r.Command), r.Name)
 	}
-	values := maps.Clone(r.Values)
-	if r.Prompt != "" && command != recipes.Imagine {
-		values["prompt"] = r.Prompt
-	}
+	// What the user typed, before the recipe sets anything.
+	typed := map[string]bool{}
+	cmd.Flags().Visit(func(fl *pflag.Flag) { typed[fl.Name] = true })
+
+	values := recipeValues(r)
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		fl := cmd.Flags().Lookup(key)
 		if fl == nil {
 			return nil, fmt.Errorf("recipe %s: %s has no --%s flag", r.Name, commandLine(command), key)
 		}
-		if fl.Changed {
+		if typed[key] || typed[cli.Excludes(key)] {
 			continue
 		}
-		if other := cmd.Flags().Lookup(excludes[key]); other != nil && other.Changed {
-			continue
+		value, err := flagValue(fl, values[key])
+		if err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", r.Name, err)
 		}
-		if err := cmd.Flags().Set(key, fmt.Sprint(values[key])); err != nil {
+		if err := cmd.Flags().Set(key, value); err != nil {
 			return nil, fmt.Errorf("recipe %s: %s: %w", r.Name, key, err)
 		}
 	}
 	return r, nil
+}
+
+// recipeValues are the flags a recipe sets: its values, plus on describe
+// its prompt as the --prompt instruction.
+func recipeValues(r *recipes.Recipe) map[string]any {
+	values := maps.Clone(r.Values)
+	if r.Prompt != "" && r.Command == recipes.Describe {
+		values["prompt"] = r.Prompt
+	}
+	return values
+}
+
+// flagValue renders a recipe value for fl, refusing the wrong type as a
+// batch file does: true or false for a switch, a whole number for a count,
+// text for the rest.
+func flagValue(fl *pflag.Flag, v any) (string, error) {
+	switch fl.Value.Type() {
+	case "bool":
+		if b, ok := v.(bool); ok {
+			return strconv.FormatBool(b), nil
+		}
+		return "", fmt.Errorf("%s takes true or false, not %v", fl.Name, v)
+	case "int":
+		if n, ok := v.(int); ok {
+			return strconv.Itoa(n), nil
+		}
+		return "", fmt.Errorf("%s takes a whole number, not %v", fl.Name, v)
+	case "string":
+		if s, ok := v.(string); ok {
+			return s, nil
+		}
+		return "", fmt.Errorf("%s takes text, not %v: put it in quotes", fl.Name, v)
+	default:
+		return fmt.Sprint(v), nil
+	}
+}
+
+// validateRecipe checks every key of a recipe against a fresh copy of its
+// command's flags, so recipe edit and recipe update catch a typo or a flag
+// from a newer imagine before a run does.
+func validateRecipe(r *recipes.Recipe) error {
+	var cmd *cobra.Command
+	switch r.Command {
+	case recipes.Upscale:
+		cmd = newUpscaleCmd()
+	case recipes.Describe:
+		cmd = newDescribeCmd("")
+	default:
+		cmd = NewRootCmd("", "", "")
+	}
+	values := recipeValues(r)
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		fl := cmd.Flags().Lookup(key)
+		if fl == nil {
+			return fmt.Errorf("recipe %s: %s has no --%s flag", r.Name, commandLine(r.Command), key)
+		}
+		if _, err := flagValue(fl, values[key]); err != nil {
+			return fmt.Errorf("recipe %s: %w", r.Name, err)
+		}
+	}
+	return nil
 }
 
 // commandLine is how a recipe's command is typed.
@@ -68,7 +130,11 @@ func commandLine(command string) string {
 
 // addRecipeFlag binds --recipe on a command that runs recipes for command.
 func addRecipeFlag(cmd *cobra.Command, target *string, command string) {
-	cmd.Flags().StringVar(target, "recipe", "", "Start from a recipe: saved flags and prompt (imagine recipe list); flags you set win")
+	usage := "Start from a recipe: saved flags and prompt (imagine recipe list); flags you set win"
+	if command == recipes.Upscale {
+		usage = "Start from a recipe: saved flags (imagine recipe list); flags you set win"
+	}
+	cmd.Flags().StringVar(target, "recipe", "", usage)
 	_ = cmd.RegisterFlagCompletionFunc("recipe", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return recipes.Open().Names(command), cobra.ShellCompDirectiveNoFileComp
 	})
@@ -173,7 +239,10 @@ func runRecipeList(cmd *cobra.Command, _ []string) error {
 		lipgloss.Fprintf(out, "  %s  %s  %s  %s   %s\n", bulletDim, nameStyle.Render(r.Name), command, source, r.Description)
 	}
 	lipgloss.Fprintln(out)
-	footer := fmt.Sprintf("%d recipes  ·  %s", len(listed), store.Dir)
+	footer := fmt.Sprintf("%d recipes", len(listed))
+	if store.Dir != "" {
+		footer += "  ·  " + store.Dir
+	}
 	lipgloss.Fprintf(out, "  %s\n", dimStyle.Render(footer))
 	lipgloss.Fprintf(out, "  %s\n\n", dimStyle.Render("Use one: imagine -i photo.png --recipe <name>"))
 	return nil
@@ -209,6 +278,9 @@ func runRecipeEdit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("the editor exited with an error (%w); the recipe is at %s", err, path)
 	}
 	r, err := store.Get(args[0])
+	if err == nil {
+		err = validateRecipe(r)
+	}
 	if err != nil {
 		return fmt.Errorf("%w\nFix it with: imagine recipe edit %s", err, args[0])
 	}
@@ -253,7 +325,7 @@ func runRecipeReset(cmd *cobra.Command, args []string) error {
 
 func runRecipeUpdate(cmd *cobra.Command, _ []string) error {
 	store := recipes.Open()
-	results, err := recipes.NewUpdater().Update(cmd.Context(), store)
+	results, err := recipes.NewUpdater(validateRecipe).Update(cmd.Context(), store)
 	printUpdate(cmd.OutOrStdout(), results)
 	if err != nil {
 		return err
@@ -263,6 +335,9 @@ func runRecipeUpdate(cmd *cobra.Command, _ []string) error {
 }
 
 func printUpdate(out io.Writer, results []recipes.UpdateResult) {
+	if len(results) == 0 {
+		return
+	}
 	fmt.Fprintln(out)
 	for _, r := range results {
 		mark, style := "✓", uiCyanStyle

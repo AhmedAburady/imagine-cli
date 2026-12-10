@@ -234,3 +234,55 @@ func TestIsBatchPath(t *testing.T) {
 		}
 	}
 }
+
+// --- Recipe prompts ----------------------------------------------------------
+
+func TestValidate_RecipePrompt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts Options
+		want string
+	}{
+		"alone":            {Options{Recipe: "depth", RecipePrompt: "Make a depth map."}, "Make a depth map."},
+		"before -p":        {Options{Recipe: "depth", RecipePrompt: "Make a depth map.", Prompts: []string{"glass is opaque", "4K"}}, "Make a depth map.\n\nglass is opaque\n\n4K"},
+		"custom separator": {Options{Recipe: "depth", RecipePrompt: "R", Prompts: []string{"p"}, Separator: "---"}, "R\n---\np"},
+		"settings only":    {Options{Recipe: "hq", Prompts: []string{"a lighthouse"}}, "a lighthouse"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opts := tc.opts
+			opts.Output, opts.NumImages = ".", 1
+			if opts.Separator == "" {
+				opts.Separator = SeparatorFlagDefault
+			}
+			if err := opts.Validate(); err != nil {
+				t.Fatalf("Validate: %v", err)
+			}
+			if opts.Prompt != tc.want {
+				t.Errorf("Prompt: got %q, want %q", opts.Prompt, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidate_SettingsOnlyRecipeStillNeedsAPrompt(t *testing.T) {
+	opts := &Options{Recipe: "hq", Separator: SeparatorFlagDefault, Output: ".", NumImages: 1}
+	if err := opts.Validate(); err == nil || !strings.Contains(err.Error(), "prompt is required") {
+		t.Errorf("error %v", err)
+	}
+}
+
+func TestValidate_RecipeNotWithABatchFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "b.yaml")
+	if err := os.WriteFile(path, []byte("hero:\n  prompt: x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opts := &Options{Recipe: "depth", Prompts: []string{path}, Output: ".", NumImages: 1}
+	if err := opts.Validate(); err == nil || !strings.Contains(err.Error(), "recipe:") {
+		t.Errorf("error %v", err)
+	}
+}
+
+func TestExcludes(t *testing.T) {
+	if Excludes("filename") != "replace" || Excludes("replace") != "filename" || Excludes("size") != "" {
+		t.Error("filename and replace should exclude each other, and nothing else")
+	}
+}

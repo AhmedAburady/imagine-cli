@@ -81,6 +81,13 @@ var CommonFlagNames = map[string]bool{
 	"version":        true,
 }
 
+// excludes pairs common flags that cannot both be set.
+var excludes = map[string]string{"filename": "replace", "replace": "filename"}
+
+// Excludes names the flag that cannot be set together with name, or "".
+// A recipe's value for that flag gives way when the user sets name.
+func Excludes(name string) string { return excludes[name] }
+
 // IsCommonFlag reports whether name is a common (provider-agnostic) flag.
 func IsCommonFlag(name string) bool { return CommonFlagNames[name] }
 

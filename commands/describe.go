@@ -13,6 +13,7 @@ import (
 
 	"github.com/AhmedAburady/imagine-cli/config"
 	"github.com/AhmedAburady/imagine-cli/internal/images"
+	"github.com/AhmedAburady/imagine-cli/internal/paths"
 	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 	"github.com/AhmedAburady/imagine-cli/providers"
 )
@@ -48,6 +49,7 @@ func newDescribeCmd(describeHint string) *cobra.Command {
 			if _, err := applyRecipe(cmd, recipe, recipes.Describe); err != nil {
 				return err
 			}
+			output = paths.ExpandTilde(output) // a recipe's ~ reaches here unexpanded
 			if showInstructions {
 				return runShowInstructions(cmd, providerName)
 			}

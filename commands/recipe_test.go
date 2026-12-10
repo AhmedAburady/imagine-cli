@@ -2,42 +2,54 @@ package commands
 
 import (
 	"bytes"
+	"errors"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/AhmedAburady/imagine-cli/config"
 	"github.com/AhmedAburady/imagine-cli/internal/recipes"
 )
 
-// tempHome points the config folder, and so the recipes folder, at a
-// temporary home with Gemini as the default provider.
-func tempHome(t *testing.T) string {
+// recipeHome points the config folder at a temporary one, as
+// tempConfigDir does, with Gemini as the default provider, and returns the
+// recipes folder in it.
+func recipeHome(t *testing.T) string {
 	t.Helper()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", "")
-	dir := filepath.Join(home, ".config", "imagine")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	cfgPath := tempConfigDir(t)
 	cfg := "default_provider: gemini\nproviders:\n  gemini:\n    api_key: test-key\n"
-	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(cfg), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return home
+	return filepath.Join(config.DefaultConfigDir(), "recipes")
 }
 
 // writeRecipe saves a recipe of the user's own.
-func writeRecipe(t *testing.T, home, name, body string) {
+func writeRecipe(t *testing.T, dir, name, body string) {
 	t.Helper()
-	dir := filepath.Join(home, ".config", "imagine", "recipes")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func testPNG(t *testing.T) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "room.png")
+	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func run(t *testing.T, args ...string) (string, error) {
@@ -51,8 +63,19 @@ func run(t *testing.T, args ...string) (string, error) {
 	return out.String(), err
 }
 
+// preRun parses args on the root command and runs its PreRunE, which
+// applies a recipe and checks the run, without generating anything.
+func preRun(t *testing.T, args ...string) error {
+	t.Helper()
+	root := NewRootCmd("test", "gemini", "")
+	if err := root.ParseFlags(args); err != nil {
+		t.Fatal(err)
+	}
+	return root.PreRunE(root, root.Flags().Args())
+}
+
 func TestApplyRecipe_FillsOnlyUnsetFlags(t *testing.T) {
-	tempHome(t)
+	recipeHome(t)
 	root := NewRootCmd("test", "gemini", "")
 	if err := root.ParseFlags([]string{"--size", "4K"}); err != nil {
 		t.Fatal(err)
@@ -76,8 +99,8 @@ func TestApplyRecipe_FillsOnlyUnsetFlags(t *testing.T) {
 }
 
 func TestApplyRecipe_AnyFlagButTheUserWins(t *testing.T) {
-	home := tempHome(t)
-	writeRecipe(t, home, "batchy", "provider: openai\noutput: renders\nfilename: hero.png\ncount: 3\n")
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "batchy", "provider: openai\noutput: renders\nfilename: hero.png\ncount: 3\n")
 	root := NewRootCmd("test", "gemini", "")
 	if err := root.ParseFlags([]string{"-r", "-n", "2"}); err != nil {
 		t.Fatal(err)
@@ -92,10 +115,40 @@ func TestApplyRecipe_AnyFlagButTheUserWins(t *testing.T) {
 	}
 }
 
+// A recipe that sets both -f and -r is caught, not half applied.
+func TestRecipe_BothExcludedFlags(t *testing.T) {
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "both", "prompt: x\nfilename: out.png\nreplace: true\n")
+	if err := preRun(t, "--recipe", "both", "-i", testPNG(t)); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Errorf("error %v, want -f and -r refused", err)
+	}
+}
+
+// A mask recipe opens the editor, which asks for the prompt: none is needed.
+func TestRecipe_MaskNeedsNoPrompt(t *testing.T) {
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "inpaint", "requires-input: true\nmodel: nb3\nmask: true\n")
+	if err := preRun(t, "--recipe", "inpaint", "-i", testPNG(t)); err != nil {
+		t.Errorf("mask recipe: %v", err)
+	}
+}
+
+func TestRecipe_TypesAreStrict(t *testing.T) {
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "loose", "prompt: x\nembed-metadata: \"true\"\n")
+	if _, err := applyRecipe(NewRootCmd("test", "gemini", ""), "loose", recipes.Imagine); err == nil || !strings.Contains(err.Error(), "true or false") {
+		t.Errorf("a quoted bool: %v", err)
+	}
+	writeRecipe(t, dir, "count", "prompt: x\ncount: two\n")
+	if _, err := applyRecipe(NewRootCmd("test", "gemini", ""), "count", recipes.Imagine); err == nil || !strings.Contains(err.Error(), "whole number") {
+		t.Errorf("a text count: %v", err)
+	}
+}
+
 func TestApplyRecipe_OtherCommands(t *testing.T) {
-	home := tempHome(t)
-	writeRecipe(t, home, "print", "command: upscale\nsize: 8K\nembed-metadata: true\n")
-	writeRecipe(t, home, "alt", "command: describe\nprompt: Write alt text in one sentence.\neffort: low\n")
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "print", "command: upscale\nsize: 8K\nembed-metadata: true\n")
+	writeRecipe(t, dir, "alt", "command: describe\nprompt: Write alt text in one sentence.\neffort: low\n")
 
 	up := newUpscaleCmd()
 	if _, err := applyRecipe(up, "print", recipes.Upscale); err != nil {
@@ -113,47 +166,100 @@ func TestApplyRecipe_OtherCommands(t *testing.T) {
 		t.Errorf("describe prompt %q: the recipe's prompt is the instruction", got)
 	}
 
-	// A recipe runs only on its own command.
-	_, err := applyRecipe(newUpscaleCmd(), "depth", recipes.Upscale)
-	if err == nil || !strings.Contains(err.Error(), "imagine --recipe depth") {
-		t.Errorf("depth on upscale: %v", err)
+	// A typed --prompt wins over the recipe's.
+	desc = newDescribeCmd("gemini")
+	if err := desc.ParseFlags([]string{"-p", "Mine."}); err != nil {
+		t.Fatal(err)
 	}
-	_, err = applyRecipe(NewRootCmd("test", "gemini", ""), "print", recipes.Imagine)
-	if err == nil || !strings.Contains(err.Error(), "imagine upscale --recipe print") {
-		t.Errorf("an upscale recipe on imagine: %v", err)
+	if _, err := applyRecipe(desc, "alt", recipes.Describe); err != nil {
+		t.Fatal(err)
+	}
+	if got := desc.Flags().Lookup("prompt").Value.String(); got != "Mine." {
+		t.Errorf("describe prompt %q: the typed one should win", got)
+	}
+
+	// A recipe runs only on its own command.
+	for _, tc := range []struct {
+		recipe, command, want string
+	}{
+		{"depth", recipes.Upscale, "imagine --recipe depth"},
+		{"print", recipes.Imagine, "imagine upscale --recipe print"},
+		{"alt", recipes.Upscale, "imagine describe --recipe alt"},
+	} {
+		_, err := applyRecipe(newUpscaleCmd(), tc.recipe, tc.command)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s on %s: %v", tc.recipe, tc.command, err)
+		}
 	}
 }
 
+func TestValidateRecipe(t *testing.T) {
+	for body, want := range map[string]string{
+		"prompt: x\nmodel: pro\n":              "",
+		"command: upscale\nsize: 8K\n":         "",
+		"command: describe\neffort: low\n":     "",
+		"prompt: x\nmodle: pro\n":              "no --modle flag",
+		"command: upscale\nthinking: high\n":   "imagine upscale has no --thinking flag",
+		"prompt: x\nembed-metadata: \"yes\"\n": "true or false",
+	} {
+		r, err := recipesParse(t, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = validateRecipe(r)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%q: %v", body, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%q: %v, want %q", body, err, want)
+		}
+	}
+}
+
+// recipesParse parses a recipe body through a store, as the CLI reads one.
+func recipesParse(t *testing.T, body string) (*recipes.Recipe, error) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "r.yaml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return (&recipes.Store{Dir: dir, Official: os.DirFS(t.TempDir())}).Get("r")
+}
+
 func TestApplyRecipe_UnknownFlag(t *testing.T) {
-	home := tempHome(t)
-	writeRecipe(t, home, "odd", "command: upscale\nthinking: high\n")
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "odd", "command: upscale\nthinking: high\n")
 	if _, err := applyRecipe(newUpscaleCmd(), "odd", recipes.Upscale); err == nil || !strings.Contains(err.Error(), "no --thinking flag") {
 		t.Errorf("error %v", err)
 	}
 }
 
 func TestRecipeFlag_NeedsAnImage(t *testing.T) {
-	home := tempHome(t)
-	if _, err := run(t, "--recipe", "depth", "-f", "out.png"); err == nil || !strings.Contains(err.Error(), "edits an image") {
-		t.Errorf("imagine: %v", err)
-	}
-	writeRecipe(t, home, "print", "command: upscale\nsize: 4K\n")
-	if _, err := run(t, "upscale", "--recipe", "print"); err == nil || !strings.Contains(err.Error(), "add -i") {
-		t.Errorf("upscale: %v", err)
-	}
-}
-
-func TestRecipeFlag_UnknownRecipe(t *testing.T) {
-	tempHome(t)
-	if _, err := run(t, "--recipe", "nope", "-p", "x"); err == nil || !strings.Contains(err.Error(), "no recipe") {
-		t.Fatalf("error %v", err)
+	dir := recipeHome(t)
+	writeRecipe(t, dir, "print", "command: upscale\nsize: 4K\n")
+	writeRecipe(t, dir, "alt", "command: describe\nprompt: alt text\n")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--recipe", "depth", "-f", "out.png"}, "edits an image"},
+		{[]string{"upscale", "--recipe", "print"}, "upscales an image: add -i"},
+		{[]string{"describe", "--recipe", "alt"}, "describes an image: add -i"},
+		// The recipe is checked first: a wrong or missing one says so.
+		{[]string{"upscale", "--recipe", "depth"}, "imagine --recipe depth"},
+		{[]string{"upscale", "--recipe", "nope"}, "no recipe"},
+		{[]string{"describe", "--recipe", "print"}, "imagine upscale --recipe print"},
+	} {
+		if _, err := run(t, tc.args...); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: %v, want %q", tc.args, err, tc.want)
+		}
 	}
 }
 
 func TestRecipeFlag_NotWithABatchFile(t *testing.T) {
-	home := tempHome(t)
-	batch := filepath.Join(home, "jobs.yaml")
-	if err := os.WriteFile(batch, []byte("a:\n  prompt: x\n"), 0o644); err != nil {
+	recipeHome(t)
+	batch := filepath.Join(t.TempDir(), "jobs.yaml")
+	if err := os.WriteFile(batch, []byte("a:\n  prompt: x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := run(t, "--recipe", "depth", "-p", batch); err == nil || !strings.Contains(err.Error(), "recipe:") {
@@ -161,9 +267,71 @@ func TestRecipeFlag_NotWithABatchFile(t *testing.T) {
 	}
 }
 
+// TestEditorHelper is the editor the edit tests run: it appends
+// IMAGINE_TEST_EDIT to the file it is given, then exits with
+// IMAGINE_TEST_EDIT_EXIT, if set.
+func TestEditorHelper(t *testing.T) {
+	text, ok := os.LookupEnv("IMAGINE_TEST_EDIT")
+	if !ok {
+		t.Skip("run as the edit tests' editor")
+	}
+	path := os.Args[len(os.Args)-1]
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err == nil {
+		_, err = f.WriteString(text)
+		_ = f.Close()
+	}
+	if err != nil {
+		os.Exit(3)
+	}
+	if os.Getenv("IMAGINE_TEST_EDIT_EXIT") != "" {
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
+// useEditor makes this test binary the editor, appending text.
+func useEditor(t *testing.T, text string, fail bool) {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(exe, " '\"") {
+		t.Skip("the test binary's path needs quoting")
+	}
+	t.Setenv("VISUAL", exe+" -test.run=^TestEditorHelper$ --")
+	t.Setenv("IMAGINE_TEST_EDIT", text)
+	if fail {
+		t.Setenv("IMAGINE_TEST_EDIT_EXIT", "1")
+	} else {
+		t.Setenv("IMAGINE_TEST_EDIT_EXIT", "")
+	}
+}
+
+func TestEditorCommand(t *testing.T) {
+	t.Setenv("VISUAL", "")
+	t.Setenv("EDITOR", "nano")
+	if got := strings.Join(editorCommand("f.yaml").Args, " "); !strings.Contains(got, "nano") {
+		t.Errorf("EDITOR: %s", got)
+	}
+	t.Setenv("VISUAL", "code --wait")
+	if got := strings.Join(editorCommand("f.yaml").Args, " "); !strings.Contains(got, "code --wait") || strings.Contains(got, "nano") {
+		t.Errorf("VISUAL over EDITOR: %s", got)
+	}
+	t.Setenv("VISUAL", "")
+	t.Setenv("EDITOR", "")
+	want := "vi"
+	if runtime.GOOS == "windows" {
+		want = "notepad"
+	}
+	if got := strings.Join(editorCommand("f.yaml").Args, " "); !strings.Contains(got, want) {
+		t.Errorf("fallback: %s, want %s", got, want)
+	}
+}
+
 func TestRecipeCommands(t *testing.T) {
-	home := tempHome(t)
-	dir := filepath.Join(home, ".config", "imagine", "recipes")
+	dir := recipeHome(t)
 
 	out, err := run(t, "recipe", "list")
 	if err != nil {
@@ -180,8 +348,8 @@ func TestRecipeCommands(t *testing.T) {
 		t.Fatalf("show: %v\n%s", err, out)
 	}
 
-	// The editor appends a line, as a user would.
-	t.Setenv("VISUAL", `printf 'aspect-ratio: "16:9"\n' >>`)
+	// Editing an official recipe copies it out and marks it edited.
+	useEditor(t, "aspect-ratio: \"16:9\"\n", false)
 	out, err = run(t, "recipe", "edit", "depth")
 	if err != nil || !strings.Contains(out, "edited") {
 		t.Fatalf("edit: %v\n%s", err, out)
@@ -191,10 +359,34 @@ func TestRecipeCommands(t *testing.T) {
 		t.Fatalf("after edit: %+v %v", r, err)
 	}
 
-	// An edit that breaks the file says so and how to fix it.
-	t.Setenv("VISUAL", `printf 'thinking: [\n' >>`)
+	// An edit that breaks the file, or names a flag the command lacks, says
+	// so and how to fix it.
+	useEditor(t, "thinking: [\n", false)
 	if _, err := run(t, "recipe", "edit", "depth"); err == nil || !strings.Contains(err.Error(), "imagine recipe edit depth") {
 		t.Fatalf("broken edit: %v", err)
+	}
+	useEditor(t, "", false)
+	writeRecipe(t, dir, "depth", "prompt: x\nmodle: pro\n")
+	if _, err := run(t, "recipe", "edit", "depth"); err == nil || !strings.Contains(err.Error(), "no --modle flag") {
+		t.Fatalf("typo edit: %v", err)
+	}
+
+	// The list shows a broken recipe with its error rather than failing.
+	writeRecipe(t, dir, "broken", "prompt: [\n")
+	if out, err := run(t, "recipe", "list"); err != nil || !strings.Contains(out, "broken") {
+		t.Errorf("list with a broken recipe: %v\n%s", err, out)
+	}
+
+	// A new name starts a custom recipe.
+	useEditor(t, "", false)
+	if out, err := run(t, "recipe", "edit", "hero"); err != nil || !strings.Contains(out, "custom") {
+		t.Errorf("new recipe: %v\n%s", err, out)
+	}
+
+	// An editor that fails is reported, with the file's path.
+	useEditor(t, "", true)
+	if _, err := run(t, "recipe", "edit", "hero"); err == nil || !strings.Contains(err.Error(), "hero.yaml") {
+		t.Errorf("failing editor: %v", err)
 	}
 
 	out, err = run(t, "recipe", "reset", "depth")
@@ -203,5 +395,27 @@ func TestRecipeCommands(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "depth.yaml")); !os.IsNotExist(err) {
 		t.Error("reset left the file")
+	}
+	if _, err := run(t, "recipe", "reset", "hero"); err == nil || !strings.HasPrefix(err.Error(), "recipe hero is your own") {
+		t.Errorf("reset of a custom recipe: %v", err)
+	}
+}
+
+func TestPrintUpdate(t *testing.T) {
+	var out bytes.Buffer
+	printUpdate(&out, nil)
+	if out.Len() != 0 {
+		t.Errorf("no results printed %q", out.String())
+	}
+	printUpdate(&out, []recipes.UpdateResult{
+		{Name: "depth", Outcome: recipes.Added},
+		{Name: "layers", Outcome: recipes.Unchanged},
+		{Name: "normals", Outcome: recipes.KeptEdit},
+		{Name: "future", Outcome: recipes.Invalid, Err: errors.New("recipe future: no --seed flag")},
+	})
+	for _, want := range []string{"depth  added", "layers  unchanged", "normals  kept your edits", "future  skipped: recipe future: no --seed flag"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
 	}
 }

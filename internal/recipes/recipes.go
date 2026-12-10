@@ -35,8 +35,8 @@ import (
 	official "github.com/AhmedAburady/imagine-cli/recipes"
 )
 
-// Ext is a recipe file's extension.
-const Ext = ".yaml"
+// ext is a recipe file's extension.
+const ext = ".yaml"
 
 // manifestName is the file, in the recipes folder, recording the hash each
 // official recipe was written with.
@@ -50,8 +50,7 @@ const (
 	Describe = "describe"
 )
 
-// Commands lists them.
-var Commands = []string{Imagine, Upscale, Describe}
+
 
 // Source says where the recipe in use comes from.
 type Source string
@@ -83,16 +82,18 @@ type Recipe struct {
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
-// CheckName rejects names that are not a plain file stem.
-func CheckName(name string) error {
+// checkName rejects names that are not a plain file stem.
+func checkName(name string) error {
 	if !nameRE.MatchString(name) {
 		return fmt.Errorf("invalid recipe name %q: use lowercase letters, digits, - and _", name)
 	}
 	return nil
 }
 
-// Parse reads a recipe file's contents.
-func Parse(name string, data []byte) (*Recipe, error) {
+// parse reads a recipe file's contents. It checks the recipe's own keys;
+// whether the others are flags of its command is for the caller to check
+// (see Validator), since only the commands know their flags.
+func parse(name string, data []byte) (*Recipe, error) {
 	var raw map[string]any
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("recipe %s: %w", name, err)
@@ -124,6 +125,8 @@ func Parse(name string, data []byte) (*Recipe, error) {
 			return nil, fmt.Errorf("recipe %s: input cannot be set in a recipe; pass -i when you run it", name)
 		case "recipe":
 			return nil, fmt.Errorf("recipe %s: a recipe cannot start from another recipe", name)
+		case "help", "version":
+			return nil, fmt.Errorf("recipe %s: %s is not a setting", name, k)
 		default:
 			switch v.(type) {
 			case string, bool, int, float64:
@@ -133,8 +136,10 @@ func Parse(name string, data []byte) (*Recipe, error) {
 			}
 		}
 	}
-	if !slices.Contains(Commands, r.Command) {
-		return nil, fmt.Errorf("recipe %s: command must be one of %s, not %q", name, strings.Join(Commands, ", "), r.Command)
+	switch r.Command {
+	case Imagine, Upscale, Describe:
+	default:
+		return nil, fmt.Errorf("recipe %s: command must be %s, %s or %s, not %q", name, Imagine, Upscale, Describe, r.Command)
 	}
 	if r.Prompt != "" && r.Command == Upscale {
 		return nil, fmt.Errorf("recipe %s: upscale takes no prompt", name)
@@ -142,24 +147,43 @@ func Parse(name string, data []byte) (*Recipe, error) {
 	return r, nil
 }
 
+// Validator checks a parsed recipe against its command's flags.
+type Validator func(*Recipe) error
+
 // Store is the user's recipes folder over the official recipes.
 type Store struct {
-	Dir      string // the user's recipes folder
+	Dir      string // the user's recipes folder; "" when there is no config folder
 	Official fs.FS  // the embedded official recipes
 }
 
-// Open is the store in the user's config folder.
+// Open is the store in the user's config folder. Without a home folder to
+// find it in, only the built-in recipes are read, and writes fail.
 func Open() *Store {
-	return &Store{Dir: filepath.Join(config.DefaultConfigDir(), "recipes"), Official: official.FS}
+	s := &Store{Official: official.FS}
+	if dir := config.DefaultConfigDir(); dir != "" {
+		s.Dir = filepath.Join(dir, "recipes")
+	}
+	return s
 }
 
-// Path is where name's file lives in the user's folder.
-func (s *Store) Path(name string) string { return filepath.Join(s.Dir, name+Ext) }
+// errNoDir is a write with no user folder to write to.
+var errNoDir = errors.New("cannot find your config folder to keep recipes in (set HOME, or AppData on Windows)")
+
+// path is where name's file lives in the user's folder.
+func (s *Store) path(name string) string { return filepath.Join(s.Dir, name+ext) }
+
+// mkdir creates the user's folder, private to the user.
+func (s *Store) mkdir() error {
+	if s.Dir == "" {
+		return errNoDir
+	}
+	return os.MkdirAll(s.Dir, 0o700)
+}
 
 // Get loads the recipe name: the user's file if there is one, else the
 // built-in.
 func (s *Store) Get(name string) (*Recipe, error) {
-	if err := CheckName(name); err != nil {
+	if err := checkName(name); err != nil {
 		return nil, err
 	}
 	manifest, err := s.readManifest()
@@ -170,11 +194,14 @@ func (s *Store) Get(name string) (*Recipe, error) {
 }
 
 func (s *Store) get(name string, manifest map[string]string) (*Recipe, error) {
-	path := s.Path(name)
+	path := s.path(name)
 	data, err := os.ReadFile(path)
+	if s.Dir == "" {
+		err = fs.ErrNotExist
+	}
 	switch {
 	case err == nil:
-		r, err := Parse(name, data)
+		r, err := parse(name, data)
 		if err != nil {
 			return nil, fmt.Errorf("%w (in %s)", err, path)
 		}
@@ -184,14 +211,14 @@ func (s *Store) get(name string, manifest map[string]string) (*Recipe, error) {
 	case !errors.Is(err, fs.ErrNotExist):
 		return nil, err
 	}
-	data, err = fs.ReadFile(s.Official, name+Ext)
+	data, err = fs.ReadFile(s.Official, name+ext)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("no recipe %q (see imagine recipe list)", name)
 	}
 	if err != nil {
 		return nil, err
 	}
-	r, err := Parse(name, data)
+	r, err := parse(name, data)
 	if err != nil {
 		return nil, err
 	}
@@ -225,20 +252,23 @@ func (s *Store) List() ([]Listed, error) {
 		return nil, err
 	}
 	names := map[string]bool{}
-	builtIn, err := fs.Glob(s.Official, "*"+Ext)
+	builtIn, err := fs.Glob(s.Official, "*"+ext)
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range builtIn {
-		names[strings.TrimSuffix(f, Ext)] = true
+		names[strings.TrimSuffix(f, ext)] = true
 	}
-	entries, err := os.ReadDir(s.Dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+	var entries []os.DirEntry
+	if s.Dir != "" {
+		entries, err = os.ReadDir(s.Dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
 	}
 	for _, e := range entries {
-		name, ok := strings.CutSuffix(e.Name(), Ext)
-		if ok && !e.IsDir() && CheckName(name) == nil {
+		name, ok := strings.CutSuffix(e.Name(), ext)
+		if ok && !e.IsDir() && checkName(name) == nil {
 			names[name] = true
 		}
 	}
@@ -280,26 +310,26 @@ prompt: |
 // built-in copied out (recorded as official, so an unchanged copy still
 // takes updates), or a starter for a new name.
 func (s *Store) Prepare(name string) (string, error) {
-	if err := CheckName(name); err != nil {
+	if err := checkName(name); err != nil {
 		return "", err
 	}
-	path := s.Path(name)
+	if err := s.mkdir(); err != nil {
+		return "", err
+	}
+	path := s.path(name)
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-		return "", err
-	}
-	data, err := fs.ReadFile(s.Official, name+Ext)
+	data, err := fs.ReadFile(s.Official, name+ext)
 	switch {
 	case err == nil:
 		if err := s.writeOfficial(name, data); err != nil {
 			return "", err
 		}
 	case errors.Is(err, fs.ErrNotExist):
-		if err := os.WriteFile(path, []byte(starter), 0o644); err != nil {
+		if err := writeFile(path, []byte(starter)); err != nil {
 			return "", err
 		}
 	default:
@@ -312,23 +342,26 @@ func (s *Store) Prepare(name string) (string, error) {
 // built-in now in use, or nil for a recipe only update delivers, which the
 // next update brings back. It refuses the user's own recipes.
 func (s *Store) Reset(name string) (*Recipe, error) {
-	if err := CheckName(name); err != nil {
+	if err := checkName(name); err != nil {
 		return nil, err
+	}
+	if s.Dir == "" {
+		return nil, errNoDir
 	}
 	manifest, err := s.readManifest()
 	if err != nil {
 		return nil, err
 	}
-	_, statErr := fs.Stat(s.Official, name+Ext)
+	_, statErr := fs.Stat(s.Official, name+ext)
 	builtIn := statErr == nil
 	_, recorded := manifest[name]
 	if !builtIn && !recorded {
-		if _, err := os.Stat(s.Path(name)); err == nil {
-			return nil, fmt.Errorf("%s is your own recipe, not an official one; delete %s to remove it", name, s.Path(name))
+		if _, err := os.Stat(s.path(name)); err == nil {
+			return nil, fmt.Errorf("recipe %s is your own, not an official one; delete %s to remove it", name, s.path(name))
 		}
 		return nil, fmt.Errorf("no recipe %q (see imagine recipe list)", name)
 	}
-	if err := os.Remove(s.Path(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := os.Remove(s.path(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	delete(manifest, name)
@@ -343,7 +376,10 @@ func (s *Store) Reset(name string) (*Recipe, error) {
 
 // writeOfficial writes an official recipe's file and records its hash.
 func (s *Store) writeOfficial(name string, data []byte) error {
-	if err := writeFile(s.Path(name), data); err != nil {
+	if err := s.mkdir(); err != nil {
+		return err
+	}
+	if err := writeFile(s.path(name), data); err != nil {
 		return err
 	}
 	manifest, err := s.readManifest()
@@ -356,6 +392,9 @@ func (s *Store) writeOfficial(name string, data []byte) error {
 
 func (s *Store) readManifest() (map[string]string, error) {
 	m := map[string]string{}
+	if s.Dir == "" {
+		return m, nil
+	}
 	data, err := os.ReadFile(filepath.Join(s.Dir, manifestName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return m, nil
@@ -370,7 +409,7 @@ func (s *Store) readManifest() (map[string]string, error) {
 }
 
 func (s *Store) writeManifest(m map[string]string) error {
-	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+	if err := s.mkdir(); err != nil {
 		return err
 	}
 	var b bytes.Buffer
@@ -382,21 +421,26 @@ func (s *Store) writeManifest(m map[string]string) error {
 	return writeFile(filepath.Join(s.Dir, manifestName), b.Bytes())
 }
 
-// writeFile replaces path through a temporary file beside it.
-func writeFile(path string, data []byte) error {
+// writeFile replaces path through a temporary file beside it, readable by
+// the user alone: recipes can hold private prompts.
+func writeFile(path string, data []byte) (err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
+	defer func() {
+		if err != nil {
+			_ = tmp.Close()
+			_ = os.Remove(tmp.Name())
+		}
+	}()
+	if err = tmp.Chmod(0o600); err != nil {
 		return err
 	}
-	if err := tmp.Close(); err != nil {
+	if _, err = tmp.Write(data); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+	if err = tmp.Close(); err != nil {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)

@@ -13,8 +13,19 @@ import (
 	"time"
 )
 
-// IndexURL lists the repository's recipes folder on its main branch.
-const IndexURL = "https://api.github.com/repos/AhmedAburady/imagine-cli/contents/recipes?ref=main"
+// The repository's recipes folder on its main branch: the API lists it, and
+// each file downloads from the raw host. Download URLs are built from the
+// listed names, never taken from the listing.
+const (
+	indexURL = "https://api.github.com/repos/AhmedAburady/imagine-cli/contents/recipes?ref=main"
+	rawBase  = "https://raw.githubusercontent.com/AhmedAburady/imagine-cli/main/recipes/"
+)
+
+// downloadOnly are keys a downloaded recipe may not set: where a run reads
+// and writes, which provider (and account) it bills, and the browser
+// editor. A recipe of the user's own may set them; an official one only
+// shapes the image.
+var downloadOnly = []string{"output", "filename", "replace", "provider", "mask", "mask-file"}
 
 // maxRecipeSize caps a downloaded recipe; real ones are a few KB.
 const maxRecipeSize = 256 << 10
@@ -44,23 +55,46 @@ type UpdateResult struct {
 type Updater struct {
 	Client   *http.Client
 	IndexURL string
+	RawBase  string // each recipe downloads from RawBase + name.yaml
+	// Validate checks a downloaded recipe against its command's flags; a
+	// recipe it rejects is skipped. nil checks only the recipe's format.
+	Validate Validator
 }
 
 // NewUpdater is an Updater for the repository's main branch.
-func NewUpdater() *Updater {
-	return &Updater{Client: &http.Client{Timeout: 30 * time.Second}, IndexURL: IndexURL}
+func NewUpdater(validate Validator) *Updater {
+	return &Updater{
+		Client:   &http.Client{Timeout: 30 * time.Second, CheckRedirect: sameOrigin},
+		IndexURL: indexURL,
+		RawBase:  rawBase,
+		Validate: validate,
+	}
+}
+
+// sameOrigin refuses redirects to another host or from https to http.
+func sameOrigin(req *http.Request, via []*http.Request) error {
+	first := via[0].URL
+	if req.URL.Host != first.Host || (first.Scheme == "https" && req.URL.Scheme != "https") {
+		return fmt.Errorf("refusing a redirect from %s to %s", first.Host, req.URL.Redacted())
+	}
+	if len(via) >= 10 {
+		return errors.New("too many redirects")
+	}
+	return nil
 }
 
 type indexEntry struct {
-	Name        string `json:"name"`
-	Type        string `json:"type"`
-	DownloadURL string `json:"download_url"`
+	Name string `json:"name"`
+	Type string `json:"type"`
 }
 
 // Update downloads every official recipe into s's folder, leaving alone
-// the files the user edited or wrote. A recipe this binary cannot read
-// (one using a key from a newer imagine, say) is skipped, not written.
+// the files the user edited or wrote. A recipe this binary cannot run (one
+// using a flag from a newer imagine, say) is skipped, not written.
 func (u *Updater) Update(ctx context.Context, s *Store) ([]UpdateResult, error) {
+	if s.Dir == "" {
+		return nil, errNoDir
+	}
 	var index []indexEntry
 	if err := u.getJSON(ctx, u.IndexURL, &index); errors.Is(err, errNotFound) {
 		return nil, errors.New("the repository has no official recipes to download yet")
@@ -73,15 +107,15 @@ func (u *Updater) Update(ctx context.Context, s *Store) ([]UpdateResult, error) 
 	}
 	var results []UpdateResult
 	for _, e := range index {
-		name, ok := strings.CutSuffix(e.Name, Ext)
-		if e.Type != "file" || !ok || CheckName(name) != nil || e.DownloadURL == "" {
+		name, ok := strings.CutSuffix(e.Name, ext)
+		if e.Type != "file" || !ok || checkName(name) != nil {
 			continue
 		}
-		data, err := u.get(ctx, e.DownloadURL)
+		data, err := u.get(ctx, u.RawBase+name+ext)
 		if err != nil {
 			return results, fmt.Errorf("download %s: %w", e.Name, err)
 		}
-		if _, err := Parse(name, data); err != nil {
+		if err := u.check(name, data); err != nil {
 			results = append(results, UpdateResult{Name: name, Outcome: Invalid, Err: err})
 			continue
 		}
@@ -94,14 +128,29 @@ func (u *Updater) Update(ctx context.Context, s *Store) ([]UpdateResult, error) 
 	return results, nil
 }
 
+// check refuses a downloaded recipe this binary can't run, or one that sets
+// a key only the user's own recipes may.
+func (u *Updater) check(name string, data []byte) error {
+	r, err := parse(name, data)
+	if err != nil {
+		return err
+	}
+	for _, k := range downloadOnly {
+		if _, ok := r.Values[k]; ok {
+			return fmt.Errorf("recipe %s: an official recipe cannot set %s", name, k)
+		}
+	}
+	if u.Validate != nil {
+		return u.Validate(r)
+	}
+	return nil
+}
+
 // update writes an official recipe unless the user's file would be lost.
 func (s *Store) update(name string, data []byte, recorded string) (Outcome, error) {
-	current, err := os.ReadFile(s.Path(name))
+	current, err := os.ReadFile(s.path(name))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-			return "", err
-		}
 		return Added, s.writeOfficial(name, data)
 	case err != nil:
 		return "", err

@@ -128,7 +128,7 @@ imagine -p jobs.yaml -o renders/ -s 2K    # -o, -s and other flags apply to ever
 
 - **The key is the name.** `hero:` writes `hero.png`. Keys are bare stems (no `.png`, no dots). There is no `name:` key; use `filename:` only for a different name or a `.jpg`.
 - **Shared settings come from the command.** `-o`, `-n`, `-s`, `-m` and the rest are defaults for every entry. Don't repeat `output:` or any other shared value per entry; set a key in an entry only when that entry is different.
-- **Entry keys are long flag names.** Common: `prompt` (required unless `recipe` is set), `recipe`, `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
+- **Entry keys are long flag names.** Common: `prompt` (required unless the `recipe` has one), `recipe`, `separator`, `provider`, `output`, `filename`, `count`, `input`, `replace`, `embed-metadata`. Plus the active provider's own (`model`, `size`, `aspect-ratio`, `quality`, ...).
 - `-r` is not allowed on a batch command; use `replace: true` in the entry.
 - A relative prompt file path resolves from the batch file's folder; `input:` and `output:` paths resolve from the current directory.
 

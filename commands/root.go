@@ -48,8 +48,6 @@ func NewRootCmd(version, activeHint, describeHint string) *cobra.Command {
 	// ReadFlags call and consumed by RunE. Opaque at this layer — only the
 	// provider's Generate type-asserts it.
 	var providerOptions any
-	// recipe is the --recipe in use, loaded in PreRunE.
-	var recipe *recipes.Recipe
 
 	longDesc := `imagine is a CLI for generating and editing images through multiple AI providers.
 
@@ -78,13 +76,14 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			}
 
 			// A recipe fills the flags the user left unset, so every check
-			// below sees its values as if they were typed.
-			var err error
-			if recipe, err = applyRecipe(cmd, opts.Recipe, recipes.Imagine); err != nil {
+			// below sees its values as if they were typed: --mask included.
+			recipe, err := applyRecipe(cmd, opts.Recipe, recipes.Imagine)
+			if err != nil {
 				return err
 			}
 			if recipe != nil {
 				opts.RecipePrompt = recipe.Prompt
+				opts.PromptFromEditor = maskEditorRequested(cmd)
 			}
 
 			// Validate first so batch detection can short-circuit the

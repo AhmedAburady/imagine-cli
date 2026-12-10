@@ -74,9 +74,11 @@ func Resolve(rc ResolveContext) ([]Resolved, error) {
 	// 100 entries × 5s timeout = 500s before all errors surface.
 	providerCache := map[string]providers.Provider{}
 	providerErrCache := map[string]error{}
+	// Entries naming the same recipe share one read of it.
+	recipeLoads := newRecipeCache(rc.Recipes)
 
 	for _, entry := range rc.Spec.Entries {
-		r, err := resolveOne(entry, rc, explicit, providerCache, providerErrCache)
+		r, err := resolveOne(entry, rc, explicit, recipeLoads, providerCache, providerErrCache)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("entry %s: %v", displayName(entry), err))
 			continue
@@ -136,8 +138,8 @@ func collectExplicitProviderFlags(cmd *cobra.Command) map[string]any {
 	return out
 }
 
-func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, providerCache map[string]providers.Provider, providerErrCache map[string]error) (Resolved, error) {
-	raw, recipe, err := withRecipe(entry.Raw, rc.Recipes)
+func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, recipeLoads *recipeCache, providerCache map[string]providers.Provider, providerErrCache map[string]error) (Resolved, error) {
+	raw, recipe, err := withRecipe(entry.Raw, recipeLoads)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -378,23 +380,50 @@ func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, provide
 	}, nil
 }
 
+// recipeCache loads each recipe a batch names once.
+type recipeCache struct {
+	store  *recipes.Store
+	loaded map[string]*recipes.Recipe
+	failed map[string]error
+}
+
+func newRecipeCache(store *recipes.Store) *recipeCache {
+	if store == nil {
+		store = recipes.Open()
+	}
+	return &recipeCache{store: store, loaded: map[string]*recipes.Recipe{}, failed: map[string]error{}}
+}
+
+func (c *recipeCache) get(name string) (*recipes.Recipe, error) {
+	if r, ok := c.loaded[name]; ok {
+		return r, nil
+	}
+	if err, ok := c.failed[name]; ok {
+		return nil, err
+	}
+	r, err := c.store.Get(name)
+	if err != nil {
+		c.failed[name] = err
+		return nil, err
+	}
+	c.loaded[name] = r
+	return r, nil
+}
+
 // withRecipe resolves an entry's recipe: key. The recipe's values come
 // first and the entry's own keys override them; an entry key also drops the
 // recipe's value for a key it excludes (filename and replace). The recipe's
 // prompt is returned for the caller to put before the entry's.
-func withRecipe(raw map[string]any, store *recipes.Store) (map[string]any, *recipes.Recipe, error) {
+func withRecipe(raw map[string]any, cache *recipeCache) (map[string]any, *recipes.Recipe, error) {
 	v, ok := raw["recipe"]
 	if !ok {
 		return raw, nil, nil
 	}
 	name, err := asString(v)
 	if err != nil {
-		return nil, nil, fmt.Errorf("recipe: %v", err)
+		return nil, nil, fmt.Errorf("recipe: %w", err)
 	}
-	if store == nil {
-		store = recipes.Open()
-	}
-	recipe, err := store.Get(name)
+	recipe, err := cache.get(name)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -407,7 +436,7 @@ func withRecipe(raw map[string]any, store *recipes.Store) (map[string]any, *reci
 			continue
 		}
 		merged[k] = v
-		if other, ok := entryExcludes[k]; ok {
+		if other := cli.Excludes(k); other != "" {
 			if _, own := raw[other]; !own {
 				delete(merged, other)
 			}
@@ -415,9 +444,6 @@ func withRecipe(raw map[string]any, store *recipes.Store) (map[string]any, *reci
 	}
 	return merged, recipe, nil
 }
-
-// entryExcludes pairs entry keys that cannot both be set.
-var entryExcludes = map[string]string{"filename": "replace", "replace": "filename"}
 
 // commonOverrides holds entry overrides for common flags. Pointers
 // distinguish "key absent" from "key present, value zero".
