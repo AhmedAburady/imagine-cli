@@ -1,6 +1,6 @@
 ---
 name: imagine-cli
-description: imagine is a command-line tool that generates and edits images with Google Gemini, Vertex AI and OpenAI (gpt-image-2.5), upscales and describes images, runs many jobs from one YAML/JSON batch file, and saves flags as reusable recipes (built in: layer splits, depth maps, surface normal maps). Use it whenever the user wants images generated, edited, upscaled, split into layers or turned into depth maps from the terminal, mentions imagine, its recipes or its providers, needs to set up a Gemini / OpenAI / Vertex key or a ChatGPT sign-in, or hands over a batch file of image jobs, even if they never say "imagine".
+description: imagine is a command-line tool that generates and edits images with Google Gemini, Vertex AI and OpenAI (gpt-image-2.5), upscales and describes images, runs many jobs from one YAML/JSON batch file, and saves flags as reusable recipes (built-in ones split layers and make depth and surface normal maps). Use it whenever the user wants images generated, edited, upscaled, split into layers or turned into depth maps from the terminal, mentions imagine, its recipes or its providers, needs to set up a Gemini / OpenAI / Vertex key or a ChatGPT sign-in, or hands over a batch file of image jobs, even if they never say "imagine".
 ---
 
 # imagine
