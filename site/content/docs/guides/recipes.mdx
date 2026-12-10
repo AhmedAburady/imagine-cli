@@ -19,7 +19,7 @@ That runs the `depth` recipe's prompt with its model, size, and thinking level. 
 | `depth` | A metric depth map, color-coded on a rainbow scale from black at 0 m to white at infinity, so a script can read distances back from it. |
 | `normals` | A camera-space surface normal map: each color is the direction a surface faces. |
 
-All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location) at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colors a depth or normal map encodes.
+All three run on Nano Banana 3 (Gemini, or Vertex AI's `global` location) at `2K` with `--thinking high`, and edit an image you pass with `-i`. Save them as `.png`: JPEG compression shifts the colors a depth or normal map encodes. If your default provider is OpenAI, add `--provider gemini` or `--provider vertex`.
 
 ## Adjust a run
 
@@ -43,7 +43,7 @@ imagine recipe edit hero        # a new name starts your own
 imagine recipe edit depth       # change an official recipe
 ```
 
-`edit` opens the file in `$VISUAL`, then `$EDITOR`, then `vi` (Notepad on Windows), and checks it when you close the editor: a typo in a key, a flag the command doesn't have, or a value of the wrong type is reported with the fix. Recipes live in `~/.config/imagine/recipes/`, one YAML file each. Every key is the long name of a flag, as in a [batch file](/docs/guides/batch-files), plus a few of the recipe's own:
+`edit` opens the file in `$VISUAL`, then `$EDITOR`, then `vi` (Notepad on Windows), and checks it when you close the editor: a typo in a key, a flag the command doesn't have, or a value of the wrong type is reported with the fix. Close it without a change and the built-in version stays in use. Recipes live in `~/.config/imagine/recipes/`, one YAML file each. Every key is the long name of a flag, as in a [batch file](/docs/guides/batch-files), plus a few of the recipe's own:
 
 ```yaml
 description: Wide 4K hero banner on Nano Banana Pro, saved to ~/renders
@@ -94,7 +94,7 @@ imagine describe -i photo.png --recipe alt-text
 
 ## In batch files
 
-Give an entry `recipe:`. The entry's keys win over the recipe's, and its `prompt:` adds to the recipe's. Batch files run `imagine` recipes only.
+Give an entry `recipe:`. As on a single run, flags you type on the command line win over the recipe's values, the entry's own keys win over both, and its `prompt:` adds to the recipe's. Batch files run `imagine` recipes only.
 
 ```yaml
 living_room:

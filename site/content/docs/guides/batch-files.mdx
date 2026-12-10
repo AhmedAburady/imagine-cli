@@ -40,7 +40,7 @@ Every key inside an entry is just the long name of a CLI flag. If `--aspect-rati
 | Key | Type | Notes |
 |---|---|---|
 | `prompt` | string or list | **Required** unless the entry's `recipe` has a prompt. Prompt text, file path (resolved relative to the batch file), or list of parts. |
-| `recipe` | string | Start from a [recipe](/docs/guides/recipes). The entry's keys win over it and its `prompt` adds to the recipe's. |
+| `recipe` | string | Start from a [recipe](/docs/guides/recipes). Flags you type on the command line win over it, the entry's keys win over both, and its `prompt` adds to the recipe's. |
 | `separator` | string | Joins list `prompt:` parts. Defaults to CLI `--separator` (`\n\n`). |
 | `provider` | string | `gemini`, `vertex`, or `openai`. Overrides CLI `--provider` and config default. |
 | `output` | string | Output folder. Defaults to CLI `-o` (`.`). |

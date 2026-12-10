@@ -105,6 +105,11 @@ Configuration lives in ~/.config/imagine/config.yaml (see README for the schema)
 			}
 			bundle, _ := providers.Get(active)
 
+			if recipe != nil {
+				if err := recipe.checkProvider(cmd, bundle); err != nil {
+					return err
+				}
+			}
 			if err := enforceFlagSupport(cmd, bundle); err != nil {
 				return err
 			}

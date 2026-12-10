@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/AhmedAburady/imagine-cli/cli"
 	"github.com/AhmedAburady/imagine-cli/internal/recipes"
+	"github.com/AhmedAburady/imagine-cli/providers"
 )
 
 // applyRecipe loads the recipe name for command and sets each of its values
@@ -24,7 +26,7 @@ import (
 // excludes: what the user types always wins. On describe the recipe's prompt
 // is the --prompt instruction; on imagine the caller puts it before the -p
 // parts.
-func applyRecipe(cmd *cobra.Command, name, command string) (*recipes.Recipe, error) {
+func applyRecipe(cmd *cobra.Command, name, command string) (*appliedRecipe, error) {
 	if name == "" {
 		return nil, nil
 	}
@@ -42,6 +44,7 @@ func applyRecipe(cmd *cobra.Command, name, command string) (*recipes.Recipe, err
 	// What the user typed, before the recipe sets anything.
 	typed := map[string]bool{}
 	cmd.Flags().Visit(func(fl *pflag.Flag) { typed[fl.Name] = true })
+	applied := &appliedRecipe{Recipe: r}
 	for _, f := range flags {
 		if typed[f.name] || typed[cli.Excludes(f.name)] {
 			continue
@@ -49,8 +52,69 @@ func applyRecipe(cmd *cobra.Command, name, command string) (*recipes.Recipe, err
 		if err := cmd.Flags().Set(f.name, f.value); err != nil {
 			return nil, fmt.Errorf("recipe %s: %s: %w", r.Name, f.name, err)
 		}
+		applied.set = append(applied.set, f.name)
 	}
-	return r, nil
+	return applied, nil
+}
+
+// appliedRecipe is a recipe as applied to a run: the flags it set, the
+// ones the user didn't type.
+type appliedRecipe struct {
+	*recipes.Recipe
+	set []string
+}
+
+// checkProvider explains a recipe the active provider can't run: one that
+// sets a flag the provider doesn't take, or a model it doesn't serve. The
+// error names the recipe and the providers that can run it, rather than a
+// flag the user never typed.
+func (a *appliedRecipe) checkProvider(cmd *cobra.Command, active providers.Bundle) error {
+	var misfits []string
+	for _, name := range a.set {
+		switch {
+		case cli.IsCommonFlag(name):
+		case !slices.Contains(active.SupportedFlags, name):
+			misfits = append(misfits, "--"+name)
+		case name == "model":
+			if _, err := active.Info.ResolveModel(cmd.Flags().Lookup(name).Value.String()); err != nil {
+				misfits = append(misfits, "--model "+cmd.Flags().Lookup(name).Value.String())
+			}
+		}
+	}
+	if len(misfits) == 0 {
+		return nil
+	}
+	var fit []string
+	for _, name := range providers.List() {
+		b, _ := providers.Get(name)
+		if a.runsOn(cmd, b) {
+			fit = append(fit, name)
+		}
+	}
+	msg := fmt.Sprintf("recipe %s sets %s, which %s doesn't take", a.Name, strings.Join(misfits, " and "), active.Info.Name)
+	if len(fit) > 0 {
+		msg += fmt.Sprintf(": run it with --provider %s", strings.Join(fit, " or --provider "))
+	}
+	return errors.New(msg)
+}
+
+// runsOn reports whether every provider flag the recipe set, and its
+// model, suit bundle b.
+func (a *appliedRecipe) runsOn(cmd *cobra.Command, b providers.Bundle) bool {
+	for _, name := range a.set {
+		if cli.IsCommonFlag(name) {
+			continue
+		}
+		if !slices.Contains(b.SupportedFlags, name) {
+			return false
+		}
+		if name == "model" {
+			if _, err := b.Info.ResolveModel(cmd.Flags().Lookup(name).Value.String()); err != nil {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // recipeFlag is one flag a recipe sets, with its value as text.
@@ -301,6 +365,12 @@ func runRecipeEdit(cmd *cobra.Command, args []string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("%w\nFix it with: imagine recipe edit %s", err, args[0])
+	}
+	if dropped, err := store.DropIfBuiltIn(args[0]); err != nil {
+		return err
+	} else if dropped {
+		fmt.Fprintf(cmd.OutOrStdout(), "  %s %s %s\n", paint(uiCyanStyle, "✓"), r.Name, paint(uiPale, "unchanged: the built-in version stays in use"))
+		return nil
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "  %s %s %s\n", paint(uiCyanStyle, "✓"), r.Name, paint(uiPale, "("+string(r.Source)+") "+r.Path))
 	return nil

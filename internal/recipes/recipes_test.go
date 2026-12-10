@@ -486,3 +486,29 @@ func TestNewUpdater_RefusesRedirects(t *testing.T) {
 		t.Errorf("error %v, want the redirect refused", err)
 	}
 }
+
+func TestDropIfBuiltIn(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.Prepare("depth"); err != nil {
+		t.Fatal(err)
+	}
+	if dropped, err := s.DropIfBuiltIn("depth"); err != nil || !dropped {
+		t.Fatalf("unchanged copy: %v %v", dropped, err)
+	}
+	if r := mustGet(t, s, "depth"); r.Source != BuiltIn {
+		t.Errorf("after drop: %s", r.Source)
+	}
+
+	// An edited copy, and a recipe of the user's own, stay.
+	path, err := s.Prepare("depth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, path, depthYAML+"size: 4K\n")
+	mustWrite(t, s.path("mine"), "prompt: x\n")
+	for _, name := range []string{"depth", "mine", "missing"} {
+		if dropped, err := s.DropIfBuiltIn(name); err != nil || dropped {
+			t.Errorf("%s: dropped %v, %v", name, dropped, err)
+		}
+	}
+}

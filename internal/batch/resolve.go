@@ -139,7 +139,7 @@ func collectExplicitProviderFlags(cmd *cobra.Command) map[string]any {
 }
 
 func resolveOne(entry Entry, rc ResolveContext, explicit map[string]any, recipeLoads *recipeCache, providerCache map[string]providers.Provider, providerErrCache map[string]error) (Resolved, error) {
-	raw, recipe, err := withRecipe(entry.Raw, recipeLoads)
+	raw, recipe, err := withRecipe(entry.Raw, recipeLoads, typedOnCLI(rc.Cmd))
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -410,11 +410,24 @@ func (c *recipeCache) get(name string) (*recipes.Recipe, error) {
 	return r, nil
 }
 
-// withRecipe resolves an entry's recipe: key. The recipe's values come
-// first and the entry's own keys override them; an entry key also drops the
-// recipe's value for a key it excludes (filename and replace). The recipe's
-// prompt is returned for the caller to put before the entry's.
-func withRecipe(raw map[string]any, cache *recipeCache) (map[string]any, *recipes.Recipe, error) {
+// typedOnCLI reports the flags the user typed on the batch command.
+func typedOnCLI(cmd *cobra.Command) func(string) bool {
+	return func(name string) bool {
+		if cmd == nil || name == "" {
+			return false
+		}
+		fl := cmd.Flags().Lookup(name)
+		return fl != nil && fl.Changed
+	}
+}
+
+// withRecipe resolves an entry's recipe: key. As on a single run, a recipe
+// only fills what nobody set: a flag typed on the command line wins over the
+// recipe's value, and the entry's own keys win over both. Setting a key (or
+// typing its flag) also drops the recipe's value for the key it excludes
+// (filename and replace, mask and mask-file). The recipe's prompt is
+// returned for the caller to put before the entry's.
+func withRecipe(raw map[string]any, cache *recipeCache, typed func(string) bool) (map[string]any, *recipes.Recipe, error) {
 	v, ok := raw["recipe"]
 	if !ok {
 		return raw, nil, nil
@@ -434,6 +447,11 @@ func withRecipe(raw map[string]any, cache *recipeCache) (map[string]any, *recipe
 	// --max-parallel caps the whole batch, so it comes from the command,
 	// never from one entry's recipe.
 	delete(merged, "max-parallel")
+	for k := range merged {
+		if typed(k) || typed(cli.Excludes(k)) {
+			delete(merged, k)
+		}
+	}
 	for k, v := range raw {
 		if k == "recipe" {
 			continue

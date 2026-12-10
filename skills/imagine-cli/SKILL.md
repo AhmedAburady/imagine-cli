@@ -102,7 +102,8 @@ imagine -i room.png --recipe depth -f room_depth.png
 imagine -i poster.png --recipe layers -p "Layers: the background, the cat, the title" -f poster.png
 ```
 
-- Flags you pass win over the recipe's; on `imagine`, `-p` adds to its prompt. In a batch entry, `recipe: depth` (imagine recipes only).
+- Flags you pass win over the recipe's; on `imagine`, `-p` adds to its prompt. In a batch entry, `recipe: depth` (imagine recipes only): command-line flags still win over the recipe, and the entry's keys win over both.
+- The official recipes need Gemini or Vertex: with OpenAI as the default, add `--provider gemini` (imagine names the providers that can run a recipe when the active one can't).
 - `imagine recipe list` shows them all with their command; `show <name>` prints one; `reset <name>` drops edits; `update` downloads new official ones and keeps edited files.
 - `imagine recipe edit <name>` is interactive (it opens `$VISUAL`, `$EDITOR` or `vi`): don't run it. To create or change a recipe, write `~/.config/imagine/recipes/<name>.yaml` directly, or ask the user to run `edit`.
 - Files live in `~/.config/imagine/recipes/<name>.yaml`: any flag long name of the command except `input`, plus `description`, `command` (`imagine` default, `upscale`, `describe`), `prompt`, `requires-input`.

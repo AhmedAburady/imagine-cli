@@ -150,6 +150,24 @@ func TestRecipe_MaskFileDropsMask(t *testing.T) {
 	}
 }
 
+// A recipe the default provider can't run says which providers can, in its
+// own terms rather than a flag the user never typed.
+func TestRecipe_ProviderMismatchNamesTheRecipe(t *testing.T) {
+	cfgPath := tempConfigDir(t)
+	if err := os.WriteFile(cfgPath, []byte("default_provider: openai\nproviders:\n  openai:\n    api_key: k\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := preRun(t, "--recipe", "depth", "-i", testPNG(t))
+	if err == nil || !strings.Contains(err.Error(), "recipe depth sets") || !strings.Contains(err.Error(), "--provider gemini or --provider vertex") {
+		t.Errorf("error %v", err)
+	}
+	// A flag the user typed is still reported as theirs.
+	err = preRun(t, "-p", "x", "--thinking", "high")
+	if err == nil || strings.Contains(err.Error(), "recipe") {
+		t.Errorf("typed flag: %v", err)
+	}
+}
+
 // A recipe naming another provider runs on that provider's own defaults,
 // not the defaults of the provider the command started with.
 func TestRecipe_ProviderGetsItsOwnDefaults(t *testing.T) {
@@ -423,6 +441,18 @@ func TestRecipeCommands(t *testing.T) {
 		out, err := run(t, "recipe", "show", "depth")
 		if err != nil || !strings.Contains(out, "built-in") || !strings.Contains(out, "prompt:") {
 			t.Fatalf("show: %v\n%s", err, out)
+		}
+	})
+
+	t.Run("edit unchanged", func(t *testing.T) {
+		// Closing the editor without a change leaves the built-in in use.
+		useEditor(t, "", false)
+		out, err := run(t, "recipe", "edit", "normals")
+		if err != nil || !strings.Contains(out, "unchanged") {
+			t.Fatalf("edit: %v\n%s", err, out)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "normals.yaml")); !os.IsNotExist(err) {
+			t.Error("an unchanged copy was left behind")
 		}
 	})
 

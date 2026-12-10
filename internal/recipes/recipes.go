@@ -351,6 +351,35 @@ func (s *Store) Prepare(name string) (string, error) {
 	return path, nil
 }
 
+// DropIfBuiltIn removes the user's copy of name while it is still exactly
+// the built-in, as edit leaves it when nothing was changed, so the built-in
+// of a later imagine isn't hidden behind it. It reports whether it did.
+func (s *Store) DropIfBuiltIn(name string) (bool, error) {
+	if s.Dir == "" || checkName(name) != nil {
+		return false, nil
+	}
+	data, err := os.ReadFile(s.path(name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	builtIn, err := fs.ReadFile(s.Official, name+ext)
+	if err != nil || !bytes.Equal(data, builtIn) {
+		return false, nil
+	}
+	manifest, err := s.readManifest()
+	if err != nil {
+		return false, err
+	}
+	if err := os.Remove(s.path(name)); err != nil {
+		return false, err
+	}
+	delete(manifest, name)
+	return true, s.writeManifest(manifest)
+}
+
 // Reset removes the user's copy of an official recipe and returns the
 // built-in now in use, or nil for a recipe only update delivers, which the
 // next update brings back. It refuses the user's own recipes.

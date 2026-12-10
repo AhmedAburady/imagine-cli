@@ -228,3 +228,30 @@ func TestResolve_RecipeMaskFileDropsMask(t *testing.T) {
 		t.Errorf("the entry's mask-file should drop the recipe's mask: %v", err)
 	}
 }
+
+// As on a single run, a flag typed on the command line wins over an entry's
+// recipe, and the entry's own key wins over both.
+func TestResolve_TypedFlagBeatsRecipe(t *testing.T) {
+	img := writePNG(t)
+	for name, tc := range map[string]struct {
+		raw  map[string]any
+		want string
+	}{
+		"typed over recipe": {map[string]any{"recipe": "depth", "input": img}, "4K"},
+		"entry over typed":  {map[string]any{"recipe": "depth", "input": img, "size": "1K"}, "1K"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resolved, err := batch.Resolve(batch.ResolveContext{
+				Spec:       &batch.Spec{Entries: []batch.Entry{{Key: "e", Raw: tc.raw}}},
+				CLIOptions: defaultCLI(), Cmd: stubCmd(t, "--size", "4K"), Config: stubConfig(),
+				DefaultProvider: "gemini", Recipes: recipeStore(t),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := resolved[0].ProviderOpts.(*gemini.Options).Size; got != tc.want {
+				t.Errorf("size %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
