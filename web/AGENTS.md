@@ -8,7 +8,7 @@ Same stack as create-at3ch-app: Bun, Vite+ (`vp`), TypeScript 7, Tailwind v4, sh
 
 | Path | What |
 |---|---|
-| `src/routes/` | File-based routes. `/mask` is the `--mask` editor; `/` explains that pages open from the CLI. `src/routeTree.gen.ts` is generated: never edit it. |
+| `src/routes/` | File-based routes. `/mask` is the `--mask` editor; `/sign-in` follows `imagine providers add openai login` to its end; `/` explains that pages open from the CLI. `src/routeTree.gen.ts` is generated: never edit it. |
 | `src/features/<name>/` | One folder per page's feature: its API calls, hooks for its logic (`use-*.ts`), and components. Parts two of its components share go in their own file, not in one of the two. |
 | `src/components/ui/` | shadcn components (preset `b1VlIugq`, base-luma). Add with `bunx --bun shadcn@latest add <name>`; never hand-edit, so `add --overwrite` and `shadcn apply` stay safe. |
 | `src/components/brand/` | The brand over them: `Button` (primary, secondary, neutral, subtle, danger, ghost: colour and type only, the preset's shape and sizes), `CopyButton`, `Chip`, `StatusPill`, `ToolPill`, `Mark`/`Wordmark` (md, lg). Use these in pages, not the ui ones directly, where a brand version exists. |
@@ -31,5 +31,5 @@ Same stack as create-at3ch-app: Bun, Vite+ (`vp`), TypeScript 7, Tailwind v4, sh
 - Restyle a vendored component through its `className` (cn resolves conflicts in the caller's favour; repeat any `dark:` variant the component sets), or a brand wrapper; fall back to a scoped `data-slot` rule in `brand.css` only for parts with no className.
 
 - Finish with `bun run check` and `bun run test` passing, then `bun run build` and commit `internal/webui/dist`: the release workflow fails when the committed build is stale.
-- A new page is a route plus a Go handler mounted under `/api` by the command that opens it (see `internal/maskeditor`). Keep everything the page shows reachable from the API; the page holds no secrets.
+- A new page is a route plus a Go handler mounted under `/api` by the command that opens it (see `internal/maskeditor`). A page whose address is fixed, such as an OAuth redirect, takes `webui.New` on the caller's listeners and `Handle` for the route outside `/api` (see `providers/openai/subscription_login.go`). Keep everything the page shows reachable from the API; the page holds no secrets.
 - Working on a page against a real session: run `IMAGINE_WEB_PORT=5174 IMAGINE_WEB_DEV_URL=http://localhost:3000 IMAGINE_NO_BROWSER=1 imagine -i image.png --mask`, then open the printed URL; `bun run dev` proxies `/api` to port 5174.

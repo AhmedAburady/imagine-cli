@@ -42,7 +42,6 @@ const (
 	callbackPort         = 1455
 	callbackPortFallback = 1457
 	callbackPath         = "/auth/callback"
-	successPath          = "/success"
 
 	// authClaim is the id_token claim carrying chatgpt_account_id — the source
 	// of the ChatGPT-Account-Id header value.
